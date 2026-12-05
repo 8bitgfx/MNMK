@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 import time
 from collections import deque
 from pathlib import Path
@@ -568,16 +569,26 @@ def run_model_agnostic_finance() -> dict[str, Any]:
 
 
 def main():
-    results: dict[str, Any] = {
-        "regression_markets": {},
-        "binary_markets": {},
-        "model_agnostic_finance": {},
-    }
+    resume = "--resume" in sys.argv
+    if resume and OUT_PATH.exists():
+        results: dict[str, Any] = json.loads(OUT_PATH.read_text(encoding="utf-8"))
+        results.setdefault("regression_markets", {})
+        results.setdefault("binary_markets", {})
+        results.setdefault("model_agnostic_finance", {})
+    else:
+        results = {
+            "regression_markets": {},
+            "binary_markets": {},
+            "model_agnostic_finance": {},
+        }
 
     print("=" * 108)
     print("SUITE F (PART 1): REAL FINANCIAL MARKETS REGRESSION (ZERO LOOK-AHEAD PHYSICAL SETTLEMENT LAG)")
     print("=" * 108)
     for nm in ["us_equities_vol_panel", "macro_credit_bonds_vol", "crypto_hourly_vol", "fred_credit_spread_macro"]:
+        if resume and nm in results["regression_markets"]:
+            print(f"{nm:28s} [RESUMED from {OUT_PATH.name}]")
+            continue
         res = run_finance_regression(nm)
         results["regression_markets"][nm] = res
         m = res["methods"]
@@ -598,6 +609,9 @@ def main():
     print("SUITE F (PART 2): REAL FINANCIAL MARKETS CLASSIFICATION (ZERO LOOK-AHEAD PHYSICAL SETTLEMENT LAG)")
     print("=" * 108)
     for nm in ["equity_tail_risk_alert", "crypto_extreme_move_alert", "equity_cross_sectional_alpha"]:
+        if resume and nm in results["binary_markets"]:
+            print(f"{nm:28s} [RESUMED from {OUT_PATH.name}]")
+            continue
         res = run_finance_binary(nm)
         results["binary_markets"][nm] = res
         m = res["methods"]
@@ -614,7 +628,8 @@ def main():
     print("\n" + "=" * 108)
     print("SUITE F (PART 3): MODEL-AGNOSTIC FINANCE PARITY (LIGHTGBM / CATBOOST / XGBOOST)")
     print("=" * 108)
-    results["model_agnostic_finance"] = run_model_agnostic_finance()
+    if not (resume and results["model_agnostic_finance"]):
+        results["model_agnostic_finance"] = run_model_agnostic_finance()
     for nm, ds in results["model_agnostic_finance"].items():
         print(f"  {nm}:")
         for bn, rec in ds.items():

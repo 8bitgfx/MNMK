@@ -20,9 +20,16 @@ train/stream splits and warm-starting as `run_streaming_benchmark.py` and
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any
+
+if "JAVA_HOME" not in os.environ:
+    for _cand in ("/usr/lib/jvm/java-21-openjdk-amd64", "/usr/lib/jvm/java-17-openjdk-amd64", "/usr/lib/jvm/default-java"):
+        if Path(_cand).exists():
+            os.environ["JAVA_HOME"] = _cand
+            break
 
 import lightgbm as lgb
 import numpy as np
