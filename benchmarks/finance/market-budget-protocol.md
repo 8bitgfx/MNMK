@@ -1,0 +1,7 @@
+# Delayed binary forecasts across markets
+
+Select BTC/USDT, ETH/USDT (hourly), SPY, TLT, AAPL, JPM, EUR/USD and USD/JPY (daily). Use July 24, 2025 onward for crypto and January 2007 onward for daily prices, through November 20, 2026 inclusive. Model each instrument independently. Prices are adjusted closes for US securities, hourly closes for crypto and noon buying rates for FX. Treat FX as a retrospective spot-price observation stream.
+
+Test two events five observed bars ahead: strictly positive return, and absolute log return above the median absolute five-bar move in settled training data. Use trailing returns and volatility only. Fit a modest frozen LightGBM on the first 60% with a five-bar purge. Test on the remaining dates with five-row update batches, reusing only fully matured batches. Score all four forecasts on the same dates: frozen, raw RMA, budgeted RMA (factor 2 with ten outstanding slots), and an add-one-smoothed rolling rate over the latest 100 available labels. Include a fixed 50% forecast for reference. No tuning on test results.
+
+Primary endpoint is paired test mean binary log loss. Report every instrument and task. Check the worst cumulative excess versus frozen against ln 2 for every ledger. Report descriptive equal-instrument class averages and overlapping-label-aware 95% paired block intervals (50 consecutive rows), without treating instruments as independent replications. Evidence for directional prediction requires beating the rolling rate as well as frozen. Trading returns are a separate endpoint.
