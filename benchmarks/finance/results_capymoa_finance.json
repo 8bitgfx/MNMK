@@ -1,0 +1,79 @@
+{
+  "protocol": "Google Colab Java 21 OpenJDK + CapyMOA (SGBR / SOKNL / SGBT) vs OnlineMNMK (100% Frozen LGBM Base), strict 5-trading-day physical settlement delay",
+  "regression_markets": {
+    "us_equities_vol_panel": {
+      "date_span": "2016-12-16 -> 2026-11-27",
+      "CapyMOA SGBR": {
+        "rmse": 0.51988,
+        "mae": 0.40697,
+        "r2": 0.4391,
+        "ms_per_row": 3.2657
+      },
+      "CapyMOA SOKNL": {
+        "rmse": 0.53171,
+        "mae": 0.40966,
+        "r2": 0.4132,
+        "ms_per_row": 1.3538
+      },
+      "OnlineMNMK-Reg (Frozen)": {
+        "rmse": 0.45552,
+        "mae": 0.35282,
+        "r2": 0.5694,
+        "ms_per_row": 0.6174
+      }
+    },
+    "macro_credit_bonds_vol": {
+      "date_span": "2010-12-31 -> 2026-11-27",
+      "CapyMOA SGBR": {
+        "rmse": 0.50457,
+        "mae": 0.39228,
+        "r2": 0.6248,
+        "ms_per_row": 2.9492
+      },
+      "CapyMOA SOKNL": {
+        "rmse": 0.52638,
+        "mae": 0.40614,
+        "r2": 0.5917,
+        "ms_per_row": 1.2282
+      },
+      "OnlineMNMK-Reg (Frozen)": {
+        "rmse": 0.43154,
+        "mae": 0.33417,
+        "r2": 0.7256,
+        "ms_per_row": 0.8856
+      }
+    }
+  },
+  "binary_markets": {
+    "equity_tail_risk_alert": {
+      "date_span": "2016-12-16 -> 2026-11-27",
+      "CapyMOA SGBT": {
+        "ll": 2.9354,
+        "brier": 0.24231,
+        "auc": 0.69713,
+        "ms_per_row": 2.9988
+      },
+      "OnlineMNMK (Frozen)": {
+        "ll": 0.50327,
+        "brier": 0.1669,
+        "auc": 0.77417,
+        "ms_per_row": 0.9162
+      }
+    },
+    "equity_cross_sectional_alpha": {
+      "date_span": "2013-08-27 -> 2026-11-27",
+      "CapyMOA SGBT": {
+        "ll": 3.38262,
+        "brier": 0.4541,
+        "auc": 0.49887,
+        "ms_per_row": 5.0143
+      },
+      "OnlineMNMK (Frozen)": {
+        "ll": 0.69845,
+        "brier": 0.25259,
+        "auc": 0.50381,
+        "ms_per_row": 0.9942
+      }
+    }
+  }
+}

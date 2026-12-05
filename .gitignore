@@ -15,3 +15,4 @@ catboost_info/
 *.fdb_latexmk
 .DS_Store
 .venv/
+benchmarks/finance/data_cache/

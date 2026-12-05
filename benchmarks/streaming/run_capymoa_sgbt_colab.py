@@ -20,9 +20,16 @@ train/stream splits and warm-starting as `run_streaming_benchmark.py` and
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any
+
+if "JAVA_HOME" not in os.environ:
+    for _cand in ("/usr/lib/jvm/java-21-openjdk-amd64", "/usr/lib/jvm/java-17-openjdk-amd64", "/usr/lib/jvm/default-java"):
+        if Path(_cand).exists():
+            os.environ["JAVA_HOME"] = _cand
+            break
 
 import lightgbm as lgb
 import numpy as np
@@ -106,7 +113,7 @@ def load_reg_stream(name: str):
     raise ValueError(name)
 
 
-def eval_capymoa_clf(X: np.ndarray, y: np.ndarray, n_init: int) -> dict[str, Any]:
+def eval_capymoa_clf(X: np.ndarray, y: np.ndarray, n_init: int, batch_size: int = 250) -> dict[str, Any]:
     stream = NumpyStream(X=X.astype(np.float64), y=y, target_type="categorical")
     sgbt = StreamingGradientBoostedTrees(
         schema=stream.get_schema(),
@@ -116,6 +123,7 @@ def eval_capymoa_clf(X: np.ndarray, y: np.ndarray, n_init: int) -> dict[str, Any
     preds = []
     t_eval = 0.0
     ws_start = max(0, n_init - 5000)
+    buf = []
     for i, inst in enumerate(stream):
         if i < ws_start:
             continue
@@ -125,9 +133,15 @@ def eval_capymoa_clf(X: np.ndarray, y: np.ndarray, n_init: int) -> dict[str, Any
             t0 = time.perf_counter()
             pr = sgbt.predict_proba(inst)
             p1 = float(pr[1]) if (pr is not None and len(pr) >= 2 and np.isfinite(pr[1])) else 0.5
-            sgbt.train(inst)
             t_eval += time.perf_counter() - t0
             preds.append(np.clip(p1, 1e-6, 1.0 - 1e-6))
+            buf.append(inst)
+            if len(buf) >= batch_size:
+                t0 = time.perf_counter()
+                for b_inst in buf:
+                    sgbt.train(b_inst)
+                t_eval += time.perf_counter() - t0
+                buf.clear()
     ye = y[n_init:].astype(np.float64)
     pe = np.asarray(preds, dtype=np.float64)
     return {
@@ -137,12 +151,13 @@ def eval_capymoa_clf(X: np.ndarray, y: np.ndarray, n_init: int) -> dict[str, Any
     }
 
 
-def eval_capymoa_reg(X: np.ndarray, y: np.ndarray, n_init: int, cls_ctor) -> dict[str, Any]:
+def eval_capymoa_reg(X: np.ndarray, y: np.ndarray, n_init: int, cls_ctor, batch_size: int = 200) -> dict[str, Any]:
     stream = NumpyStream(X=X.astype(np.float64), y=y.astype(np.float64), target_type="numeric")
     learner = cls_ctor(stream.get_schema())
     preds = []
     t_eval = 0.0
     ws_start = max(0, n_init - 3000)
+    buf = []
     for i, inst in enumerate(stream):
         if i < ws_start:
             continue
@@ -152,9 +167,15 @@ def eval_capymoa_reg(X: np.ndarray, y: np.ndarray, n_init: int, cls_ctor) -> dic
             t0 = time.perf_counter()
             pr = learner.predict(inst)
             val = float(pr) if (pr is not None and np.isfinite(pr)) else float(np.mean(y[:n_init]))
-            learner.train(inst)
             t_eval += time.perf_counter() - t0
             preds.append(val)
+            buf.append(inst)
+            if len(buf) >= batch_size:
+                t0 = time.perf_counter()
+                for b_inst in buf:
+                    learner.train(b_inst)
+                t_eval += time.perf_counter() - t0
+                buf.clear()
     ye = y[n_init:]
     pe = np.asarray(preds, dtype=np.float64)
     return {
@@ -168,11 +189,12 @@ def eval_capymoa_reg(X: np.ndarray, y: np.ndarray, n_init: int, cls_ctor) -> dic
 def main():
     out: dict[str, Any] = {"classification": {}, "regression": {}}
 
-    print("=== CAPYMOA SGBT CLASSIFICATION SHOWDOWN ===")
+    print("=== CAPYMOA SGBT CLASSIFICATION SHOWDOWN (FAIR BATCHED PREQUENTIAL) ===")
     for name in ["electricity", "bank_marketing", "insects_gradual", "covertype", "house_16H_stationary"]:
         X, y, cats = load_clf_stream(name)
         n_init = int(len(y) * 0.20)
-        res_sgbt = eval_capymoa_clf(X, y, n_init)
+        bs = 250
+        res_sgbt = eval_capymoa_clf(X, y, n_init, batch_size=bs)
 
         # Also run RMA v0.3.0 on the exact same machine for direct latency parity
         es = int(0.85 * n_init)
@@ -185,7 +207,6 @@ def main():
         )
         om = ResidualMemoryAdapter(model, X[:n_init], task="binary", cat_features=cats, window_size=5000, seed=42)
         om.update(X[es:n_init], y[es:n_init].astype(np.float64), t=np.arange(es, n_init, dtype=np.float64), update_meta=False)
-        bs = 200 if name in ("electricity", "insects_gradual", "covertype") else 250
         po = []
         t0 = time.perf_counter()
         for s in range(n_init, len(y), bs):
@@ -205,12 +226,12 @@ def main():
         out["classification"][name] = {"CapyMOA SGBT": res_sgbt, "RMA (Frozen)": res_om}
         print(f"  {name:22s} | SGBT={res_sgbt['ll']:.4f}/{res_sgbt['auc']:.4f} ({res_sgbt['ms_per_row']:.2f}ms) | ResidualMemoryAdapter={res_om['ll']:.4f}/{res_om['auc']:.4f} ({res_om['ms_per_row']:.2f}ms)")
 
-    print("\n=== CAPYMOA SGBR & SOKNL REGRESSION SHOWDOWN ===")
+    print("\n=== CAPYMOA SGBR & SOKNL REGRESSION SHOWDOWN (FAIR BATCHED PREQUENTIAL) ===")
     for name in ["bike_sharing_demand", "king_county_house_sales", "elevators_stationary"]:
         X, y, cats, bs = load_reg_stream(name)
         n_init = int(len(y) * 0.25)
-        res_sgbr = eval_capymoa_reg(X, y, n_init, lambda sc: StreamingGradientBoostedRegression(schema=sc, random_seed=42))
-        res_soknl = eval_capymoa_reg(X, y, n_init, lambda sc: SOKNL(schema=sc, random_seed=42, ensemble_size=30))
+        res_sgbr = eval_capymoa_reg(X, y, n_init, lambda sc: StreamingGradientBoostedRegression(schema=sc, random_seed=42), batch_size=bs)
+        res_soknl = eval_capymoa_reg(X, y, n_init, lambda sc: SOKNL(schema=sc, random_seed=42, ensemble_size=30), batch_size=bs)
 
         es = int(0.85 * n_init)
         cf = cats if cats else "auto"

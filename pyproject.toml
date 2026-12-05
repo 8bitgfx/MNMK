@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "residual-memory-adapter"
-version = "0.3.0"
+version = "0.4.0"
 description = "Residual Memory Adapter: a removable, nonparametric adapter that corrects frozen LightGBM, CatBoost and XGBoost models from a memory of their recent errors"
 readme = "README.md"
 license = {text = "MIT"}

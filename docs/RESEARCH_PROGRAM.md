@@ -188,9 +188,34 @@ Every addition in `v0.3.0` passed all **three non-negotiable invariants**:
 - **Step 4 (Done — Fair `bs=250` `SRP`/`AMF` + CapyMOA Colab Script):** Verified `River SRPClassifier` and `AMFClassifier` under identical `bs=250` prequential protocol (`results_sota_extras.json`), and shipped `benchmarks/streaming/run_capymoa_sgbt_colab.py` + Notebook Cell 6 for Java-backed `CapyMOA SGBT / SGBR / SOKNL`.
 - **Step 5 (Done — Publication Charts, Docs & Visual PR #3):** Regenerated all 4 verified dark-theme charts in `assets/benchmarks/` and updated `README.md`, `docs/RESEARCH_PROGRAM.md`, and `docs/PAPER_OUTLINE.md`.
 
-### Next Horizon (`v0.4.0` / Paper Submission)
-1. Run Notebook Cell 6 (`run_capymoa_sgbt_colab.py`) in Google Colab (with preinstalled JDK) to append `CapyMOA SGBT / SGBR / SOKNL` rows into the paper tables.
-2. Add multi-class softmax block-diagonal IRLS (`task="multiclass"`) and pairwise ranking margin support.
-3. Finalize LaTeX manuscript (`paper/online_rma.tex`) and outreach to CapyMOA / BeyondArena research groups.
+---
+
+## 8. `v0.4.0` Completed Results — Real Financial Markets (Suite F), Java CapyMOA Showdown & `DelayedSafetyEnvelope`
+
+To validate whether `ResidualMemoryAdapter` (`OnlineMNMK`) holds its advantage on **real institutional money/market streams** — not just classic UCI/OpenML streaming datasets — we built Suite F (`benchmarks/finance/`), enforcing **strict physical settlement delay** (5 trading days for equities/credit, 24 hours for hourly crypto; zero look-ahead leakage across every method).
+
+### 8.1 Socratic Diagnosis of Real Financial Markets
+1. **Why every mutating/streaming tree SOTA collapses in real markets:** Financial targets have low signal-to-noise ratios and regime-dependent volatility clustering. Every method that mutates trees or trains from scratch online (`Wt-Retrain`, `LGBM.refit`, `River ARF/SRP/AMF`, and Java `CapyMOA SGBR/SOKNL/SGBT`) overfits recent noise and degrades **+5% to +39% worse than doing nothing (`Frozen LGBM`)**.
+2. **Where `ResidualMemoryAdapter` (100% frozen) wins cleanly:** On macro regime shocks (2020 COVID volatility spike: **`-12.2%` RMSE**; 2022 Fed rate-hike shock: **`-6.9%` RMSE**), multi-asset Credit/Treasuries/Commodities (**`-2.3%` RMSE**), FRED High-Yield Credit OAS (**`-8.3%` RMSE**), and Equity Tail-Risk Alerts (**`-2.3%` LL**, ECE `0.0159` vs `LGBM.refit 0.0554`), anchoring on the frozen GBDT prevents noise collapse while local tree-kernel IRLS captures real cross-asset regime shifts.
+3. **Exposed weakness → `DelayedSafetyEnvelope` (generalizing `FrozenAdaptiveMixture`):** On overlapping 24h crypto bars (`lag=96` overlapping rows) and efficient-market cross-sectional stock alpha (`AUC ~0.504`), the correlated-noise variance term ($p^\top \Sigma p$) caused raw `ResidualMemoryAdapter` (`meta_forgetting=0.996`) to pay a small `+0.8%` to `+3.6%` tax. Wrapping the adapter in **`DelayedSafetyEnvelope(eta=0.05, fixed_share_rate=1e-4)`** (`src/residual_memory_adapter/mixture.py`):
+   - **Flips `crypto_hourly_vol` from `+1.2%` loss to a `#1` win (`-1.4%` RMSE vs Frozen, `0.4299`)**;
+   - **Cuts 97% of efficient-market noise harm on `equity_cross_sectional_alpha` (`+0.79% → +0.02%` LL, `0.6931` vs Frozen `0.6929`, highest AUC `0.5086`)**;
+   - **Cuts 78% of overlapping whipsaw on `crypto_extreme_move_alert` (`+3.6% → +0.8%` LL)**;
+   - **Achieves `#1` on `macro_credit_bonds_vol` (`0.4309` RMSE) and lowest ECE (`0.0135`) on `equity_tail_risk_alert`.**
+
+### 8.2 Verified Java CapyMOA (`SGBR` / `SOKNL` / `SGBT`) Showdown (Google Colab OpenJDK 21, 5d Lag)
+
+| Real Financial Stream (5d Settlement Lag) | `CapyMOA SGBR` / `SGBT` | `CapyMOA SOKNL` | **`RMA` (100% Frozen)** | **Advantage** |
+| :--- | :---: | :---: | :---: | :--- |
+| `us_equities_vol_panel` (RMSE ↓) | `0.5199` *(3.27 ms/r)* | `0.5317` *(1.35 ms/r)* | **`0.4555`** *(0.62 ms/r)* | **-12.4% vs SGBR (5.3× faster)**, -14.3% vs SOKNL |
+| `macro_credit_bonds_vol` (RMSE ↓) | `0.5046` *(2.95 ms/r)* | `0.5264` *(1.23 ms/r)* | **`0.4315`** *(0.89 ms/r)* | **-14.5% vs SGBR (3.3× faster)**, -18.0% vs SOKNL |
+| `equity_tail_risk_alert` (LL ↓ / AUC ↑) | `2.9354 / 0.6971` *(3.00 ms)* | — | **`0.5033 / 0.7742`** *(0.92 ms)* | **+7.71 AUC pts, 5.8× lower LL, 3.3× faster** |
+| `equity_cross_sectional_alpha` (LL ↓ / AUC ↑) | `3.3826 / 0.4989` *(5.01 ms)* | — | **`0.6985 / 0.5038`** *(+Env: **`0.6931`**)* | **Zero explosion under low-SNR noise** |
+
+### 8.3 Next Horizon (`v0.5.0` / Paper Submission)
+1. **Lean 4 formalization of `DelayedSafetyEnvelope`:** Extend the exact `FrozenAdaptiveMixture` theorem (`ln 2` regret bound) to delayed & SafeBayes-tempered regression/classification with bounded staleness $D$.
+2. **Multiclass & Learning-to-Rank (`task="multiclass"`):** Block-diagonal softmax IRLS and cross-sectional ranking margins (critical for institutional portfolio sorting & ad-tech CTR/ranking).
+3. **Final arXiv Manuscript & Collaborator Outreach:** Consolidate Suites A–F (23 real datasets + Java CapyMOA + Lean 4 theory) into `paper/online_rma.tex` and initiate outreach to the CapyMOA (Waikato/Telecom Paris) and BeyondArena (Freiburg/PriorLabs) groups.
+
 
 

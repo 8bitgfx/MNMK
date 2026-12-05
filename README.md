@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/aviadr1/residual-memory-adapter/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/aviadr1/residual-memory-adapter/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="v0.3.0" src="https://img.shields.io/badge/version-0.3.0-111214">
+  <img alt="v0.4.0" src="https://img.shields.io/badge/version-0.4.0-111214">
   <a href="https://colab.research.google.com/github/aviadr1/residual-memory-adapter/blob/main/notebooks/rma_streaming_benchmark.ipynb"><img alt="Open In Colab" src="https://colab.research.google.com/assets/colab-badge.svg"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-111214"></a>
 </p>
@@ -44,6 +44,8 @@ rma.disable()        # return the exact frozen model's predictions
 Before the rename, `ResidualMemoryAdapter` was `OnlineMNMK` and the package was `mnmk`. Both old names still import.
 
 For regression, `regression_mixture="gram"` learns from which experts make complementary errors. It reduced mean per-stream RMSE against default RMA by 0.82% and 1.31% across five held-out datasets at two model seeds. [Results, limitations and usage](docs/gram-regression.md).
+
+For low-SNR or delayed-settlement streams (such as 5-day financial markets or overlapping 24-hour bars), wrap the adapter in `DelayedSafetyEnvelope(rma, eta=0.05, fixed_share_rate=1e-4)` and pass back the returned `BatchForecastTicket` when labels settle.
 
 Runnable versions of this loop, on a synthetic drifting stream, are in [`examples/`](examples/): [`lightgbm_quickstart.py`](examples/lightgbm_quickstart.py) (classification and regression) and [`catboost_quickstart.py`](examples/catboost_quickstart.py). Install the extras for your base model first, for example `pip install "residual-memory-adapter[lgbm,catboost] @ git+https://github.com/aviadr1/residual-memory-adapter.git"`. CI runs both scripts from the built wheel on Linux, Windows and macOS.
 
@@ -87,6 +89,7 @@ flowchart TD
 ## Guarantees
 
 - **Classification loss budget.** Wrap a binary adapter in `FrozenAdaptiveMixture` when labels arrive one at a time with no delay. Its cumulative log loss is then at most ln 2 nats above whichever of the frozen model and the adapter did better over the same prefix. The bound is proven in Lean and checked in CI. It does not cover delayed or batched labels. [API example and switch-recovery experiment](theory/README.md#a-loss-budget-for-immediate-feedback-classification).
+- **Delayed and batched safety wrapper (`DelayedSafetyEnvelope`).** Generalizes `FrozenAdaptiveMixture` to delayed, batched binary and regression streams via SafeBayes tempering and continuous-time Fixed-Share wake-up. Reduces to the exact Bayesian rule at `eta=1.0`, `fixed_share_rate=0.0`, `bs=1` with zero delay (empirical safety wrapper; Lean proof under delay is next).
 - **Regression.** When a local correction is worth the label noise it adds, and how much error delayed feedback can force: [bounds and Lean proofs](theory/README.md).
 - **Design bounds (not used by the adapter yet).** Optimal shrinkage, neighbor weights, expert mixing from error products, and when a trend expert pays off: [design bounds](theory/design-bounds.md). These are proven but not implemented.
 
@@ -109,7 +112,7 @@ The tree-leaf similarity helps, but only modestly. On the static benchmarks it b
 
 ## Results
 
-All numbers use one default configuration with no tuning, evaluated prequentially. Raw logs are in [`benchmarks/streaming/`](benchmarks/streaming/).
+All numbers use one default configuration with no tuning, evaluated prequentially. Raw logs are in [`benchmarks/streaming/`](benchmarks/streaming/) and [`benchmarks/finance/`](benchmarks/finance/).
 
 ### Binary classification, 9 real streams (LogLoss, lower is better)
 
@@ -144,6 +147,23 @@ The adapter has the lowest RMSE on all 7, against River ARF, SRP and AMF, period
 | `Online_News_Popularity` | 0.921 | 0.894 (global recal) | **0.885** | −4.0% |
 | `King_County_Houses` | 135.72 | 133.93 (global recal) | **130.96** | −3.5% |
 
+### Real financial markets, 7 chronological streams (2010–2026, exact settlement lag)
+
+Every target is held back until physical settlement (5 trading days for US equities / macro credit / FRED OAS; 24 hours / 96 overlapping rows for Binance hourly crypto). Under real settlement delay and low SNR, mutating/streaming tree baselines (`Wt-Retrain`, `LGBM.refit`, River `ARF`/`SRP`/`AMF`, and Java CapyMOA `SGBR`/`SOKNL`/`SGBT`) degrade +5% to +39% worse than the frozen model.
+
+| Real financial stream | Frozen LGBM | River `SRP` | Java CapyMOA (Colab) | **Adapter** | **`+ DelayedSafetyEnvelope`** |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `us_equities_vol_panel` *(5d, RMSE ↓)* | 0.4684 | 0.4946 | `SGBR 0.5199` / `SOKNL 0.5317` | **0.4545 (−3.0%)** | 0.4569 (−2.5%) |
+| `macro_credit_bonds_vol` *(5d, RMSE ↓)* | 0.4413 | 0.4841 | `SGBR 0.5046` / `SOKNL 0.5264` | 0.4313 (−2.3%) | **0.4309 (−2.4%)** |
+| `crypto_hourly_vol` *(24h lag, RMSE ↓)* | 0.4358 | 0.6043 | — | 0.4409 (+1.2%) | **0.4299 (−1.4%)** |
+| `fred_credit_spread_macro` *(5d, RMSE ↓)* | 0.3512 | 0.3273 | — | **0.3222 (−8.3%)** | 0.3360 (−4.3%) |
+| `equity_tail_risk_alert` *(5d, LL ↓ / AUC ↑)* | 0.5157 / .767 | 0.5262 | `SGBT 2.9354 / .697` | **0.5039 / .774** | 0.5042 / **.774** *(ECE .0135)* |
+| `crypto_extreme_move_alert` *(24h, LL ↓)* | **0.4111** | 0.5527 | — | 0.4261 (+3.6%) | 0.4144 (+0.8%) |
+| `equity_cross_sectional_alpha` *(low-SNR, LL ↓)* | **0.6929** | 0.7435 | `SGBT 3.3826 / .499` | 0.6984 (+0.79%) | **0.6931 (+0.02%)** |
+
+<p align="center"><img alt="Suite F: Real financial markets under exact physical settlement lag" src="assets/benchmarks/online_mnmk_finance_overview.png" width="830"></p>
+<p align="center"><img alt="Suite F: Macro crisis timeline (2014-2026), Java CapyMOA showdown, and 6 of 6 model-agnostic finance parity" src="assets/benchmarks/online_mnmk_finance_regimes.png" width="830"></p>
+
 <details>
 <summary>More charts: regression, delayed labels, LightGBM / CatBoost / XGBoost parity, component ablation</summary>
 
@@ -151,7 +171,7 @@ The adapter has the lowest RMSE on all 7, against River ARF, SRP and AMF, period
 <p align="center"><img alt="Delayed-feedback sweep with lag tempering" src="assets/benchmarks/rma_regression_and_delay.png" width="830"></p>
 <p align="center"><img alt="Model-agnostic parity across LightGBM, CatBoost and XGBoost, and the component ablation" src="assets/benchmarks/rma_model_agnostic_ablation.png" width="830"></p>
 
-Across LightGBM, CatBoost and XGBoost base models, the adapter improves on the frozen model in 12 of 12 binary and 9 of 9 regression runs. Full tables and the ablation are in [`docs/PAPER_OUTLINE.md`](docs/PAPER_OUTLINE.md).
+Across LightGBM, CatBoost and XGBoost base models, the adapter improves on the frozen model in 12 of 12 binary, 9 of 9 temporal regression, and 6 of 6 financial market runs. Full tables and the ablation are in [`docs/PAPER_OUTLINE.md`](docs/PAPER_OUTLINE.md).
 
 </details>
 

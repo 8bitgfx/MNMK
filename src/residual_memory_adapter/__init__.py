@@ -10,6 +10,7 @@ Main classes:
     ResidualMemoryAdapter   streaming adapter
     StaticResidualAdapter   offline post-processor for a fitted K-fold ensemble
     FrozenAdaptiveMixture   wrapper with a proven log-loss budget (immediate labels)
+    DelayedSafetyEnvelope   SafeBayes-tempered safety wrapper for delayed/batched streams
 """
 
 from .core import (
@@ -19,7 +20,7 @@ from .core import (
     block_dm_pval,
     sigmoid,
 )
-from .mixture import FrozenAdaptiveMixture
+from .mixture import BatchForecastTicket, DelayedSafetyEnvelope, FrozenAdaptiveMixture
 from .multiscale import TKRClassifier
 from .online import DEFAULT_EXPERTS, ResidualMemoryAdapter, exact_local_irls_step
 
@@ -32,6 +33,8 @@ __all__ = [
     "ResidualMemoryAdapter",
     "StaticResidualAdapter",
     "FrozenAdaptiveMixture",
+    "DelayedSafetyEnvelope",
+    "BatchForecastTicket",
     "TKRClassifier",
     "CachedLeafEmbedder",
     "DEFAULT_EXPERTS",
@@ -44,4 +47,4 @@ __all__ = [
     "MNMKernel",
     "TreeKernelNewton",
 ]
-__version__ = "0.3.0"
+__version__ = "0.4.0"
