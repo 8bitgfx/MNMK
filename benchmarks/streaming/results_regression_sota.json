@@ -1,0 +1,556 @@
+{
+  "streams": {
+    "bike_sharing_demand": {
+      "meta": {
+        "name": "bike_sharing_demand",
+        "regime": "Hourly urban demand growth + seasonal drift (2011->2012)",
+        "unit": "bikes/hr",
+        "batch_size": 168,
+        "n_total": 17379,
+        "n_features": 12,
+        "y_std": 181.382,
+        "n_eval": 13035
+      },
+      "methods": {
+        "Frozen LGBM-Reg": {
+          "rmse": 115.7239,
+          "mae": 77.1634,
+          "r2": 0.6361,
+          "ms_per_row": 0.0041
+        },
+        "Global Linear Recal": {
+          "rmse": 66.7677,
+          "mae": 43.861,
+          "r2": 0.8789,
+          "ms_per_row": 0.0005
+        },
+        "Wt-Retrain (every 10b)": {
+          "rmse": 82.2944,
+          "mae": 52.253,
+          "r2": 0.816,
+          "ms_per_row": 0.038
+        },
+        "River ARF-Reg": {
+          "rmse": 119.1046,
+          "mae": 79.4274,
+          "r2": 0.6146,
+          "ms_per_row": 1.0821
+        },
+        "River SRP-Reg": {
+          "rmse": 84.5753,
+          "mae": 58.2621,
+          "r2": 0.8057,
+          "ms_per_row": 2.479
+        },
+        "River AMF-Reg": {
+          "rmse": 120.1941,
+          "mae": 80.3946,
+          "r2": 0.6075,
+          "ms_per_row": 0.0463
+        },
+        "OnlineMNMK-Reg (Frozen)": {
+          "rmse": 58.3056,
+          "mae": 36.8512,
+          "r2": 0.9076,
+          "ms_per_row": 0.3766
+        }
+      },
+      "end_weights": {
+        "frozen_base": 0.8517,
+        "global_fast": 0.0055,
+        "global_med": 0.0026,
+        "local_raw_tree_fast": 0.0434,
+        "local_raw_hyb_med": 0.0391,
+        "local_fast_tree": 0.0157,
+        "local_fast_hyb": 0.0159,
+        "local_med_tree": 0.0078,
+        "local_med_hyb": 0.007,
+        "local_slow_hyb": 0.0052,
+        "escape_iso_fast": 0.0038,
+        "escape_iso_med": 0.0022
+      }
+    },
+    "uk_air_quality_pm10": {
+      "meta": {
+        "name": "uk_air_quality_pm10",
+        "regime": "Real hourly UK PM10 air-quality sensor drift (2017)",
+        "unit": "ug/m3",
+        "batch_size": 200,
+        "n_total": 25000,
+        "n_features": 8,
+        "y_std": 17.328,
+        "n_eval": 18750
+      },
+      "methods": {
+        "Frozen LGBM-Reg": {
+          "rmse": 7.5324,
+          "mae": 4.4484,
+          "r2": 0.8309,
+          "ms_per_row": 0.0033
+        },
+        "Global Linear Recal": {
+          "rmse": 7.4104,
+          "mae": 4.3415,
+          "r2": 0.8363,
+          "ms_per_row": 0.0004
+        },
+        "Wt-Retrain (every 10b)": {
+          "rmse": 8.054,
+          "mae": 4.4975,
+          "r2": 0.8067,
+          "ms_per_row": 0.0316
+        },
+        "River ARF-Reg": {
+          "rmse": 8.5162,
+          "mae": 4.75,
+          "r2": 0.7839,
+          "ms_per_row": 1.1952
+        },
+        "River SRP-Reg": {
+          "rmse": 8.5429,
+          "mae": 5.1508,
+          "r2": 0.7825,
+          "ms_per_row": 2.1166
+        },
+        "River AMF-Reg": {
+          "rmse": 7.2384,
+          "mae": 4.2365,
+          "r2": 0.8439,
+          "ms_per_row": 0.0493
+        },
+        "OnlineMNMK-Reg (Frozen)": {
+          "rmse": 6.1652,
+          "mae": 3.5143,
+          "r2": 0.8867,
+          "ms_per_row": 0.2623
+        }
+      },
+      "end_weights": {
+        "frozen_base": 0.002,
+        "global_fast": 0.0043,
+        "global_med": 0.0064,
+        "local_raw_tree_fast": 0.1008,
+        "local_raw_hyb_med": 0.0537,
+        "local_fast_tree": 0.1296,
+        "local_fast_hyb": 0.0787,
+        "local_med_tree": 0.1545,
+        "local_med_hyb": 0.1057,
+        "local_slow_hyb": 0.0308,
+        "escape_iso_fast": 0.1525,
+        "escape_iso_med": 0.181
+      }
+    },
+    "king_county_house_sales": {
+      "meta": {
+        "name": "king_county_house_sales",
+        "regime": "Chronological Seattle home sales price drift (2014->2015)",
+        "unit": "$k USD",
+        "batch_size": 200,
+        "n_total": 21613,
+        "n_features": 18,
+        "y_std": 367.119,
+        "n_eval": 16210
+      },
+      "methods": {
+        "Frozen LGBM-Reg": {
+          "rmse": 135.7206,
+          "mae": 71.0652,
+          "r2": 0.8629,
+          "ms_per_row": 0.0042
+        },
+        "Global Linear Recal": {
+          "rmse": 133.9281,
+          "mae": 71.1105,
+          "r2": 0.8665,
+          "ms_per_row": 0.0004
+        },
+        "Wt-Retrain (every 10b)": {
+          "rmse": 142.3379,
+          "mae": 72.783,
+          "r2": 0.8492,
+          "ms_per_row": 0.0805
+        },
+        "River ARF-Reg": {
+          "rmse": 213.8135,
+          "mae": 105.913,
+          "r2": 0.6598,
+          "ms_per_row": 2.2125
+        },
+        "River SRP-Reg": {
+          "rmse": 199.3739,
+          "mae": 110.0969,
+          "r2": 0.7042,
+          "ms_per_row": 5.295
+        },
+        "River AMF-Reg": {
+          "rmse": 248.7565,
+          "mae": 153.6515,
+          "r2": 0.5395,
+          "ms_per_row": 0.0996
+        },
+        "OnlineMNMK-Reg (Frozen)": {
+          "rmse": 130.9625,
+          "mae": 68.8158,
+          "r2": 0.8724,
+          "ms_per_row": 0.3511
+        }
+      },
+      "end_weights": {
+        "frozen_base": 0.0017,
+        "global_fast": 0.2617,
+        "global_med": 0.2044,
+        "local_raw_tree_fast": 0.01,
+        "local_raw_hyb_med": 0.0111,
+        "local_fast_tree": 0.031,
+        "local_fast_hyb": 0.0221,
+        "local_med_tree": 0.2396,
+        "local_med_hyb": 0.0408,
+        "local_slow_hyb": 0.1769,
+        "escape_iso_fast": 0.0005,
+        "escape_iso_med": 0.0004
+      }
+    },
+    "toulouse_bikes_live": {
+      "meta": {
+        "name": "toulouse_bikes_live",
+        "regime": "Real-time Toulouse bike dock availability stream (2016)",
+        "unit": "bikes",
+        "batch_size": 200,
+        "n_total": 25000,
+        "n_features": 9,
+        "y_std": 8.391,
+        "n_eval": 18750
+      },
+      "methods": {
+        "Frozen LGBM-Reg": {
+          "rmse": 6.2435,
+          "mae": 4.8026,
+          "r2": 0.4581,
+          "ms_per_row": 0.0021
+        },
+        "Global Linear Recal": {
+          "rmse": 6.0036,
+          "mae": 4.6337,
+          "r2": 0.4989,
+          "ms_per_row": 0.0004
+        },
+        "Wt-Retrain (every 10b)": {
+          "rmse": 8.1009,
+          "mae": 6.2825,
+          "r2": 0.0877,
+          "ms_per_row": 0.016
+        },
+        "River ARF-Reg": {
+          "rmse": 6.6762,
+          "mae": 4.893,
+          "r2": 0.3804,
+          "ms_per_row": 0.9499
+        },
+        "River SRP-Reg": {
+          "rmse": 5.9122,
+          "mae": 4.3333,
+          "r2": 0.5141,
+          "ms_per_row": 1.7104
+        },
+        "River AMF-Reg": {
+          "rmse": 6.3401,
+          "mae": 4.5471,
+          "r2": 0.4412,
+          "ms_per_row": 0.0292
+        },
+        "OnlineMNMK-Reg (Frozen)": {
+          "rmse": 5.3781,
+          "mae": 3.936,
+          "r2": 0.5979,
+          "ms_per_row": 0.2349
+        }
+      },
+      "end_weights": {
+        "frozen_base": 0.0271,
+        "global_fast": 0.0012,
+        "global_med": 0.0126,
+        "local_raw_tree_fast": 0.214,
+        "local_raw_hyb_med": 0.2601,
+        "local_fast_tree": 0.0178,
+        "local_fast_hyb": 0.0042,
+        "local_med_tree": 0.099,
+        "local_med_hyb": 0.212,
+        "local_slow_hyb": 0.1495,
+        "escape_iso_fast": 0.0012,
+        "escape_iso_med": 0.0013
+      }
+    },
+    "nyc_yellow_taxis": {
+      "meta": {
+        "name": "nyc_yellow_taxis",
+        "regime": "Chronological NYC taxi trip ETA drift (Jan 2016)",
+        "unit": "minutes",
+        "batch_size": 200,
+        "n_total": 25000,
+        "n_features": 9,
+        "y_std": 9.321,
+        "n_eval": 18750
+      },
+      "methods": {
+        "Frozen LGBM-Reg": {
+          "rmse": 5.4071,
+          "mae": 3.4198,
+          "r2": 0.6768,
+          "ms_per_row": 0.0049
+        },
+        "Global Linear Recal": {
+          "rmse": 4.8565,
+          "mae": 3.1642,
+          "r2": 0.7393,
+          "ms_per_row": 0.0004
+        },
+        "Wt-Retrain (every 10b)": {
+          "rmse": 5.3247,
+          "mae": 3.5529,
+          "r2": 0.6866,
+          "ms_per_row": 0.0234
+        },
+        "River ARF-Reg": {
+          "rmse": 7.37,
+          "mae": 5.4407,
+          "r2": 0.3996,
+          "ms_per_row": 1.4147
+        },
+        "River SRP-Reg": {
+          "rmse": 7.3844,
+          "mae": 5.6466,
+          "r2": 0.3972,
+          "ms_per_row": 2.8972
+        },
+        "River AMF-Reg": {
+          "rmse": 7.2966,
+          "mae": 5.1321,
+          "r2": 0.4115,
+          "ms_per_row": 0.0365
+        },
+        "OnlineMNMK-Reg (Frozen)": {
+          "rmse": 4.4008,
+          "mae": 2.8369,
+          "r2": 0.7859,
+          "ms_per_row": 0.4765
+        }
+      },
+      "end_weights": {
+        "frozen_base": 0.0264,
+        "global_fast": 0.0152,
+        "global_med": 0.0036,
+        "local_raw_tree_fast": 0.1922,
+        "local_raw_hyb_med": 0.1805,
+        "local_fast_tree": 0.0866,
+        "local_fast_hyb": 0.0737,
+        "local_med_tree": 0.0681,
+        "local_med_hyb": 0.0486,
+        "local_slow_hyb": 0.0217,
+        "escape_iso_fast": 0.1152,
+        "escape_iso_med": 0.1682
+      }
+    },
+    "elevators_stationary": {
+      "meta": {
+        "name": "elevators_stationary",
+        "regime": "Zero-drift stationary regression control (18 feats)",
+        "unit": "goal*1e3",
+        "batch_size": 200,
+        "n_total": 16599,
+        "n_features": 18,
+        "y_std": 6.717,
+        "n_eval": 12450
+      },
+      "methods": {
+        "Frozen LGBM-Reg": {
+          "rmse": 2.5633,
+          "mae": 1.7886,
+          "r2": 0.8531,
+          "ms_per_row": 0.0059
+        },
+        "Global Linear Recal": {
+          "rmse": 2.5506,
+          "mae": 1.8008,
+          "r2": 0.8546,
+          "ms_per_row": 0.0003
+        },
+        "Wt-Retrain (every 10b)": {
+          "rmse": 2.5858,
+          "mae": 1.812,
+          "r2": 0.8506,
+          "ms_per_row": 0.0852
+        },
+        "River ARF-Reg": {
+          "rmse": 6.1268,
+          "mae": 3.9708,
+          "r2": 0.161,
+          "ms_per_row": 1.1831
+        },
+        "River SRP-Reg": {
+          "rmse": 6.0479,
+          "mae": 4.1329,
+          "r2": 0.1825,
+          "ms_per_row": 6.1048
+        },
+        "River AMF-Reg": {
+          "rmse": 6.6045,
+          "mae": 4.353,
+          "r2": 0.0251,
+          "ms_per_row": 0.0793
+        },
+        "OnlineMNMK-Reg (Frozen)": {
+          "rmse": 2.4542,
+          "mae": 1.7401,
+          "r2": 0.8654,
+          "ms_per_row": 0.6186
+        }
+      },
+      "end_weights": {
+        "frozen_base": 0.0308,
+        "global_fast": 0.0343,
+        "global_med": 0.0363,
+        "local_raw_tree_fast": 0.0744,
+        "local_raw_hyb_med": 0.1789,
+        "local_fast_tree": 0.0547,
+        "local_fast_hyb": 0.0563,
+        "local_med_tree": 0.1512,
+        "local_med_hyb": 0.1611,
+        "local_slow_hyb": 0.2213,
+        "escape_iso_fast": 0.0004,
+        "escape_iso_med": 0.0004
+      }
+    },
+    "online_news_popularity": {
+      "meta": {
+        "name": "online_news_popularity",
+        "regime": "Chronological Mashable article virality drift (2013->2015)",
+        "unit": "log1p(shares)",
+        "batch_size": 250,
+        "n_total": 30000,
+        "n_features": 58,
+        "y_std": 0.936,
+        "n_eval": 22500
+      },
+      "methods": {
+        "Frozen LGBM-Reg": {
+          "rmse": 0.9211,
+          "mae": 0.728,
+          "r2": 0.0702,
+          "ms_per_row": 0.002
+        },
+        "Global Linear Recal": {
+          "rmse": 0.8941,
+          "mae": 0.6687,
+          "r2": 0.1239,
+          "ms_per_row": 0.0004
+        },
+        "Wt-Retrain (every 10b)": {
+          "rmse": 0.8999,
+          "mae": 0.6747,
+          "r2": 0.1125,
+          "ms_per_row": 0.0234
+        },
+        "River ARF-Reg": {
+          "rmse": 0.91,
+          "mae": 0.6734,
+          "r2": 0.0924,
+          "ms_per_row": 2.6836
+        },
+        "River SRP-Reg": {
+          "rmse": 0.9126,
+          "mae": 0.6984,
+          "r2": 0.0872,
+          "ms_per_row": 11.8368
+        },
+        "River AMF-Reg": {
+          "rmse": 0.9602,
+          "mae": 0.7146,
+          "r2": -0.0105,
+          "ms_per_row": 0.167
+        },
+        "OnlineMNMK-Reg (Frozen)": {
+          "rmse": 0.8846,
+          "mae": 0.6599,
+          "r2": 0.1424,
+          "ms_per_row": 0.3691
+        }
+      },
+      "end_weights": {
+        "frozen_base": 0.0485,
+        "global_fast": 0.1579,
+        "global_med": 0.1639,
+        "local_raw_tree_fast": 0.047,
+        "local_raw_hyb_med": 0.0469,
+        "local_fast_tree": 0.0534,
+        "local_fast_hyb": 0.0219,
+        "local_med_tree": 0.1005,
+        "local_med_hyb": 0.0583,
+        "local_slow_hyb": 0.1465,
+        "escape_iso_fast": 0.0333,
+        "escape_iso_med": 0.1218
+      }
+    }
+  },
+  "model_agnostic_regression": {
+    "bike_sharing_demand": {
+      "LightGBM": {
+        "frozen_rmse": 115.7239,
+        "online_mnmk_rmse": 58.3056,
+        "pct_change": -49.62,
+        "ms_per_row": 0.4604
+      },
+      "CatBoost": {
+        "frozen_rmse": 112.4008,
+        "online_mnmk_rmse": 55.169,
+        "pct_change": -50.92,
+        "ms_per_row": 0.3412
+      },
+      "XGBoost": {
+        "frozen_rmse": 116.0836,
+        "online_mnmk_rmse": 57.4853,
+        "pct_change": -50.48,
+        "ms_per_row": 0.3987
+      }
+    },
+    "toulouse_bikes_live": {
+      "LightGBM": {
+        "frozen_rmse": 6.2435,
+        "online_mnmk_rmse": 5.3781,
+        "pct_change": -13.86,
+        "ms_per_row": 0.2403
+      },
+      "CatBoost": {
+        "frozen_rmse": 6.9149,
+        "online_mnmk_rmse": 5.5665,
+        "pct_change": -19.5,
+        "ms_per_row": 0.1916
+      },
+      "XGBoost": {
+        "frozen_rmse": 6.5852,
+        "online_mnmk_rmse": 5.3212,
+        "pct_change": -19.2,
+        "ms_per_row": 0.23
+      }
+    },
+    "elevators_stationary": {
+      "LightGBM": {
+        "frozen_rmse": 2.5633,
+        "online_mnmk_rmse": 2.4542,
+        "pct_change": -4.26,
+        "ms_per_row": 0.6102
+      },
+      "CatBoost": {
+        "frozen_rmse": 2.4875,
+        "online_mnmk_rmse": 2.377,
+        "pct_change": -4.44,
+        "ms_per_row": 0.4703
+      },
+      "XGBoost": {
+        "frozen_rmse": 2.6442,
+        "online_mnmk_rmse": 2.5083,
+        "pct_change": -5.14,
+        "ms_per_row": 0.5212
+      }
+    }
+  }
+}

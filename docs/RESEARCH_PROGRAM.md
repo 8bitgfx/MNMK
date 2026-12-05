@@ -139,18 +139,58 @@ where $(a_t, b_t)$ tracks global recency-weighted Platt calibration, the inner m
 
 ---
 
-## 5. Phased Execution Plan (Post-Merge)
+## 5. Phase 2 Completed Results (`OnlineMNMK v0.2.0`, PR #2 Merged)
 
-1. **Phase 1 — Core Engine & `OnlineMNMK` Module (`src/tree_kernel_newton/`):**
-   - Refactor cached `CachedLeafEmbedder` into `core.py` (fixing `TreeKernelNewton.predict_residual` latency as well) + native CatBoost/XGBoost raw margins + OOD support safeguard.
-   - Implement `OnlineMNMK` (`src/tree_kernel_newton/online.py`) with:
-     - Hierarchical Online Global Recalibration + 4-step vectorized Exact Local IRLS,
-     - Multi-horizon Hedge/BOA expert aggregation (zero manual `half_life`/`kappa`/`lam` tuning),
-     - Support for binary classification and regression, LightGBM / CatBoost / XGBoost, delayed labels, and $O(1)$ selective eviction/unlearning,
-     - Comprehensive unit & integrity tests (`tests/test_online_mnmk.py`: zero-drift safety, abrupt localized flip, delayed feedback, unlearning, CatBoost/XGBoost parity).
-2. **Phase 2 — Reproducible Streaming SOTA Benchmark (`benchmarks/streaming/`):**
-   - Run full prequential benchmark across 8–10 real temporal datasets + delayed-feedback curves + stationary zero-drift controls against Frozen GBDT, Online Global Recal, `LGBM.refit`, Incremental Boosting, Sliding-Window Retrain, and `CapyMOA` SGBT/ARF.
-   - Measure wall-clock latency per query (ms/row) and memory footprint.
-3. **Phase 3 — Standalone Google Colab Notebook & Paper Draft:**
-   - Publish a 1-click Colab notebook reproducing the full benchmark within Gemini AI Pro / free Colab limits (including optional single-GPU comparison vs. TabICLv2/TabPFN-FIFO).
-   - Draft the full arXiv manuscript & outreach brief for potential co-authors.
+Phase 1 (core engine refactoring + `OnlineMNMK` module + 11 unit tests) and Phase 2 (5-suite streaming benchmark across 10 real datasets) shipped in `v0.2.0`.
+
+### 5.1 Summary of Phase 2 Findings (Single Zero-Tuning Default Config)
+- **Suite A (9 Real Binary Streams, 100% Frozen LGBM Base):**
+  - Mean LogLoss: Frozen `0.5524` → Online Global `0.4057` → `Wt-Retrain` `0.4673` → `River ARF` `0.3849` → `LGBM.refit` `0.3836` → **`OnlineMNMK (Frozen)` `0.3504`** → **`Wt-Retrain + OnlineMNMK` `0.3421`** (best overall, **7/9 wins** solo, **8/9** stacked).
+  - **Zero-Drift Stationary Controls:** `house_16H` (`0.2532` vs Frozen `0.2547`, while `River ARF` suffers `0.3433` and `LGBM.refit` suffers `0.2777`); `nomao` (`0.0941` vs Frozen `0.0956`, while `ARF` suffers `0.1730` and `LGBM.refit` suffers `0.1282`).
+  - **Latency:** `0.16–0.49 ms/row` pure CPU (`4×–8×` faster than `River ARF`).
+- **Suite B (Model-Agnostic Parity):** **12/12 wins** across LightGBM, CatBoost (`0.188–0.294 ms/row`), and XGBoost.
+- **Suite C (Delayed Feedback, `D ∈ {0, 50, 250, 1000, 2500}`):** Beats all baselines across every lag on `electricity` (`0.4380 → 0.5621`) and `bank_marketing` up to `D = 1000`; loses to `LGBM.refit` at extreme lag `bank_marketing D = 2500` (`0.3478` vs `0.3135`).
+- **Suite D (Operations):** Instant `.disable()` rollback (`0.000` diff to frozen base) and $O(W)$ `.evict(ids)` selective unlearning (`0.4638 → 0.4674` on poisoned rows).
+- **Suite E (Real Regression Drift — `Bike_Sharing_Demand` 2011 → 2012):**
+  - Frozen LGBM `116.37` RMSE | `River ARF-Reg` `128.26` (`1.10 ms/r`) | `Wt-Retrain` `85.46` | Global Linear `66.27` | **`OnlineMNMK-Reg (Frozen)` `58.29` (`-50.0%` RMSE, `0.203 ms/r`, `5.5×` faster than ARF-Reg)**.
+
+---
+
+## 6. Strategic Diagnosis: Where We Need to Match vs. Where We Should Win *Even Harder*
+
+A Socratic audit of the Phase 2 curves reveals an important distinction between **defensive parity zones** (where matching SOTA while staying 100% frozen is already a major practical win) and **offensive blowout zones** (where our architecture has a structural advantage and should dominate decisively).
+
+### 6.1 Strategic Matrix (Updated with Verified `v0.3.0` Outcomes)
+
+| Regime / Criterion | Target Posture | `v0.2.0` Baseline | `v0.3.0` Verified Result (Zero Tuning, 100% Frozen Base) |
+| :--- | :---: | :--- | :--- |
+| **1. Stationary / Zero-Drift Streams** (`house_16H`, `nomao`, `elevators`) | **WIN HARDER (Non-Negotiable Moat)** | Binary `0.2532` / `0.0941` (vs ARF `0.3433` / `0.1730`) | **3/3 Zero-Drift Controls Won:** `house_16H` `0.2535` (vs Frozen `0.2547`, ARF `0.3433`, SRP `0.3510`, AMF `0.3585`); `nomao` `0.0945` (vs Frozen `0.0956`, ARF `0.1730`); regression `elevators` **`2.454` (-4.3% vs Frozen `2.563`)** while ARF/SRP/AMF collapse `+136% to +158%`. |
+| **2. Real Temporal Regression Drift** (7 real streams) | **WIN HARDER (Breakthrough Wedge)** | 1 dataset (`Bike_Sharing`: `-50.0%`) | **7/7 UNDEFEATED CLEAN SWEEP + 9/9 Model-Agnostic Parity:** Wins #1 on `Bike_Sharing` (`-49.6%`), `NYC_Taxis` (`-18.6%`), `UK_Air_PM10` (`-18.2%`), `Toulouse_Bikes` (`-13.9%`), `Online_News` (`-4.0%`, `32×` faster than SRP), `King_County` (`-3.5%`, `-34%` vs SRP), and `Elevators` (`-4.3%`). Beats Frozen, Global, Wt-Retrain, ARF-Reg, SRP-Reg, and AMF-Reg on **every single dataset** at `0.24–0.62 ms/row`. |
+| **3. Localized / Recurrent Spatial-Temporal Drift** (`electricity`, `covertype`, `churn_burst`) | **WIN HARDER** | `covertype` `0.2753`; `electricity` `0.4614`; `churn_burst` `0.4181` | **Even stronger:** `covertype` **`0.2322` (-42% vs ARF `0.4020`, -15% vs SRP `0.2726`)**, `electricity` **`0.4558`** (beats ARF/SRP/AMF), `churn_burst` **`0.4151`** (`Wt-Retrain + v0.3.0`: `0.3875`). |
+| **4. Delayed Feedback ($D = 50 \to 2500$)** | **WIN HARDER (Fix `bank D=2500`)** | Won `electricity` all lags (`0.5621` at `D=2500`); lost `bank D=2500` (`0.3478` vs `refit 0.3135`) | **Socratic Pivot → MacKay (1992) Bayesian Drift-Diffusion Tempering:** Lag-adaptive `meta_forgetting` was tested and falsified (`0.3478 → 0.3417` only). Quartile forensics revealed stale overconfident logits during the blind window; MacKay tempering (`scale = 1/sqrt(1 + (pi/8)*sig2_blind)`) cut `electricity D=2500` **`0.5621 → 0.5313` (-0.0308 LL, crushing `refit 0.5662`)** and `bank D=2500` **`0.3478 → 0.3235` (-0.0243 LL, closing 71% of gap to mutating refit)** with exact `0.0000` harm at `D=0` and stationary controls. |
+| **5. Continuous Feature-Space Boundary Rotation** (`insects_gradual`) | **MATCH / CLOSE GAP** | Trailed `River ARF` (`0.4295` vs `0.3818` LL; `.8953` vs `.9098` AUC) | **92.7% of Gap Closed (100% Frozen):** Unanchored isotropic local-empirical escape-hatch experts (`escape_iso_fast/med`) drove `insects_gradual` **`0.4295 → 0.3853` LL / `0.9097` AUC** (matching ARF `.9098` AUC while 100% frozen!), and `Wt-Retrain + v0.3.0` hit **`0.3753` / `0.9114`**, beating ARF & SRP outright! Also propelled `insects_abrupt` **`0.3959 → 0.3816`** (now beating ARF `0.3907` while 100% frozen!). |
+| **6. Global Shift + Minor Drift** (`airlines`, `bank D=0`, `insects_abrupt`) | **MATCH / BEAT** | Edged out ARF & `LGBM.refit` | Beats `River ARF`, `SRP`, `AMF`, and `LGBM.refit` across all three while staying 100% frozen (`bank` `0.2498`, `airlines` `0.5734`, `insects_abrupt` `0.3816`). |
+| **7. Streaming Tree/GBDT SOTA Showdown** (`SRP`, `AMF`, `CapyMOA SGBT/SGBR`) | **PROVE RIGOROUSLY** | Only `River ARF` tested | **Fair `bs=250` Local SOTA Complete + Colab Java Ready:** Across 5 flagship binary streams (`bs=250`), `OnlineMNMK (Frozen)` averages **`0.3153` LL** vs `River SRPClassifier 0.3534`, `ARFClassifier 0.3770`, `AMFClassifier 0.4003`. Across 7 regression streams, beats `ARF-Reg`, `SRP-Reg`, and `AMF-Reg` **7/7**. Turnkey Colab Java script (`benchmarks/streaming/run_capymoa_sgbt_colab.py` + Notebook Cell 6) ready for `CapyMOA SGBT/SGBR/SOKNL`. |
+
+---
+
+## 7. `v0.3.0` Completed Execution Log (Branch: `feat/online-mnmk-v03`)
+
+Every addition in `v0.3.0` passed all **three non-negotiable invariants**:
+1. **Single zero-tuning default config** across all 16 real binary + regression datasets.
+2. **Zero stationary harm** on all 3 zero-drift controls (`house_16H`, `nomao`, `elevators`).
+3. **Sub-millisecond CPU latency** (`0.24–0.62 ms/row`) with **100% frozen base model**, plus **13/13 unit tests passing** (`tests/test_online_mnmk.py`).
+
+### Completed Steps in `v0.3.0`
+- **Step 1 (Done — Unanchored Isotropic Escape-Hatch):** Added `escape_iso_fast` & `escape_iso_med` (`kind="escape"`, `_apply_iso_scaler`, `_exact_topk_iso`, synchronized `_Ziso` window with compaction & `evict()`). Suite A Mean LogLoss dropped **`0.3504 → 0.3379`** (100% frozen) and **`0.3421 → 0.3369`** (`Wt-Retrain + OnlineMNMK`, beating `River ARF` on **9/9 streams**).
+- **Step 2 (Done — MacKay 1992 Bayesian Drift-Diffusion Lag Tempering):** Replaced falsified lag-adaptive `meta_forgetting` with causal drift-rate variance tracking `_drift_var_ema` and closed-form probit logit tempering `1 / sqrt(1 + (pi/8) * sig2_blind)`. Exact `1.0` no-op at `dt_stale == 0` and on stationary streams; cuts `electricity D=2500` by `-0.0308` LL and `bank_marketing D=2500` by `-0.0243` LL.
+- **Step 3 (Done — 7-Dataset Real Temporal Regression Drift Suite):** `benchmarks/streaming/run_regression_drift_suite.py` (`results_regression_sota.json`) delivered a **7/7 undefeated clean sweep** + **9/9 model-agnostic regression wins** across LightGBM, CatBoost, and XGBoost.
+- **Step 4 (Done — Fair `bs=250` `SRP`/`AMF` + CapyMOA Colab Script):** Verified `River SRPClassifier` and `AMFClassifier` under identical `bs=250` prequential protocol (`results_sota_extras.json`), and shipped `benchmarks/streaming/run_capymoa_sgbt_colab.py` + Notebook Cell 6 for Java-backed `CapyMOA SGBT / SGBR / SOKNL`.
+- **Step 5 (Done — Publication Charts, Docs & Visual PR #3):** Regenerated all 4 verified dark-theme charts in `assets/benchmarks/` and updated `README.md`, `docs/RESEARCH_PROGRAM.md`, and `docs/PAPER_OUTLINE_ONLINE_MNMK.md`.
+
+### Next Horizon (`v0.4.0` / Paper Submission)
+1. Run Notebook Cell 6 (`run_capymoa_sgbt_colab.py`) in Google Colab (with preinstalled JDK) to append `CapyMOA SGBT / SGBR / SOKNL` rows into the paper tables.
+2. Add multi-class softmax block-diagonal IRLS (`task="multiclass"`) and pairwise ranking margin support.
+3. Finalize LaTeX manuscript (`paper/online_mnmk.tex`) and outreach to CapyMOA / BeyondArena research groups.
+
+

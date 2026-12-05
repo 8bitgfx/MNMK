@@ -269,3 +269,75 @@ def test_core_tree_only_ood_decay():
         X_ood = np.full((10, 3), 1e4, dtype=np.float32)
         r_ood = tkn.predict_residual(X_ood)
         assert np.max(np.abs(r_ood)) < 1e-3
+
+
+def test_boundary_rotation_escape_hatch():
+    """When concept drift rotates the decision boundary onto previously low-gain features,
+    unanchored isotropic escape-hatch experts must recover accuracy without unfreezing the GBDT.
+    """
+    from tree_kernel_newton.online import DEFAULT_EXPERTS
+
+    rng = np.random.default_rng(123)
+    # At train time, ONLY features 0 & 1 carry signal; features 2 & 3 are irrelevant noise
+    X_tr = rng.normal(0.0, 1.0, (1500, 6)).astype(np.float32)
+    y_tr = rng.binomial(1, sigmoid(2.8 * X_tr[:, 0] - 2.4 * X_tr[:, 1])).astype(np.float64)
+    model = _fit_lgb_binary(X_tr, y_tr, seed=123)
+
+    # At stream time, boundary rotates 90 degrees onto previously irrelevant features 2 & 3!
+    X_st = rng.normal(0.0, 1.0, (2400, 6)).astype(np.float32)
+    y_st = rng.binomial(1, sigmoid(2.8 * X_st[:, 2] - 2.4 * X_st[:, 3])).astype(np.float64)
+
+    om_v3 = OnlineMNMK(model, X_tr, task="binary", window_size=2500, seed=42)
+    no_escape = tuple(e for e in DEFAULT_EXPERTS if e.kind != "escape")
+    om_v2 = OnlineMNMK(model, X_tr, task="binary", window_size=2500, experts=no_escape, seed=42)
+
+    p3, p2, pf = [], [], []
+    bs = 150
+    for s in range(0, len(X_st), bs):
+        xb, yb = X_st[s : s + bs], y_st[s : s + bs]
+        o3, d3 = om_v3.predict_with_diagnostics(xb)
+        o2, d2 = om_v2.predict_with_diagnostics(xb)
+        p3.append(o3); p2.append(o2); pf.append(d3["base_pred"])
+        om_v3.update(xb, yb, expert_preds=d3["expert_preds"])
+        om_v2.update(xb, yb, expert_preds=d2["expert_preds"])
+
+    sl = slice(600, len(y_st))
+    ll_frz = binary_logloss(y_st[sl], np.concatenate(pf)[sl])
+    ll_v2 = binary_logloss(y_st[sl], np.concatenate(p2)[sl])
+    ll_v3 = binary_logloss(y_st[sl], np.concatenate(p3)[sl])
+    assert ll_v3 < ll_v2 - 0.08, f"Escape hatch did not beat anchored-only on 90-deg rotation: v3={ll_v3:.4f}, v2={ll_v2:.4f}"
+    assert ll_v3 < ll_frz - 0.30, f"Escape hatch failed to recover from frozen collapse: v3={ll_v3:.4f}, frz={ll_frz:.4f}"
+    w = om_v3.report_weights()
+    esc_mass = w.get("escape_iso_fast", 0.0) + w.get("escape_iso_med", 0.0)
+    assert esc_mass > 0.60, f"Expected escape experts to dominate under 90-deg rotation, got {w}"
+
+
+def test_mackay_lag_tempering_invariants():
+    """MacKay lag tempering must be an exact no-op at 0 lag and stationary streams,
+    and activate cleanly when drift velocity & feedback lag are both large.
+    """
+    rng = np.random.default_rng(88)
+    X_tr, y_tr, _ = _make_synthetic_binary(n=1000, seed=88)
+    model = _fit_lgb_binary(X_tr, y_tr, seed=88)
+    om = OnlineMNMK(model, X_tr, task="binary", window_size=2000, seed=42)
+
+    # 1) Feed drifting batches with t=0..1000 so fast & med global recal diverge
+    X_dr, _, logits_dr = _make_synthetic_binary(n=1000, seed=89)
+    y_dr = np.concatenate([
+        rng.binomial(1, sigmoid(logits_dr[:600])).astype(np.float64),
+        rng.binomial(1, sigmoid(logits_dr[600:] + 3.0)).astype(np.float64),
+    ])
+    for s in range(0, 1000, 100):
+        tb = np.arange(s, s + 100, dtype=np.float64)
+        _, d = om.predict_with_diagnostics(X_dr[s : s + 100], t=tb)
+        if s > 0:
+            assert d["lag_temper_scale"] == 1.0, "Lag tempering must be exact 1.0 at zero lag"
+        om.update(X_dr[s : s + 100], y_dr[s : s + 100], t=tb, expert_preds=d["expert_preds"])
+
+    # 2) Query 2000 rows ahead of newest observation -> MacKay tempering must activate
+    X_q = X_dr[:50]
+    t_stale = np.arange(3000, 3050, dtype=np.float64)
+    _, d_stale = om.predict_with_diagnostics(X_q, t=t_stale)
+    assert d_stale["dt_stale"] > 1500.0
+    assert 0.2 < d_stale["lag_temper_scale"] < 0.99, f"Expected active lag tempering, got {d_stale['lag_temper_scale']}"
+

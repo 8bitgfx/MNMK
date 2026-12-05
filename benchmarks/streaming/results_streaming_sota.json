@@ -2,399 +2,552 @@
   "suite_a_main_streams": {
     "electricity": {
       "meta": {
-        "n_eval": 36250,
-        "d": 8,
-        "regime": "Real market temporal + seasonal drift (NSW 30-min)"
+        "name": "electricity",
+        "regime": "Real market temporal + seasonal drift (NSW 30-min)",
+        "n_total": 45312,
+        "n_features": 8,
+        "pos_rate": 0.4245,
+        "n_eval": 36250
       },
       "methods": {
         "Frozen LGBM": {
-          "ll": 0.6375,
-          "auc": 0.7828,
-          "ms_per_row": 0.001
+          "ll": 0.63746,
+          "auc": 0.78277,
+          "ms_per_row": 0.0009
         },
         "Online Global Recal": {
-          "ll": 0.4994,
-          "auc": 0.8307,
-          "ms_per_row": 0.002
+          "ll": 0.49944,
+          "auc": 0.83065,
+          "ms_per_row": 0.0021
         },
         "LGBM.refit (every b)": {
-          "ll": 0.4911,
-          "auc": 0.8327,
-          "ms_per_row": 0.016
+          "ll": 0.49115,
+          "auc": 0.83275,
+          "ms_per_row": 0.0185
         },
         "Wt-Retrain (every 10b)": {
-          "ll": 0.7753,
-          "auc": 0.7467,
-          "ms_per_row": 0.011
+          "ll": 0.77526,
+          "auc": 0.74671,
+          "ms_per_row": 0.0136
         },
         "River ARF (SOTA stream)": {
-          "ll": 0.4841,
-          "auc": 0.8461,
-          "ms_per_row": 0.061
+          "ll": 0.48406,
+          "auc": 0.84612,
+          "ms_per_row": 0.0725
         },
         "OnlineMNMK (Frozen)": {
-          "ll": 0.4614,
-          "auc": 0.8597,
-          "ms_per_row": 0.369
+          "ll": 0.45581,
+          "auc": 0.86293,
+          "ms_per_row": 0.5178
         },
         "Wt-Retrain + OnlineMNMK": {
-          "ll": 0.4745,
-          "auc": 0.8515,
-          "ms_per_row": 0.162
+          "ll": 0.46667,
+          "auc": 0.85631,
+          "ms_per_row": 0.2215
         }
-      }
+      },
+      "top_experts_end": [
+        [
+          "local_raw_tree_fast",
+          0.2672
+        ],
+        [
+          "local_raw_hyb_med",
+          0.2072
+        ],
+        [
+          "escape_iso_med",
+          0.1305
+        ]
+      ]
     },
     "airlines": {
       "meta": {
-        "n_eval": 32000,
-        "d": 7,
-        "regime": "Real flight delay chronological stream (40k)"
+        "name": "airlines",
+        "regime": "Real flight delay chronological stream (40k)",
+        "n_total": 40000,
+        "n_features": 7,
+        "pos_rate": 0.3613,
+        "n_eval": 32000
       },
       "methods": {
         "Frozen LGBM": {
           "ll": 0.6144,
-          "auc": 0.6915,
-          "ms_per_row": 0.001
+          "auc": 0.69152,
+          "ms_per_row": 0.0011
         },
         "Online Global Recal": {
-          "ll": 0.5814,
-          "auc": 0.7117,
-          "ms_per_row": 0.002
+          "ll": 0.58141,
+          "auc": 0.71174,
+          "ms_per_row": 0.0017
         },
         "LGBM.refit (every b)": {
           "ll": 0.5809,
-          "auc": 0.7093,
-          "ms_per_row": 0.018
+          "auc": 0.70934,
+          "ms_per_row": 0.0209
         },
         "Wt-Retrain (every 10b)": {
-          "ll": 0.6025,
-          "auc": 0.6844,
-          "ms_per_row": 0.01
+          "ll": 0.60253,
+          "auc": 0.68444,
+          "ms_per_row": 0.0114
         },
         "River ARF (SOTA stream)": {
-          "ll": 0.5932,
+          "ll": 0.59316,
           "auc": 0.6958,
-          "ms_per_row": 0.059
+          "ms_per_row": 0.0715
         },
         "OnlineMNMK (Frozen)": {
-          "ll": 0.5738,
-          "auc": 0.7234,
-          "ms_per_row": 0.313
+          "ll": 0.57358,
+          "auc": 0.7238,
+          "ms_per_row": 0.3867
         },
         "Wt-Retrain + OnlineMNMK": {
-          "ll": 0.5737,
-          "auc": 0.7211,
-          "ms_per_row": 0.153
+          "ll": 0.5735,
+          "auc": 0.72156,
+          "ms_per_row": 0.201
         }
-      }
+      },
+      "top_experts_end": [
+        [
+          "local_med_hyb",
+          0.1601
+        ],
+        [
+          "local_slow_hyb",
+          0.1428
+        ],
+        [
+          "local_med_tree",
+          0.1376
+        ]
+      ]
     },
     "bank_marketing": {
       "meta": {
-        "n_eval": 36169,
-        "d": 16,
-        "regime": "Real macroeconomic crisis drift (2008-2010)"
+        "name": "bank_marketing",
+        "regime": "Real macroeconomic crisis drift (2008-2010)",
+        "n_total": 45211,
+        "n_features": 16,
+        "pos_rate": 0.117,
+        "n_eval": 36169
       },
       "methods": {
         "Frozen LGBM": {
-          "ll": 0.562,
-          "auc": 0.7283,
-          "ms_per_row": 0.001
+          "ll": 0.56203,
+          "auc": 0.72834,
+          "ms_per_row": 0.0007
         },
         "Online Global Recal": {
-          "ll": 0.2664,
-          "auc": 0.8891,
+          "ll": 0.26636,
+          "auc": 0.88909,
           "ms_per_row": 0.002
         },
         "LGBM.refit (every b)": {
           "ll": 0.2674,
           "auc": 0.8891,
-          "ms_per_row": 0.02
+          "ms_per_row": 0.0196
         },
         "Wt-Retrain (every 10b)": {
           "ll": 0.3088,
           "auc": 0.8617,
-          "ms_per_row": 0.021
+          "ms_per_row": 0.0191
         },
         "River ARF (SOTA stream)": {
-          "ll": 0.2738,
-          "auc": 0.8772,
-          "ms_per_row": 0.076
+          "ll": 0.27383,
+          "auc": 0.87725,
+          "ms_per_row": 0.0685
         },
         "OnlineMNMK (Frozen)": {
-          "ll": 0.2521,
-          "auc": 0.9034,
-          "ms_per_row": 0.261
+          "ll": 0.24981,
+          "auc": 0.90563,
+          "ms_per_row": 0.4695
         },
         "Wt-Retrain + OnlineMNMK": {
-          "ll": 0.2447,
-          "auc": 0.9104,
-          "ms_per_row": 0.184
+          "ll": 0.24314,
+          "auc": 0.91166,
+          "ms_per_row": 0.2359
         }
-      }
+      },
+      "top_experts_end": [
+        [
+          "local_med_hyb",
+          0.3001
+        ],
+        [
+          "local_fast_hyb",
+          0.2418
+        ],
+        [
+          "local_slow_hyb",
+          0.1432
+        ]
+      ]
     },
     "insects_abrupt": {
       "meta": {
-        "n_eval": 42279,
-        "d": 33,
-        "regime": "Real optical-sensor abrupt temperature drift (USP)"
+        "name": "insects_abrupt",
+        "regime": "Real optical-sensor abrupt temperature drift (USP)",
+        "n_total": 52848,
+        "n_features": 33,
+        "pos_rate": 0.5,
+        "n_eval": 42279
       },
       "methods": {
         "Frozen LGBM": {
           "ll": 0.7141,
-          "auc": 0.7745,
-          "ms_per_row": 0.001
+          "auc": 0.77449,
+          "ms_per_row": 0.0036
         },
         "Online Global Recal": {
-          "ll": 0.475,
-          "auc": 0.8559,
-          "ms_per_row": 0.002
+          "ll": 0.47498,
+          "auc": 0.85593,
+          "ms_per_row": 0.0021
         },
         "LGBM.refit (every b)": {
-          "ll": 0.4089,
-          "auc": 0.8973,
-          "ms_per_row": 0.028
+          "ll": 0.40893,
+          "auc": 0.89726,
+          "ms_per_row": 0.0456
         },
         "Wt-Retrain (every 10b)": {
-          "ll": 0.6479,
-          "auc": 0.7696,
-          "ms_per_row": 0.028
+          "ll": 0.64792,
+          "auc": 0.76959,
+          "ms_per_row": 0.0447
         },
         "River ARF (SOTA stream)": {
-          "ll": 0.3907,
-          "auc": 0.9068,
-          "ms_per_row": 0.087
+          "ll": 0.39074,
+          "auc": 0.90681,
+          "ms_per_row": 0.0994
         },
         "OnlineMNMK (Frozen)": {
-          "ll": 0.3959,
-          "auc": 0.9041,
-          "ms_per_row": 0.347
+          "ll": 0.38155,
+          "auc": 0.91327,
+          "ms_per_row": 0.5998
         },
         "Wt-Retrain + OnlineMNMK": {
-          "ll": 0.389,
-          "auc": 0.9066,
-          "ms_per_row": 0.203
+          "ll": 0.3771,
+          "auc": 0.91289,
+          "ms_per_row": 0.3199
         }
-      }
+      },
+      "top_experts_end": [
+        [
+          "local_fast_tree",
+          0.432
+        ],
+        [
+          "local_fast_hyb",
+          0.2828
+        ],
+        [
+          "global_fast",
+          0.2742
+        ]
+      ]
     },
     "insects_gradual": {
       "meta": {
-        "n_eval": 19320,
-        "d": 33,
-        "regime": "Real optical-sensor gradual temperature drift (USP)"
+        "name": "insects_gradual",
+        "regime": "Real optical-sensor gradual temperature drift (USP)",
+        "n_total": 24150,
+        "n_features": 33,
+        "pos_rate": 0.5,
+        "n_eval": 19320
       },
       "methods": {
         "Frozen LGBM": {
-          "ll": 0.8896,
+          "ll": 0.88959,
           "auc": 0.6482,
           "ms_per_row": 0.001
         },
         "Online Global Recal": {
-          "ll": 0.5483,
-          "auc": 0.7565,
-          "ms_per_row": 0.002
+          "ll": 0.54827,
+          "auc": 0.75653,
+          "ms_per_row": 0.0023
         },
         "LGBM.refit (every b)": {
           "ll": 0.4652,
-          "auc": 0.874,
-          "ms_per_row": 0.019
+          "auc": 0.87396,
+          "ms_per_row": 0.0238
         },
         "Wt-Retrain (every 10b)": {
-          "ll": 0.5783,
-          "auc": 0.8005,
-          "ms_per_row": 0.027
+          "ll": 0.57833,
+          "auc": 0.80053,
+          "ms_per_row": 0.0311
         },
         "River ARF (SOTA stream)": {
-          "ll": 0.3818,
+          "ll": 0.38175,
           "auc": 0.9098,
-          "ms_per_row": 0.076
+          "ms_per_row": 0.0907
         },
         "OnlineMNMK (Frozen)": {
-          "ll": 0.4295,
-          "auc": 0.8953,
-          "ms_per_row": 0.356
+          "ll": 0.3853,
+          "auc": 0.90968,
+          "ms_per_row": 0.4799
         },
         "Wt-Retrain + OnlineMNMK": {
-          "ll": 0.3909,
-          "auc": 0.9041,
-          "ms_per_row": 0.221
+          "ll": 0.37525,
+          "auc": 0.91145,
+          "ms_per_row": 0.2556
         }
-      }
+      },
+      "top_experts_end": [
+        [
+          "local_fast_tree",
+          0.4528
+        ],
+        [
+          "local_fast_hyb",
+          0.3422
+        ],
+        [
+          "global_fast",
+          0.173
+        ]
+      ]
     },
     "covertype": {
       "meta": {
-        "n_eval": 32000,
-        "d": 54,
-        "regime": "Spatial/elevation forest transect drift (40k)"
+        "name": "covertype",
+        "regime": "Spatial/elevation forest transect drift (40k)",
+        "n_total": 40000,
+        "n_features": 54,
+        "pos_rate": 0.541,
+        "n_eval": 32000
       },
       "methods": {
         "Frozen LGBM": {
-          "ll": 0.6276,
-          "auc": 0.8305,
-          "ms_per_row": 0.0
+          "ll": 0.62759,
+          "auc": 0.83049,
+          "ms_per_row": 0.0006
         },
         "Online Global Recal": {
-          "ll": 0.4247,
-          "auc": 0.8347,
-          "ms_per_row": 0.002
+          "ll": 0.42472,
+          "auc": 0.83468,
+          "ms_per_row": 0.0023
         },
         "LGBM.refit (every b)": {
-          "ll": 0.3997,
-          "auc": 0.9099,
-          "ms_per_row": 0.015
+          "ll": 0.39972,
+          "auc": 0.90989,
+          "ms_per_row": 0.0183
         },
         "Wt-Retrain (every 10b)": {
-          "ll": 0.3996,
-          "auc": 0.8793,
-          "ms_per_row": 0.022
+          "ll": 0.39964,
+          "auc": 0.87932,
+          "ms_per_row": 0.0262
         },
         "River ARF (SOTA stream)": {
-          "ll": 0.402,
-          "auc": 0.8982,
-          "ms_per_row": 0.085
+          "ll": 0.40203,
+          "auc": 0.89819,
+          "ms_per_row": 0.0976
         },
         "OnlineMNMK (Frozen)": {
-          "ll": 0.2753,
-          "auc": 0.9624,
-          "ms_per_row": 0.359
+          "ll": 0.23216,
+          "auc": 0.97148,
+          "ms_per_row": 0.5098
         },
         "Wt-Retrain + OnlineMNMK": {
-          "ll": 0.2495,
-          "auc": 0.9604,
-          "ms_per_row": 0.215
+          "ll": 0.24024,
+          "auc": 0.96429,
+          "ms_per_row": 0.2767
         }
-      }
+      },
+      "top_experts_end": [
+        [
+          "escape_iso_fast",
+          0.3698
+        ],
+        [
+          "escape_iso_med",
+          0.3575
+        ],
+        [
+          "local_med_hyb",
+          0.0644
+        ]
+      ]
     },
     "churn_burst": {
       "meta": {
-        "n_eval": 3750,
-        "d": 19,
-        "regime": "Localized 20%-slice abrupt burst drift"
+        "name": "churn_burst",
+        "regime": "Localized 20%-slice abrupt burst drift",
+        "n_total": 5000,
+        "n_features": 19,
+        "pos_rate": 0.1986,
+        "n_eval": 3750
       },
       "methods": {
         "Frozen LGBM": {
-          "ll": 0.5761,
+          "ll": 0.57612,
           "auc": 0.7454,
-          "ms_per_row": 0.002
+          "ms_per_row": 0.0044
         },
         "Online Global Recal": {
-          "ll": 0.4446,
-          "auc": 0.7676,
-          "ms_per_row": 0.002
+          "ll": 0.44458,
+          "auc": 0.76762,
+          "ms_per_row": 0.003
         },
         "LGBM.refit (every b)": {
-          "ll": 0.4318,
-          "auc": 0.7926,
-          "ms_per_row": 0.036
+          "ll": 0.43178,
+          "auc": 0.79259,
+          "ms_per_row": 0.0647
         },
         "Wt-Retrain (every 10b)": {
-          "ll": 0.5202,
-          "auc": 0.7325,
-          "ms_per_row": 0.018
+          "ll": 0.52021,
+          "auc": 0.73247,
+          "ms_per_row": 0.0648
         },
         "River ARF (SOTA stream)": {
-          "ll": 0.4225,
-          "auc": 0.8192,
-          "ms_per_row": 0.066
+          "ll": 0.42247,
+          "auc": 0.81918,
+          "ms_per_row": 0.0986
         },
         "OnlineMNMK (Frozen)": {
-          "ll": 0.4181,
-          "auc": 0.806,
-          "ms_per_row": 0.314
+          "ll": 0.41513,
+          "auc": 0.80915,
+          "ms_per_row": 0.5383
         },
         "Wt-Retrain + OnlineMNMK": {
-          "ll": 0.3897,
-          "auc": 0.8367,
-          "ms_per_row": 0.178
+          "ll": 0.38747,
+          "auc": 0.83991,
+          "ms_per_row": 0.3685
         }
-      }
+      },
+      "top_experts_end": [
+        [
+          "local_raw_tree_fast",
+          0.2366
+        ],
+        [
+          "local_fast_tree",
+          0.2052
+        ],
+        [
+          "local_fast_hyb",
+          0.1539
+        ]
+      ]
     },
     "house_16H_stationary": {
       "meta": {
-        "n_eval": 18228,
-        "d": 16,
-        "regime": "Zero-drift stationary control (16 feats)"
+        "name": "house_16H_stationary",
+        "regime": "Zero-drift stationary control (16 feats)",
+        "n_total": 22784,
+        "n_features": 16,
+        "pos_rate": 0.704,
+        "n_eval": 18228
       },
       "methods": {
         "Frozen LGBM": {
-          "ll": 0.2547,
-          "auc": 0.951,
-          "ms_per_row": 0.001
+          "ll": 0.25472,
+          "auc": 0.95097,
+          "ms_per_row": 0.0017
         },
         "Online Global Recal": {
-          "ll": 0.2551,
-          "auc": 0.9507,
-          "ms_per_row": 0.002
+          "ll": 0.25513,
+          "auc": 0.95065,
+          "ms_per_row": 0.0017
         },
         "LGBM.refit (every b)": {
-          "ll": 0.281,
-          "auc": 0.9425,
-          "ms_per_row": 0.026
+          "ll": 0.28097,
+          "auc": 0.94248,
+          "ms_per_row": 0.0274
         },
         "Wt-Retrain (every 10b)": {
-          "ll": 0.2646,
-          "auc": 0.9467,
-          "ms_per_row": 0.032
+          "ll": 0.26465,
+          "auc": 0.94671,
+          "ms_per_row": 0.037
         },
         "River ARF (SOTA stream)": {
-          "ll": 0.3433,
-          "auc": 0.9225,
-          "ms_per_row": 0.068
+          "ll": 0.34329,
+          "auc": 0.92245,
+          "ms_per_row": 0.0738
         },
         "OnlineMNMK (Frozen)": {
-          "ll": 0.2532,
-          "auc": 0.9514,
-          "ms_per_row": 0.384
+          "ll": 0.25351,
+          "auc": 0.95129,
+          "ms_per_row": 0.5295
         },
         "Wt-Retrain + OnlineMNMK": {
-          "ll": 0.261,
-          "auc": 0.9485,
-          "ms_per_row": 0.235
+          "ll": 0.26185,
+          "auc": 0.94811,
+          "ms_per_row": 0.274
         }
-      }
+      },
+      "top_experts_end": [
+        [
+          "global_med",
+          0.1143
+        ],
+        [
+          "frozen_base",
+          0.1132
+        ],
+        [
+          "global_fast",
+          0.1126
+        ]
+      ]
     },
     "nomao_stationary": {
       "meta": {
-        "n_eval": 27572,
-        "d": 118,
-        "regime": "Zero-drift high-dim stationary control (118 feats)"
+        "name": "nomao_stationary",
+        "regime": "Zero-drift high-dim stationary control (118 feats)",
+        "n_total": 34465,
+        "n_features": 118,
+        "pos_rate": 0.7144,
+        "n_eval": 27572
       },
       "methods": {
         "Frozen LGBM": {
-          "ll": 0.0956,
+          "ll": 0.09564,
           "auc": 0.9932,
-          "ms_per_row": 0.002
+          "ms_per_row": 0.0021
         },
         "Online Global Recal": {
-          "ll": 0.0962,
-          "auc": 0.9931,
-          "ms_per_row": 0.002
+          "ll": 0.09618,
+          "auc": 0.99307,
+          "ms_per_row": 0.0022
         },
         "LGBM.refit (every b)": {
-          "ll": 0.1262,
+          "ll": 0.12616,
           "auc": 0.989,
-          "ms_per_row": 0.037
+          "ms_per_row": 0.0393
         },
         "Wt-Retrain (every 10b)": {
-          "ll": 0.1089,
-          "auc": 0.9908,
-          "ms_per_row": 0.087
+          "ll": 0.10893,
+          "auc": 0.99084,
+          "ms_per_row": 0.0942
         },
         "River ARF (SOTA stream)": {
-          "ll": 0.173,
-          "auc": 0.9833,
-          "ms_per_row": 0.122
+          "ll": 0.17302,
+          "auc": 0.98332,
+          "ms_per_row": 0.1245
         },
         "OnlineMNMK (Frozen)": {
-          "ll": 0.0941,
-          "auc": 0.9934,
-          "ms_per_row": 0.432
+          "ll": 0.09447,
+          "auc": 0.99335,
+          "ms_per_row": 0.5715
         },
         "Wt-Retrain + OnlineMNMK": {
-          "ll": 0.1055,
-          "auc": 0.9915,
-          "ms_per_row": 0.354
+          "ll": 0.10723,
+          "auc": 0.99113,
+          "ms_per_row": 0.4077
         }
-      }
+      },
+      "top_experts_end": [
+        [
+          "local_raw_hyb_med",
+          0.1124
+        ],
+        [
+          "local_slow_hyb",
+          0.1097
+        ],
+        [
+          "local_med_tree",
+          0.1085
+        ]
+      ]
     }
   },
   "suite_b_model_agnostic": {
@@ -518,66 +671,66 @@
   "suite_c_delayed_feedback": {
     "electricity": {
       "0": {
-        "frozen_ll": 0.6375,
-        "global_ll": 0.4925,
-        "refit_ll": 0.5016,
-        "online_mnmk_ll": 0.438
+        "frozen_ll": 0.63746,
+        "global_ll": 0.49253,
+        "refit_ll": 0.50157,
+        "online_mnmk_ll": 0.43387
       },
       "50": {
-        "frozen_ll": 0.6375,
-        "global_ll": 0.5015,
-        "refit_ll": 0.5259,
-        "online_mnmk_ll": 0.4622
+        "frozen_ll": 0.63746,
+        "global_ll": 0.50145,
+        "refit_ll": 0.52591,
+        "online_mnmk_ll": 0.45696
       },
       "250": {
-        "frozen_ll": 0.6375,
-        "global_ll": 0.5076,
-        "refit_ll": 0.5196,
-        "online_mnmk_ll": 0.477
+        "frozen_ll": 0.63746,
+        "global_ll": 0.50757,
+        "refit_ll": 0.51956,
+        "online_mnmk_ll": 0.46916
       },
       "1000": {
-        "frozen_ll": 0.6375,
-        "global_ll": 0.5442,
+        "frozen_ll": 0.63746,
+        "global_ll": 0.54421,
         "refit_ll": 0.5585,
-        "online_mnmk_ll": 0.5248
+        "online_mnmk_ll": 0.50932
       },
       "2500": {
-        "frozen_ll": 0.6375,
-        "global_ll": 0.5916,
-        "refit_ll": 0.5662,
-        "online_mnmk_ll": 0.5621
+        "frozen_ll": 0.63746,
+        "global_ll": 0.59164,
+        "refit_ll": 0.56624,
+        "online_mnmk_ll": 0.53131
       }
     },
     "bank_marketing": {
       "0": {
-        "frozen_ll": 0.562,
-        "global_ll": 0.2635,
-        "refit_ll": 0.2759,
-        "online_mnmk_ll": 0.2423
+        "frozen_ll": 0.56203,
+        "global_ll": 0.26351,
+        "refit_ll": 0.27592,
+        "online_mnmk_ll": 0.24084
       },
       "50": {
-        "frozen_ll": 0.562,
+        "frozen_ll": 0.56203,
         "global_ll": 0.2677,
-        "refit_ll": 0.2798,
-        "online_mnmk_ll": 0.2498
+        "refit_ll": 0.27983,
+        "online_mnmk_ll": 0.24911
       },
       "250": {
-        "frozen_ll": 0.562,
-        "global_ll": 0.2778,
-        "refit_ll": 0.2892,
-        "online_mnmk_ll": 0.2638
+        "frozen_ll": 0.56203,
+        "global_ll": 0.27777,
+        "refit_ll": 0.28924,
+        "online_mnmk_ll": 0.26451
       },
       "1000": {
-        "frozen_ll": 0.562,
-        "global_ll": 0.2981,
-        "refit_ll": 0.3063,
-        "online_mnmk_ll": 0.2961
+        "frozen_ll": 0.56203,
+        "global_ll": 0.29812,
+        "refit_ll": 0.30632,
+        "online_mnmk_ll": 0.29897
       },
       "2500": {
-        "frozen_ll": 0.562,
-        "global_ll": 0.3365,
-        "refit_ll": 0.3135,
-        "online_mnmk_ll": 0.3478
+        "frozen_ll": 0.56203,
+        "global_ll": 0.33648,
+        "refit_ll": 0.31354,
+        "online_mnmk_ll": 0.3235
       }
     }
   },
@@ -729,5 +882,6 @@
         "ms_per_row": 0.2025
       }
     }
-  }
+  },
+  "total_wall_seconds": 234.86
 }
