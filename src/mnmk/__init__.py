@@ -10,11 +10,14 @@ from tree_kernel_newton.core import (
 from tree_kernel_newton.multiscale import TKRClassifier
 from tree_kernel_newton.online import DEFAULT_EXPERTS, OnlineMNMK, exact_local_irls_step
 
+from tree_kernel_newton.mixture import FrozenAdaptiveMixture
+
 MNMKernel = TreeKernelNewton
 
 __all__ = [
     "CachedLeafEmbedder",
     "DEFAULT_EXPERTS",
+    "FrozenAdaptiveMixture",
     "MNMKernel",
     "OnlineMNMK",
     "TreeKernelNewton",
