@@ -167,6 +167,8 @@ Every target is held back until physical settlement (5 trading days for US equit
 | `equity_cross_sectional_alpha` *(low-SNR, LL ↓)* | **0.6929** | 0.7435 | `SGBT 3.3826 / .499` | 0.6984 (+0.79%) | **0.6931 (+0.02%)** |
 
 <p align="center"><img alt="Suite F: Real financial markets under exact physical settlement lag" src="assets/benchmarks/online_mnmk_finance_overview.png" width="830"></p>
+
+An eight-instrument transfer test compared the delayed binary loss budget with frozen and simple forecasts on crypto, ETFs, stocks and spot FX. The historical up rate beat budgeted RMA on direction for all eight instruments. The strongest improvement over frozen was for large moves in EUR/USD, where a rolling event rate still scored better. [Results, intervals and replay protocol](benchmarks/finance/market-budget.md).
 <p align="center"><img alt="Suite F: Macro crisis timeline (2014-2026), Java CapyMOA showdown, and 6 of 6 model-agnostic finance parity" src="assets/benchmarks/online_mnmk_finance_regimes.png" width="830"></p>
 
 <details>
