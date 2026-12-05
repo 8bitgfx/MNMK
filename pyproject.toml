@@ -3,9 +3,9 @@ requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mnmk"
+name = "residual-memory-adapter"
 version = "0.4.0"
-description = "MNMK (Make No Mistake Kernel) — Closed-form Supervised Tree-Kernel Local-Newton post-processing & OnlineMNMK zero-retraining drift-repair memory for LightGBM, CatBoost & XGBoost"
+description = "Residual Memory Adapter: a removable, nonparametric adapter that corrects frozen LightGBM, CatBoost and XGBoost models from a memory of their recent errors"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
@@ -13,7 +13,7 @@ authors = [
     {name = "8bitgfx"},
     {name = "aviadr1"},
 ]
-keywords = ["machine-learning", "tabular", "gbdt", "lightgbm", "catboost", "xgboost", "kernel-methods", "newton-raphson", "concept-drift", "streaming-ml", "mnmk"]
+keywords = ["machine-learning", "tabular", "gbdt", "lightgbm", "catboost", "xgboost", "kernel-methods", "newton-raphson", "concept-drift", "streaming-ml", "residual-memory-adapter", "adapter", "unlearning", "test-time-adaptation"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
@@ -27,15 +27,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-lgbm = ["lightgbm>=4.0"]
+lgbm = ["lightgbm>=4.0", "scikit-learn>=1.3"]
 catboost = ["catboost>=1.2", "pandas>=2.0"]
-xgboost = ["xgboost>=2.0"]
+xgboost = ["xgboost>=2.0", "scikit-learn>=1.3"]
 streaming = ["river>=0.21", "scikit-learn>=1.3", "pandas>=2.0"]
 dev = ["pytest>=7.0", "scikit-learn>=1.3", "lightgbm>=4.0", "catboost>=1.2", "xgboost>=2.0", "pandas>=2.0"]
 
 [project.urls]
-Homepage = "https://github.com/8bitgfx/MNMK"
-Repository = "https://github.com/8bitgfx/MNMK"
+Homepage = "https://github.com/aviadr1/residual-memory-adapter"
+Repository = "https://github.com/aviadr1/residual-memory-adapter"
 
 [tool.setuptools.packages.find]
 where = ["src"]

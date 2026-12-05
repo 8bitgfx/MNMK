@@ -1,7 +1,10 @@
 import Std
+import RMA.Design
+import RMA.Weights
+import RMA.Trend
 
 /-! Exact finite-distribution calculations for a fixed local residual expert. -/
-namespace MNMK
+namespace RMA
 
 variable {Ω : Type}
 
@@ -233,4 +236,4 @@ theorem contamination_crossover (delta q treeVar rawVar : Rat) :
     treeVar < (delta - ((1-q)*delta + q*(-delta)))^2 + rawVar ↔
     treeVar - rawVar < 4*q^2*delta^2 := by grind
 
-end MNMK
+end RMA

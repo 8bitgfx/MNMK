@@ -48,7 +48,7 @@
           "r2": 0.6075,
           "ms_per_row": 0.0463
         },
-        "OnlineMNMK-Reg (Frozen)": {
+        "RMA-Reg (Frozen)": {
           "rmse": 58.3056,
           "mae": 36.8512,
           "r2": 0.9076,
@@ -118,7 +118,7 @@
           "r2": 0.8439,
           "ms_per_row": 0.0493
         },
-        "OnlineMNMK-Reg (Frozen)": {
+        "RMA-Reg (Frozen)": {
           "rmse": 6.1652,
           "mae": 3.5143,
           "r2": 0.8867,
@@ -188,7 +188,7 @@
           "r2": 0.5395,
           "ms_per_row": 0.0996
         },
-        "OnlineMNMK-Reg (Frozen)": {
+        "RMA-Reg (Frozen)": {
           "rmse": 130.9625,
           "mae": 68.8158,
           "r2": 0.8724,
@@ -258,7 +258,7 @@
           "r2": 0.4412,
           "ms_per_row": 0.0292
         },
-        "OnlineMNMK-Reg (Frozen)": {
+        "RMA-Reg (Frozen)": {
           "rmse": 5.3781,
           "mae": 3.936,
           "r2": 0.5979,
@@ -328,7 +328,7 @@
           "r2": 0.4115,
           "ms_per_row": 0.0365
         },
-        "OnlineMNMK-Reg (Frozen)": {
+        "RMA-Reg (Frozen)": {
           "rmse": 4.4008,
           "mae": 2.8369,
           "r2": 0.7859,
@@ -398,7 +398,7 @@
           "r2": 0.0251,
           "ms_per_row": 0.0793
         },
-        "OnlineMNMK-Reg (Frozen)": {
+        "RMA-Reg (Frozen)": {
           "rmse": 2.4542,
           "mae": 1.7401,
           "r2": 0.8654,
@@ -468,7 +468,7 @@
           "r2": -0.0105,
           "ms_per_row": 0.167
         },
-        "OnlineMNMK-Reg (Frozen)": {
+        "RMA-Reg (Frozen)": {
           "rmse": 0.8846,
           "mae": 0.6599,
           "r2": 0.1424,
@@ -495,19 +495,19 @@
     "bike_sharing_demand": {
       "LightGBM": {
         "frozen_rmse": 115.7239,
-        "online_mnmk_rmse": 58.3056,
+        "rma_rmse": 58.3056,
         "pct_change": -49.62,
         "ms_per_row": 0.4604
       },
       "CatBoost": {
         "frozen_rmse": 112.4008,
-        "online_mnmk_rmse": 55.169,
+        "rma_rmse": 55.169,
         "pct_change": -50.92,
         "ms_per_row": 0.3412
       },
       "XGBoost": {
         "frozen_rmse": 116.0836,
-        "online_mnmk_rmse": 57.4853,
+        "rma_rmse": 57.4853,
         "pct_change": -50.48,
         "ms_per_row": 0.3987
       }
@@ -515,19 +515,19 @@
     "toulouse_bikes_live": {
       "LightGBM": {
         "frozen_rmse": 6.2435,
-        "online_mnmk_rmse": 5.3781,
+        "rma_rmse": 5.3781,
         "pct_change": -13.86,
         "ms_per_row": 0.2403
       },
       "CatBoost": {
         "frozen_rmse": 6.9149,
-        "online_mnmk_rmse": 5.5665,
+        "rma_rmse": 5.5665,
         "pct_change": -19.5,
         "ms_per_row": 0.1916
       },
       "XGBoost": {
         "frozen_rmse": 6.5852,
-        "online_mnmk_rmse": 5.3212,
+        "rma_rmse": 5.3212,
         "pct_change": -19.2,
         "ms_per_row": 0.23
       }
@@ -535,19 +535,19 @@
     "elevators_stationary": {
       "LightGBM": {
         "frozen_rmse": 2.5633,
-        "online_mnmk_rmse": 2.4542,
+        "rma_rmse": 2.4542,
         "pct_change": -4.26,
         "ms_per_row": 0.6102
       },
       "CatBoost": {
         "frozen_rmse": 2.4875,
-        "online_mnmk_rmse": 2.377,
+        "rma_rmse": 2.377,
         "pct_change": -4.44,
         "ms_per_row": 0.4703
       },
       "XGBoost": {
         "frozen_rmse": 2.6442,
-        "online_mnmk_rmse": 2.5083,
+        "rma_rmse": 2.5083,
         "pct_change": -5.14,
         "ms_per_row": 0.5212
       }

@@ -1,4 +1,4 @@
-"""Core implementation of Supervised Tree-Kernel Local-Newton Post-Processing (TreeKernelNewton).
+"""Core implementation of Supervised Tree-Kernel Local-Newton Post-Processing (StaticResidualAdapter).
 
 Plugs directly onto any fitted K-fold binary GBDT ensemble (LightGBM, CatBoost, XGBoost) using
 only tree leaf indices, feature importances, and out-of-fold log-odds margins m_0^{oof}.
@@ -393,7 +393,7 @@ def _local_newton_step(
     return r
 
 
-class TreeKernelNewton:
+class StaticResidualAdapter:
     """Model-agnostic Supervised Tree-Kernel + Anisotropic Local-Newton Post-Processor.
 
     Parameters
@@ -453,7 +453,7 @@ class TreeKernelNewton:
         folds: list[np.ndarray],
         oof_m0: np.ndarray,
         cat_features: list[int] | None = None,
-    ) -> "TreeKernelNewton":
+    ) -> "StaticResidualAdapter":
         """Fit nested OOF tree-kernel local-Newton post-processor on a K-fold GBDT ensemble.
 
         Parameters
@@ -634,3 +634,7 @@ class TreeKernelNewton:
         m0 = np.mean([predict_raw_margin(m, X, self.cat_features_) for m in self.base_models_], axis=0)
         p = sigmoid(m0 + self.predict_residual(X))
         return np.column_stack([1.0 - p, p])
+
+
+# Name from before the rename, kept for existing imports.
+TreeKernelNewton = StaticResidualAdapter

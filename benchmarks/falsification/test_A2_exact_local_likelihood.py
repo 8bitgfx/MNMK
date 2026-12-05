@@ -1,7 +1,7 @@
 """Test A2: Diagnosing & Fixing Online Localized Drift-Repair Memory.
 
 Tests the exact mathematical hypothesis exposed by Test A:
-  Why did naive Online MNMK lose to Online Global Recal in Test A?
+  Why did naive Online RMA lose to Online Global Recal in Test A?
   1. It operated on raw frozen m0 (so global drift / overconfidence wasn't stripped first).
   2. Single-step Newton r = sum(w*g) / (sum(w*h) + lam) collapses when the frozen GBDT
      is confident (p0 ~ 0.005 => h0 ~ 0.005 << lam=4.0) and a localized slice flips!
@@ -27,7 +27,7 @@ from scipy.optimize import minimize
 from sklearn.metrics import roc_auc_score
 
 from falsification_showdown import CachedLeafEmbedder, load_openml_clean
-from tree_kernel_newton.core import (
+from residual_memory_adapter.core import (
     _apply_aniso_scaler,
     _exact_topk_candidates,
     _fit_aniso_scaler,
@@ -36,7 +36,7 @@ from tree_kernel_newton.core import (
     extract_leaves,
     sigmoid,
 )
-from tree_kernel_newton.multiscale import default_lgb_params
+from residual_memory_adapter.multiscale import default_lgb_params
 
 
 def exact_local_irls_patch(
@@ -48,7 +48,7 @@ def exact_local_irls_patch(
 ) -> np.ndarray:
     """Exact damped local log-likelihood step via vectorized 4-step Newton/IRLS:
         min_r  sum_i w_i * BCE(y_i, m_nb_i + r) + 0.5 * lam * r^2
-    Crucial fix over 1-step MNMK:
+    Crucial fix over 1-step RMA:
       - Re-evaluates p(m_nb + r) and h = p(1-p) at each Newton iteration, so even if
         a frozen model was 99.8% confident (m0 = -6) and a slice flipped to y=1,
         IRLS moves cleanly out of the flat Hessian trap in 3-4 iterations!
@@ -66,7 +66,7 @@ def exact_local_irls_patch(
     return r
 
 
-class OnlineGlobalLocalMNMK:
+class OnlineGlobalLocalRMA:
     """Hierarchical Online Global Recalibration + Localized Exact-IRLS Tree-Kernel Memory."""
 
     def __init__(
@@ -220,15 +220,15 @@ def run_stream_A2(name, X, y, cats, init_frac=0.20, batch_size=250, delay_batche
         callbacks=[lgb.early_stopping(40, verbose=False)],
     )
 
-    m_irls_hyb = OnlineGlobalLocalMNMK(
+    m_irls_hyb = OnlineGlobalLocalRMA(
         frozen_lgb, X_init, cats, window_size=window_size, half_life=half_life,
         kappa=18.0, isig=6.0, lam=1.0, use_irls=True,
     )
-    m_irls_tree = OnlineGlobalLocalMNMK(
+    m_irls_tree = OnlineGlobalLocalRMA(
         frozen_lgb, X_init, cats, window_size=window_size, half_life=half_life,
         kappa=20.0, isig=0.0, lam=1.0, use_irls=True,
     )
-    m_1step = OnlineGlobalLocalMNMK(
+    m_1step = OnlineGlobalLocalRMA(
         frozen_lgb, X_init, cats, window_size=window_size, half_life=half_life,
         kappa=18.0, isig=6.0, lam=1.0, use_irls=False,
     )
@@ -249,9 +249,9 @@ def run_stream_A2(name, X, y, cats, init_frac=0.20, batch_size=250, delay_batche
         "Frozen LGBM",
         "Online Global Recal",
         "LGBM refit (leaf refresh)",
-        "Global + 1-Step MNMK",
-        "Global + Exact-IRLS MNMK (Tree)",
-        "Global + Exact-IRLS MNMK (Hyb)",
+        "Global + 1-Step RMA",
+        "Global + Exact-IRLS RMA (Tree)",
+        "Global + Exact-IRLS RMA (Hyb)",
         "Periodic Full Retrain",
     ]}
     ys_all = []
@@ -308,9 +308,9 @@ def run_stream_A2(name, X, y, cats, init_frac=0.20, batch_size=250, delay_batche
         preds["Frozen LGBM"].append(sigmoid(m0_b))
         preds["Online Global Recal"].append(sigmoid(mc_b))
         preds["LGBM refit (leaf refresh)"].append(sigmoid(refit_model.predict(Xb, raw_score=True)))
-        preds["Global + 1-Step MNMK"].append(sigmoid(m1_fin))
-        preds["Global + Exact-IRLS MNMK (Tree)"].append(sigmoid(mt_fin))
-        preds["Global + Exact-IRLS MNMK (Hyb)"].append(sigmoid(mh_fin))
+        preds["Global + 1-Step RMA"].append(sigmoid(m1_fin))
+        preds["Global + Exact-IRLS RMA (Tree)"].append(sigmoid(mt_fin))
+        preds["Global + Exact-IRLS RMA (Hyb)"].append(sigmoid(mh_fin))
         preds["Periodic Full Retrain"].append(sigmoid(retrain_model.predict(Xb, raw_score=True)))
         ys_all.append(yb)
         pending.append((batch_idx + 1 + delay_batches, Xb, yb, m0_b, mc_b, r1_raw, rt_raw, rh_raw, tb))

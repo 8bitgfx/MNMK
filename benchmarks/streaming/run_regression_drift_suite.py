@@ -1,10 +1,10 @@
-"""Multi-Dataset Real Temporal Regression Drift SOTA Benchmark for OnlineMNMK v0.3.0.
+"""Multi-Dataset Real Temporal Regression Drift SOTA Benchmark for RMA v0.3.0.
 
-Tests the Socratic hypothesis that OnlineMNMK's -50.0% RMSE win on Bike_Sharing_Demand
+Tests the Socratic hypothesis that ResidualMemoryAdapter's -50.0% RMSE win on Bike_Sharing_Demand
 is a general structural advantage across diverse real-world temporal regression streams —
 NOT a single-dataset fluke — while preserving zero harm on a stationary regression control.
 
-Evaluates ONE single zero-tuning OnlineMNMK default config across 7 real datasets:
+Evaluates ONE single zero-tuning ResidualMemoryAdapter default config across 7 real datasets:
   1. bike_sharing_demand    (OpenML 42712, 17.4k hourly rows, 2011 -> 2012)
   2. uk_air_quality_pm10    (OpenML 42207, 25k chronological hourly UK sensor rows, 2017)
   3. king_county_house_sales(OpenML 42092, 21.6k sales sorted chronologically by date, $k)
@@ -20,7 +20,7 @@ Compares against:
   - River ARF-Reg (Adaptive Random Forest w/ ADWIN, warm-started)
   - River SRP-Reg (Streaming Random Patches w/ ADWIN, warm-started)
   - River AMF-Reg (Aggregated Mondrian Forest, warm-started)
-  - OnlineMNMK-Reg (100% Frozen LGBM Base)
+  - RMA-Reg (100% Frozen LGBM Base)
 
 Also validates model-agnostic regression parity on Frozen CatBoostRegressor & XGBRegressor.
 """
@@ -44,8 +44,8 @@ from river.forest import AMFRegressor, ARFRegressor
 from sklearn.datasets import fetch_openml
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 
-from mnmk import OnlineMNMK
-from tree_kernel_newton.online import _fit_global_recal_regression
+from residual_memory_adapter import ResidualMemoryAdapter
+from residual_memory_adapter.online import _fit_global_recal_regression
 
 OUT_PATH = Path(__file__).resolve().parent / "results_regression_sota.json"
 
@@ -233,7 +233,7 @@ def run_one_regression_stream(name: str) -> dict[str, Any]:
     val_m0 = frozen_lgb.predict(val_X)
     val_t = np.arange(es, n_init, dtype=np.float64)
 
-    om = OnlineMNMK(frozen_lgb, X_init, task="regression", cat_features=cats, window_size=window_size, seed=42)
+    om = ResidualMemoryAdapter(frozen_lgb, X_init, task="regression", cat_features=cats, window_size=window_size, seed=42)
     om.update(val_X, val_y, t=val_t, update_meta=False)
 
     retrain_m = frozen_lgb
@@ -260,7 +260,7 @@ def run_one_regression_stream(name: str) -> dict[str, Any]:
         "River ARF-Reg",
         "River SRP-Reg",
         "River AMF-Reg",
-        "OnlineMNMK-Reg (Frozen)",
+        "RMA-Reg (Frozen)",
     ]
     preds = {k: [] for k in methods}
     times = {k: 0.0 for k in methods}
@@ -293,8 +293,8 @@ def run_one_regression_stream(name: str) -> dict[str, Any]:
 
         t0 = time.perf_counter()
         p_om, d_om = om.predict_with_diagnostics(Xb, t=tb)
-        times["OnlineMNMK-Reg (Frozen)"] += time.perf_counter() - t0
-        preds["OnlineMNMK-Reg (Frozen)"].append(p_om)
+        times["RMA-Reg (Frozen)"] += time.perf_counter() - t0
+        preds["RMA-Reg (Frozen)"].append(p_om)
 
         ys_eval.append(yb)
 
@@ -322,7 +322,7 @@ def run_one_regression_stream(name: str) -> dict[str, Any]:
 
         t0 = time.perf_counter()
         om.update(Xb, yb, t=tb, expert_preds=d_om["expert_preds"])
-        times["OnlineMNMK-Reg (Frozen)"] += time.perf_counter() - t0
+        times["RMA-Reg (Frozen)"] += time.perf_counter() - t0
 
         if (bi + 1) % 10 == 0 and len(ay) >= 400:
             t0 = time.perf_counter()
@@ -390,7 +390,7 @@ def run_model_agnostic_regression() -> dict[str, Any]:
         out[name] = {}
         print(f"\n=== [REGRESSION MODEL-AGNOSTIC] {name} ===")
         for bname, model in [("LightGBM", lgb_m), ("CatBoost", cb_m), ("XGBoost", xgb_m)]:
-            om = OnlineMNMK(model, X_init, task="regression", cat_features=cats, window_size=4000, seed=42)
+            om = ResidualMemoryAdapter(model, X_init, task="regression", cat_features=cats, window_size=4000, seed=42)
             om.update(val_X, val_y, t=val_t, update_meta=False)
             p_f, p_o, ys = [], [], []
             t0 = time.perf_counter()
@@ -406,10 +406,10 @@ def run_model_agnostic_regression() -> dict[str, Any]:
             ro = float(root_mean_squared_error(ye, np.concatenate(p_o)))
             ms = 1000.0 * dt / len(ye)
             out[name][bname] = {
-                "frozen_rmse": round(rf, 4), "online_mnmk_rmse": round(ro, 4),
+                "frozen_rmse": round(rf, 4), "rma_rmse": round(ro, 4),
                 "pct_change": round(100.0 * (ro - rf) / rf, 2), "ms_per_row": round(ms, 4),
             }
-            print(f"  {bname:10s} | Frozen={rf:8.3f} -> OnlineMNMK={ro:8.3f} ({100*(ro-rf)/rf:+.1f}%) | {ms:.3f} ms/row")
+            print(f"  {bname:10s} | Frozen={rf:8.3f} -> ResidualMemoryAdapter={ro:8.3f} ({100*(ro-rf)/rf:+.1f}%) | {ms:.3f} ms/row")
     return out
 
 

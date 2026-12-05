@@ -35,12 +35,12 @@
           "auc": 0.84612,
           "ms_per_row": 0.0725
         },
-        "OnlineMNMK (Frozen)": {
+        "RMA (Frozen)": {
           "ll": 0.45581,
           "auc": 0.86293,
           "ms_per_row": 0.5178
         },
-        "Wt-Retrain + OnlineMNMK": {
+        "Wt-Retrain + RMA": {
           "ll": 0.46667,
           "auc": 0.85631,
           "ms_per_row": 0.2215
@@ -96,12 +96,12 @@
           "auc": 0.6958,
           "ms_per_row": 0.0715
         },
-        "OnlineMNMK (Frozen)": {
+        "RMA (Frozen)": {
           "ll": 0.57358,
           "auc": 0.7238,
           "ms_per_row": 0.3867
         },
-        "Wt-Retrain + OnlineMNMK": {
+        "Wt-Retrain + RMA": {
           "ll": 0.5735,
           "auc": 0.72156,
           "ms_per_row": 0.201
@@ -157,12 +157,12 @@
           "auc": 0.87725,
           "ms_per_row": 0.0685
         },
-        "OnlineMNMK (Frozen)": {
+        "RMA (Frozen)": {
           "ll": 0.24981,
           "auc": 0.90563,
           "ms_per_row": 0.4695
         },
-        "Wt-Retrain + OnlineMNMK": {
+        "Wt-Retrain + RMA": {
           "ll": 0.24314,
           "auc": 0.91166,
           "ms_per_row": 0.2359
@@ -218,12 +218,12 @@
           "auc": 0.90681,
           "ms_per_row": 0.0994
         },
-        "OnlineMNMK (Frozen)": {
+        "RMA (Frozen)": {
           "ll": 0.38155,
           "auc": 0.91327,
           "ms_per_row": 0.5998
         },
-        "Wt-Retrain + OnlineMNMK": {
+        "Wt-Retrain + RMA": {
           "ll": 0.3771,
           "auc": 0.91289,
           "ms_per_row": 0.3199
@@ -279,12 +279,12 @@
           "auc": 0.9098,
           "ms_per_row": 0.0907
         },
-        "OnlineMNMK (Frozen)": {
+        "RMA (Frozen)": {
           "ll": 0.3853,
           "auc": 0.90968,
           "ms_per_row": 0.4799
         },
-        "Wt-Retrain + OnlineMNMK": {
+        "Wt-Retrain + RMA": {
           "ll": 0.37525,
           "auc": 0.91145,
           "ms_per_row": 0.2556
@@ -340,12 +340,12 @@
           "auc": 0.89819,
           "ms_per_row": 0.0976
         },
-        "OnlineMNMK (Frozen)": {
+        "RMA (Frozen)": {
           "ll": 0.23216,
           "auc": 0.97148,
           "ms_per_row": 0.5098
         },
-        "Wt-Retrain + OnlineMNMK": {
+        "Wt-Retrain + RMA": {
           "ll": 0.24024,
           "auc": 0.96429,
           "ms_per_row": 0.2767
@@ -401,12 +401,12 @@
           "auc": 0.81918,
           "ms_per_row": 0.0986
         },
-        "OnlineMNMK (Frozen)": {
+        "RMA (Frozen)": {
           "ll": 0.41513,
           "auc": 0.80915,
           "ms_per_row": 0.5383
         },
-        "Wt-Retrain + OnlineMNMK": {
+        "Wt-Retrain + RMA": {
           "ll": 0.38747,
           "auc": 0.83991,
           "ms_per_row": 0.3685
@@ -462,12 +462,12 @@
           "auc": 0.92245,
           "ms_per_row": 0.0738
         },
-        "OnlineMNMK (Frozen)": {
+        "RMA (Frozen)": {
           "ll": 0.25351,
           "auc": 0.95129,
           "ms_per_row": 0.5295
         },
-        "Wt-Retrain + OnlineMNMK": {
+        "Wt-Retrain + RMA": {
           "ll": 0.26185,
           "auc": 0.94811,
           "ms_per_row": 0.274
@@ -523,12 +523,12 @@
           "auc": 0.98332,
           "ms_per_row": 0.1245
         },
-        "OnlineMNMK (Frozen)": {
+        "RMA (Frozen)": {
           "ll": 0.09447,
           "auc": 0.99335,
           "ms_per_row": 0.5715
         },
-        "Wt-Retrain + OnlineMNMK": {
+        "Wt-Retrain + RMA": {
           "ll": 0.10723,
           "auc": 0.99113,
           "ms_per_row": 0.4077
@@ -557,8 +557,8 @@
         "frozen_auc": 0.7828,
         "global_ll": 0.5019,
         "global_auc": 0.8285,
-        "online_mnmk_ll": 0.4614,
-        "online_mnmk_auc": 0.8597,
+        "rma_ll": 0.4614,
+        "rma_auc": 0.8597,
         "ms_per_row": 0.369
       },
       "CatBoost": {
@@ -566,8 +566,8 @@
         "frozen_auc": 0.7766,
         "global_ll": 0.4969,
         "global_auc": 0.8315,
-        "online_mnmk_ll": 0.4667,
-        "online_mnmk_auc": 0.8573,
+        "rma_ll": 0.4667,
+        "rma_auc": 0.8573,
         "ms_per_row": 0.188
       },
       "XGBoost": {
@@ -575,8 +575,8 @@
         "frozen_auc": 0.7919,
         "global_ll": 0.4946,
         "global_auc": 0.8352,
-        "online_mnmk_ll": 0.4632,
-        "online_mnmk_auc": 0.8592,
+        "rma_ll": 0.4632,
+        "rma_auc": 0.8592,
         "ms_per_row": 0.341
       }
     },
@@ -586,8 +586,8 @@
         "frozen_auc": 0.7283,
         "global_ll": 0.2702,
         "global_auc": 0.8858,
-        "online_mnmk_ll": 0.2521,
-        "online_mnmk_auc": 0.9034,
+        "rma_ll": 0.2521,
+        "rma_auc": 0.9034,
         "ms_per_row": 0.376
       },
       "CatBoost": {
@@ -595,8 +595,8 @@
         "frozen_auc": 0.7712,
         "global_ll": 0.2659,
         "global_auc": 0.8911,
-        "online_mnmk_ll": 0.2503,
-        "online_mnmk_auc": 0.9063,
+        "rma_ll": 0.2503,
+        "rma_auc": 0.9063,
         "ms_per_row": 0.198
       },
       "XGBoost": {
@@ -604,8 +604,8 @@
         "frozen_auc": 0.7438,
         "global_ll": 0.2707,
         "global_auc": 0.8854,
-        "online_mnmk_ll": 0.2518,
-        "online_mnmk_auc": 0.9046,
+        "rma_ll": 0.2518,
+        "rma_auc": 0.9046,
         "ms_per_row": 0.338
       }
     },
@@ -615,8 +615,8 @@
         "frozen_auc": 0.7745,
         "global_ll": 0.4878,
         "global_auc": 0.8445,
-        "online_mnmk_ll": 0.3959,
-        "online_mnmk_auc": 0.9041,
+        "rma_ll": 0.3959,
+        "rma_auc": 0.9041,
         "ms_per_row": 0.41
       },
       "CatBoost": {
@@ -624,8 +624,8 @@
         "frozen_auc": 0.774,
         "global_ll": 0.4876,
         "global_auc": 0.8458,
-        "online_mnmk_ll": 0.3955,
-        "online_mnmk_auc": 0.9045,
+        "rma_ll": 0.3955,
+        "rma_auc": 0.9045,
         "ms_per_row": 0.294
       },
       "XGBoost": {
@@ -633,8 +633,8 @@
         "frozen_auc": 0.7755,
         "global_ll": 0.4874,
         "global_auc": 0.845,
-        "online_mnmk_ll": 0.3934,
-        "online_mnmk_auc": 0.9055,
+        "rma_ll": 0.3934,
+        "rma_auc": 0.9055,
         "ms_per_row": 0.381
       }
     },
@@ -644,8 +644,8 @@
         "frozen_auc": 0.951,
         "global_ll": 0.2549,
         "global_auc": 0.9508,
-        "online_mnmk_ll": 0.2532,
-        "online_mnmk_auc": 0.9514,
+        "rma_ll": 0.2532,
+        "rma_auc": 0.9514,
         "ms_per_row": 0.385
       },
       "CatBoost": {
@@ -653,8 +653,8 @@
         "frozen_auc": 0.9495,
         "global_ll": 0.2577,
         "global_auc": 0.9492,
-        "online_mnmk_ll": 0.2561,
-        "online_mnmk_auc": 0.9499,
+        "rma_ll": 0.2561,
+        "rma_auc": 0.9499,
         "ms_per_row": 0.274
       },
       "XGBoost": {
@@ -662,8 +662,8 @@
         "frozen_auc": 0.9502,
         "global_ll": 0.2568,
         "global_auc": 0.95,
-        "online_mnmk_ll": 0.2551,
-        "online_mnmk_auc": 0.9507,
+        "rma_ll": 0.2551,
+        "rma_auc": 0.9507,
         "ms_per_row": 0.339
       }
     }
@@ -674,31 +674,31 @@
         "frozen_ll": 0.63746,
         "global_ll": 0.49253,
         "refit_ll": 0.50157,
-        "online_mnmk_ll": 0.43387
+        "rma_ll": 0.43387
       },
       "50": {
         "frozen_ll": 0.63746,
         "global_ll": 0.50145,
         "refit_ll": 0.52591,
-        "online_mnmk_ll": 0.45696
+        "rma_ll": 0.45696
       },
       "250": {
         "frozen_ll": 0.63746,
         "global_ll": 0.50757,
         "refit_ll": 0.51956,
-        "online_mnmk_ll": 0.46916
+        "rma_ll": 0.46916
       },
       "1000": {
         "frozen_ll": 0.63746,
         "global_ll": 0.54421,
         "refit_ll": 0.5585,
-        "online_mnmk_ll": 0.50932
+        "rma_ll": 0.50932
       },
       "2500": {
         "frozen_ll": 0.63746,
         "global_ll": 0.59164,
         "refit_ll": 0.56624,
-        "online_mnmk_ll": 0.53131
+        "rma_ll": 0.53131
       }
     },
     "bank_marketing": {
@@ -706,31 +706,31 @@
         "frozen_ll": 0.56203,
         "global_ll": 0.26351,
         "refit_ll": 0.27592,
-        "online_mnmk_ll": 0.24084
+        "rma_ll": 0.24084
       },
       "50": {
         "frozen_ll": 0.56203,
         "global_ll": 0.2677,
         "refit_ll": 0.27983,
-        "online_mnmk_ll": 0.24911
+        "rma_ll": 0.24911
       },
       "250": {
         "frozen_ll": 0.56203,
         "global_ll": 0.27777,
         "refit_ll": 0.28924,
-        "online_mnmk_ll": 0.26451
+        "rma_ll": 0.26451
       },
       "1000": {
         "frozen_ll": 0.56203,
         "global_ll": 0.29812,
         "refit_ll": 0.30632,
-        "online_mnmk_ll": 0.29897
+        "rma_ll": 0.29897
       },
       "2500": {
         "frozen_ll": 0.56203,
         "global_ll": 0.33648,
         "refit_ll": 0.31354,
-        "online_mnmk_ll": 0.3235
+        "rma_ll": 0.3235
       }
     }
   },
@@ -752,7 +752,7 @@
         "ll": 0.4854,
         "auc": 0.8466
       },
-      "5. Full OnlineMNMK (Huber+Dual+SafeBayes)": {
+      "5. Full RMA (Huber+Dual+SafeBayes)": {
         "ll": 0.4622,
         "auc": 0.8595
       }
@@ -774,7 +774,7 @@
         "ll": 0.2521,
         "auc": 0.9032
       },
-      "5. Full OnlineMNMK (Huber+Dual+SafeBayes)": {
+      "5. Full RMA (Huber+Dual+SafeBayes)": {
         "ll": 0.2521,
         "auc": 0.9034
       }
@@ -796,7 +796,7 @@
         "ll": 0.4013,
         "auc": 0.9011
       },
-      "5. Full OnlineMNMK (Huber+Dual+SafeBayes)": {
+      "5. Full RMA (Huber+Dual+SafeBayes)": {
         "ll": 0.3959,
         "auc": 0.9041
       }
@@ -818,7 +818,7 @@
         "ll": 0.4155,
         "auc": 0.8096
       },
-      "5. Full OnlineMNMK (Huber+Dual+SafeBayes)": {
+      "5. Full RMA (Huber+Dual+SafeBayes)": {
         "ll": 0.4181,
         "auc": 0.806
       }
@@ -840,7 +840,7 @@
         "ll": 0.2534,
         "auc": 0.9513
       },
-      "5. Full OnlineMNMK (Huber+Dual+SafeBayes)": {
+      "5. Full RMA (Huber+Dual+SafeBayes)": {
         "ll": 0.2532,
         "auc": 0.9514
       }
@@ -876,7 +876,7 @@
         "mae": 88.035,
         "ms_per_row": 1.1049
       },
-      "OnlineMNMK-Reg (Frozen)": {
+      "RMA-Reg (Frozen)": {
         "rmse": 58.288,
         "mae": 35.929,
         "ms_per_row": 0.2025

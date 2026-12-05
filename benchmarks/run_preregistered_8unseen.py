@@ -1,6 +1,6 @@
 """Reproducible Pre-Registered 8-Unseen OpenML-CC18 / Grinsztajn Benchmark.
 
-Evaluates `TreeKernelNewton` (on LightGBM and CatBoost) and `TKRClassifier` against strictly
+Evaluates `StaticResidualAdapter` (on LightGBM and CatBoost) and `TKRClassifier` against strictly
 matched baselines (identical 5-fold stratified outer CV, identical K=4 inner folds, 100% X_tr access):
   - Dummy (Train Prior)
   - 4x LightGBM (matched base)
@@ -29,8 +29,8 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.model_selection import StratifiedKFold
 from catboost import CatBoostClassifier
 
-from tree_kernel_newton import TKRClassifier, TreeKernelNewton, binary_logloss, sigmoid
-from tree_kernel_newton.multiscale import fit_convex_fusion
+from residual_memory_adapter import TKRClassifier, StaticResidualAdapter, binary_logloss, sigmoid
+from residual_memory_adapter.multiscale import fit_convex_fusion
 
 
 UNSEEN_SUITE = [
@@ -124,10 +124,10 @@ def run_dataset(label: str, data_id: int, n_jobs: int = -1):
         p_tkn = sigmoid(m0_te + tkr.tkn_.predict_residual(X_te))
         w_tkn = tkr.tkn_.report_["fit_s"] + (time.perf_counter() - t0_tkn)
 
-        tkn_tree = TreeKernelNewton(kernel_mode="tree_only", seed=seed).fit(X_tr, y_tr, tkr.base_models_, tkr.folds_, tkr.oof_m0_, cats)
+        tkn_tree = StaticResidualAdapter(kernel_mode="tree_only", seed=seed).fit(X_tr, y_tr, tkr.base_models_, tkr.folds_, tkr.oof_m0_, cats)
         p_tkn_tree = sigmoid(m0_te + tkn_tree.predict_residual(X_te))
 
-        tkn_knn = TreeKernelNewton(kernel_mode="knn_only", seed=seed).fit(X_tr, y_tr, tkr.base_models_, tkr.folds_, tkr.oof_m0_, cats)
+        tkn_knn = StaticResidualAdapter(kernel_mode="knn_only", seed=seed).fit(X_tr, y_tr, tkr.base_models_, tkr.folds_, tkr.oof_m0_, cats)
         p_tkn_knn = sigmoid(m0_te + tkn_knn.predict_residual(X_te))
 
         # Matched 4x CatBoost + CatBoost+TKN
@@ -163,7 +163,7 @@ def run_dataset(label: str, data_id: int, n_jobs: int = -1):
         p_cb = sigmoid(m_cb_te)
 
         t0_cbt = time.perf_counter()
-        tkn_cb = TreeKernelNewton(seed=seed).fit(X_tr, y_tr, cb_models, tkr.folds_, cb_oof, cats)
+        tkn_cb = StaticResidualAdapter(seed=seed).fit(X_tr, y_tr, cb_models, tkr.folds_, cb_oof, cats)
         p_cbtkn = sigmoid(m_cb_te + tkn_cb.predict_residual(X_te))
         w_cbtkn = w_cb + (time.perf_counter() - t0_cbt)
 

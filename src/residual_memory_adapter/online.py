@@ -1,4 +1,4 @@
-"""Zero-Retraining Online Localized Drift-Repair Memory for Frozen GBDTs (OnlineMNMK).
+"""Zero-Retraining Online Localized Drift-Repair Memory for Frozen GBDTs (ResidualMemoryAdapter).
 
 Turns any frozen, audited GBDT (LightGBM, CatBoost, XGBoost, or scikit-learn tree ensemble)
 into a CPU-native, streaming drift-adaptive predictor with:
@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+from scipy.optimize import minimize
 
 from .core import (
     CachedLeafEmbedder,
@@ -222,7 +223,35 @@ def _fit_global_recal_regression(
     return np.array([a, b], dtype=np.float64)
 
 
-class OnlineMNMK:
+def _fit_gram_weights(gram: np.ndarray, initial: np.ndarray) -> np.ndarray:
+    """Minimize historical squared mixture loss on the probability simplex."""
+    # Subtracting a constant from every entry leaves the simplex optimum unchanged.
+    centered = gram - gram[0, 0]
+    scale = np.max(np.abs(centered))
+    if scale == 0:
+        return initial
+    normalized = centered / scale
+    result = minimize(
+        lambda w: (0.5 * w @ normalized @ w, normalized @ w),
+        initial,
+        jac=True,
+        method="SLSQP",
+        bounds=[(0.0, 1.0)] * len(initial),
+        constraints={"type": "eq", "fun": lambda w: w.sum() - 1,
+                     "jac": lambda w: np.ones_like(w)},
+        options={"maxiter": 80, "ftol": 1e-10},
+    )
+    candidate = np.clip(result.x, 0, 1)
+    mass = candidate.sum()
+    if not np.isfinite(mass) or mass <= 0:
+        return initial
+    candidate /= mass
+    if candidate @ normalized @ candidate > initial @ normalized @ initial:
+        return initial
+    return candidate
+
+
+class ResidualMemoryAdapter:
     """Zero-Retraining Multi-Horizon Tree-Kernel IRLS Drift-Repair Memory for Frozen GBDTs.
 
     Parameters
@@ -257,6 +286,10 @@ class OnlineMNMK:
         Per-sample switching hazard in continuous-time Fixed-Share mixing: for an update batch
         of `m` rows, `eps_m = 1 - (1 - fixed_share_rate)**m`, making weight dynamics invariant
         to streaming batch size while letting dormant experts wake up rapidly under abrupt drift.
+    regression_mixture : {"hedge", "gram"}, default="hedge"
+        Gram fits nonnegative weights summing to one using paired forecast
+        errors, discounted per observed label with half-life window_size / 4.
+        Hedge uses meta_eta, meta_forgetting and fixed_share_rate.
     use_inv_leaf_size : bool, default=False
         If True, weights tree leaves by inverse sqrt leaf population (RF-GAP / TREX style).
     experts : tuple of _ExpertSpec, optional
@@ -284,10 +317,16 @@ class OnlineMNMK:
         enable_lag_tempering: bool = True,
         experts: tuple[_ExpertSpec, ...] | None = None,
         seed: int = 42,
+        regression_mixture: str = "hedge",
     ):
         if task not in ("binary", "regression"):
             raise ValueError(f"Unsupported task={task!r}; expected 'binary' or 'regression'")
         X_init = np.asarray(X_init, dtype=np.float32)
+        if regression_mixture not in ("hedge", "gram"):
+            raise ValueError(f"Unsupported regression_mixture={regression_mixture!r}")
+        if regression_mixture == "gram" and task != "regression":
+            raise ValueError("The gram mixture requires a regression task")
+        self.regression_mixture = regression_mixture
         self.base_model = base_model
         self.task = task
         self.cat_features = sorted(set(cat_features)) if cat_features else []
@@ -346,15 +385,17 @@ class OnlineMNMK:
         init_w = np.ones(n_exp, dtype=np.float64)
         init_w[0] = 2.0
         self.expert_weights_ = init_w / init_w.sum()
+        if regression_mixture == "gram":
+            self._error_gram = np.zeros((n_exp, n_exp), dtype=np.float64)
         self.n_updates_ = 0
         self._reg_var_ema = 1.0  # online residual variance scale for regression Hedge
 
-    def disable(self) -> "OnlineMNMK":
+    def disable(self) -> "ResidualMemoryAdapter":
         """Instant feature-flag rollback: returns exact frozen base model predictions."""
         self.enabled = False
         return self
 
-    def enable(self) -> "OnlineMNMK":
+    def enable(self) -> "ResidualMemoryAdapter":
         """Re-enable online drift-repair memory."""
         self.enabled = True
         return self
@@ -662,10 +703,19 @@ class OnlineMNMK:
         n_exp, m = expert_preds.shape
         if m == 0:
             return
+        if getattr(self, "regression_mixture", "hedge") == "gram":
+            # Cross-products of the forecasts made before these labels arrived.
+            errors = expert_preds - y[None, :]
+            decay = math.exp(-math.log(2.0) / max(1.0, self.window_size / 4))
+            recency = decay ** np.arange(m - 1, -1, -1, dtype=np.float64)
+            self._error_gram *= decay ** m
+            self._error_gram += (errors * recency) @ errors.T
+            self.expert_weights_ = _fit_gram_weights(self._error_gram, self.expert_weights_)
+            return
+
         log_w = np.log(np.maximum(self.expert_weights_, 1e-15))
         rho = self.meta_forgetting
         exps = rho ** np.arange(m - 1, -1, -1, dtype=np.float64)
-
         if self.task == "binary":
             p_c = np.clip(expert_preds, 1e-6, 1.0 - 1e-6)
             # Per-sample log-likelihood matrix: (n_exp, m)
@@ -815,3 +865,7 @@ class OnlineMNMK:
     def report_weights(self) -> dict[str, float]:
         """Return current human-readable multi-horizon expert weights."""
         return {spec.name: round(float(w), 4) for spec, w in zip(self.experts, self.expert_weights_)}
+
+
+# Name from before the rename, kept for existing imports.
+OnlineMNMK = ResidualMemoryAdapter
