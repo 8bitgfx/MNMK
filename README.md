@@ -43,6 +43,8 @@ rma.disable()        # return the exact frozen model's predictions
 
 Before the rename, `ResidualMemoryAdapter` was `OnlineMNMK` and the package was `mnmk`. Both old names still import.
 
+Runnable versions of this loop, on a synthetic drifting stream, are in [`examples/`](examples/): [`lightgbm_quickstart.py`](examples/lightgbm_quickstart.py) (classification and regression) and [`catboost_quickstart.py`](examples/catboost_quickstart.py). Install the extras for your base model first, for example `pip install "residual-memory-adapter[lgbm,catboost] @ git+https://github.com/aviadr1/residual-memory-adapter.git"`. CI runs both scripts from the built wheel on Linux, Windows and macOS.
+
 ## What it is
 
 Production tabular models are usually frozen and audited. When the data drifts, the usual fixes each break something:
