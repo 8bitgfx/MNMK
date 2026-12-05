@@ -50,7 +50,7 @@ At every prefix the sequence likelihood is exactly the arithmetic mean of the tw
 
 ![Adaptive posterior weight and excess loss by prefix on a synthetic switch stream](../assets/benchmarks/frozen_adaptive_switch.png)
 
-The seeded LightGBM experiment primes adaptive memory with the opposite regime, then issues 64 quiet and 128 flipped-label forecasts. Adaptive weight fell to 0.00003474 before the switch and recovered a majority after 28 new labels. Cumulative losses were 120.1342 for the mixture, 232.1345 for frozen, and 119.4411 for adaptive. This illustrates the price of the quiet prefix on one constructed stream. Run [the switch benchmark](../benchmarks/streaming/run_mixture_switch.py) to reproduce it.
+The seeded LightGBM experiment primes adaptive memory with the opposite regime, then issues 64 quiet and 128 flipped-label forecasts. Adaptive weight fell to 0.00001218 before the switch and recovered a majority after 29 new labels. Cumulative losses were 120.7996 for the mixture, 232.1345 for frozen, and 120.1065 for adaptive. The largest prefix excess was 0.69314718 nats, inside the ln 2 budget. This illustrates the price of the quiet prefix on one constructed stream. Run [the switch benchmark](../benchmarks/streaming/run_mixture_switch.py) to reproduce it. CI runs it on every pull request and fails if the excess ever exceeds ln 2.
 
 ## Contamination and correlated labels
 
@@ -64,20 +64,34 @@ A constructed stump splits at zero with a query at +0.01. Sixteen near rows lie 
 | Stump aligned | 4 | 4 / 5 | 3.999 / 4.991 |
 | Proximity aligned | 4 | 8 / 1 | 8.032 / 1.005 |
 
-A second simulation uses 25 equal weights, noise standard deviation 10 and pairwise correlation 0.2. The predicted variance is 23.20 and the measured value is 23.01 over 20,000 neighborhoods. Independent labels give 4.00. Both experiments use known noise distributions. Estimating covariance and contamination from field data is a separate statistical problem. [Reproduce both simulations](../benchmarks/streaming/run_geometry_crossover.py).
+A second simulation uses 25 equal weights, noise standard deviation 10 and pairwise correlation 0.2. The predicted variance is 23.20 and the measured value is 23.01 over 20,000 neighborhoods. Independent labels give 4.00. Both experiments use known noise distributions. Estimating covariance and contamination from field data is a separate statistical problem. [Reproduce both simulations](../benchmarks/streaming/run_geometry_crossover.py). CI runs it and fails if any simulated value drifts more than 3% from the predicted one.
+
+## How the proofs connect to the code
+
+The Lean files prove statements about exact rational arithmetic. This table says which statements describe code the adapter actually runs, and how each link is checked. CI runs every check listed.
+
+| Lean results | Code it describes | How the link is checked |
+| --- | --- | --- |
+| `likelihood_identity`, `equal_prior_budget` | `FrozenAdaptiveMixture` in [`mixture.py`](../src/residual_memory_adapter/mixture.py) | [`test_frozen_adaptive_mixture.py`](../tests/test_frozen_adaptive_mixture.py) checks the identity at every prefix in floating point. [`run_mixture_switch.py`](../benchmarks/streaming/run_mixture_switch.py) checks the ln 2 budget on a real adapter. |
+| `correction_risk`, `mix_second_moment`, `matched_improves_iff`, `correlated_risk`, `contamination_crossover`, `geometry_bias`, `geometry_improves_iff` | The regression branch of each local expert in [`online.py`](../src/residual_memory_adapter/online.py) (`_evaluate_experts`): base + envelope × Σ Wᵢ rᵢ / (Σ Wᵢ + λ) | [`run_geometry_crossover.py`](../benchmarks/streaming/run_geometry_crossover.py) compares predicted and simulated risk, using the library's candidate retriever. The theorems hold the weights fixed; the adapter's binary branch (local IRLS) and its expert mixing are not covered. |
+| `delay_floor`, `delay_floor_attained` | No code. A lower bound that holds for any forecaster under delayed labels. | Proof only. |
+| `RMA.Design.*`, `RMA.Weights.*`, `RMA.Trend.*` | **Not implemented.** Design rules (shrinkage fraction, threshold neighbor weights, error-Gram expert mixing, trend expert) described in [design-bounds.md](design-bounds.md). The adapter does not use them yet. | Proof only. |
 
 ## Reproduce
 
 Install elan, enter this directory and run the same checks as CI.
 
 ```sh
-lake build --wfail              # any warning fails, including "declaration uses `sorry`"
-lake env lean CheckAxioms.lean  # every theorem in RMA, found automatically
-lake env lean Audit.lean        # pinned axiom output for each public theorem
+lake build --wfail                         # any warning fails, including "declaration uses `sorry`"
+lake env lean CheckAxioms.lean > check.txt # every theorem in RMA and RMA.*, found automatically
+python check_wiring.py check.txt           # files, audit and doc references are connected
+lake env lean Audit.lean                   # pinned axiom output for each public theorem
 ```
 
 The toolchain is pinned and the package uses only Lean's standard library.
 
-`CheckAxioms.lean` walks every theorem in the `RMA` module, including private and compiler-generated ones. It fails if the module declares an `axiom` or if any theorem depends on anything other than `propext`, `Classical.choice` and `Quot.sound`. An unfinished proof (`sorry`) depends on `sorryAx`, so it fails too. New theorems are covered without editing the check.
+- `CheckAxioms.lean` walks every theorem defined in the `RMA` library, the root module and every `RMA.*` module, including private and compiler-generated ones. It fails if a module declares an `axiom` or if any theorem depends on anything other than `propext`, `Classical.choice` and `Quot.sound`. An unfinished proof (`sorry`) depends on `sorryAx`, so it fails too. Currently: 160 theorems in 4 modules, 29 of them public.
+- `check_wiring.py` fails if a `.lean` file under `RMA/` is not imported from `RMA.lean` (such a file is never built, so a `sorry` in it would pass), if `Audit.lean` does not pin exactly the public theorems, or if a document cites a theorem that does not exist in the file it links to.
+- `Audit.lean` pins the exact `#print axioms` output for each public theorem, so a change to any of them shows up in review.
 
-`Audit.lean` pins the exact `#print axioms` output for each public theorem, so a change to any of them shows up in review.
+The Python side is checked by `tests/test_theory_reproductions.py` and `tests/test_frozen_adaptive_mixture.py` in the main CI workflow.
