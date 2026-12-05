@@ -177,3 +177,63 @@ import RMA
 /-- info: 'RMA.Recency.Row.mk.sizeOf_spec' does not depend on any axioms -/
 #guard_msgs in
 #print axioms RMA.Recency.Row.mk.sizeOf_spec
+
+/-- info: 'RMA.DelayedBudget.Reachable.brecOn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.Reachable.brecOn
+
+/-- info: 'RMA.DelayedBudget.Ticket.mk.inj' does not depend on any axioms -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.Ticket.mk.inj
+
+/-- info: 'RMA.DelayedBudget.Ticket.mk.injEq' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.Ticket.mk.injEq
+
+/-- info: 'RMA.DelayedBudget.Ticket.mk.sizeOf_spec' does not depend on any axioms -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.Ticket.mk.sizeOf_spec
+
+/-- info: 'RMA.DelayedBudget.instAssociativeRatHMul_rMA' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.instAssociativeRatHMul_rMA
+
+/-- info: 'RMA.DelayedBudget.instLawfulLeftIdentityRatHMulOfNat_rMA' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.instLawfulLeftIdentityRatHMulOfNat_rMA
+
+/-- info: 'RMA.DelayedBudget.instLeftIdentityRatHMulOfNat_rMA' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.instLeftIdentityRatHMulOfNat_rMA
+
+/-- info: 'RMA.DelayedBudget.issue' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.issue
+
+/-- info: 'RMA.DelayedBudget.ledger_invariant' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.ledger_invariant
+
+/-- info: 'RMA.DelayedBudget.projection_safe' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.projection_safe
+
+/-- info: 'RMA.DelayedBudget.rounded_settlement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.rounded_settlement
+
+/-- info: 'RMA.DelayedBudget.settle' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.settle
+
+/-- info: 'RMA.DelayedBudget.settled_budget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.settled_budget
+
+/-- info: 'RMA.DelayedBudget.every_completion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.every_completion
+
+/-- info: 'RMA.DelayedBudget.bounded_squared_charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.DelayedBudget.bounded_squared_charge

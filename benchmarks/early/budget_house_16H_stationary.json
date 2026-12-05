@@ -1,0 +1,33 @@
+{
+  "n": 18228,
+  "batch": 50,
+  "max_outstanding": 200,
+  "budget_nats": 0.6931471805599453,
+  "frozen_loss": 0.25472069387817076,
+  "proposed_loss": 0.2532245966239062,
+  "served_loss": 0.25449806965062854,
+  "captured_gain": 0.14880331269082123,
+  "lane_bayes_loss": 0.25470480229514914,
+  "lane_bayes_captured_gain": 0.010622025390610515,
+  "guarded_lane_loss": 0.25470480229514914,
+  "guarded_lane_captured_gain": 0.010622025390610515,
+  "guarded_lane_max_prefix_excess": 0.014604170340528716,
+  "deep_credit_bits": 8000,
+  "deep_loss": 0.2544980696506231,
+  "deep_captured_gain": 0.14880331269445743,
+  "deep_max_prefix_excess": 0.3529198896011252,
+  "lane_minus_deep_interval": {
+    "200": [
+      -5.7165319279384654e-05,
+      0.0005153817488474162
+    ],
+    "1000": [
+      -8.288998730474728e-07,
+      0.00043620215713541054
+    ]
+  },
+  "max_realized_prefix_excess": 0.3529198896003585,
+  "differing": 18228,
+  "fallback_among_differing": 0.0,
+  "full_proposal_among_differing": 0.3726684222075927
+}
