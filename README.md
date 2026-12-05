@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center"><b>residual-memory-adapter.</b><br>Closed-form tree-kernel local-Newton post-processing for LightGBM, CatBoost and XGBoost — created by <a href="https://github.com/8bitgfx/mnm">MnM</a>.</p>
+<p align="center"><b>residual-memory-adapter.</b><br>Closed-form tree-kernel local-Newton post-processing for LightGBM, CatBoost and XGBoost</a>.</p>
 
 <p align="center">
   <a href="https://github.com/8bitgfx/MNMK/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/8bitgfx/MNMK/actions/workflows/ci.yml/badge.svg"></a>
