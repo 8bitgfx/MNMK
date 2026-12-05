@@ -1,0 +1,194 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{natbib}
+\usepackage{microtype}
+\usepackage{xcolor}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\title{\textbf{Supervised Tree-Kernel Local-Newton Post-Processing for Gradient Boosted Decision Trees}}
+
+\author{
+  8bitgfx\thanks{Equal contribution. Code and reproducible benchmarks: \url{https://github.com/8bitgfx/MNM-ML}.}
+  \and
+  aviadr1\footnotemark[1]
+}
+
+\date{Draft for arXiv Submission --- December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Gradient Boosted Decision Trees (GBDTs) such as LightGBM and CatBoost remain strong defaults on tabular data, yet their piecewise-constant axis-aligned partitions incur local staircase error on curved manifolds and noisy-subspace tasks. Recent retrieval-augmented tabular neural architectures (e.g., TabR, ModernNCA) reduce this error by learning a supervised neighborhood metric, but require GPU-intensive neural representation learning. We propose \textbf{Tree-Kernel Local-Newton Post-Processing (\texttt{TreeKernelNewton}, TKN)}, a closed-form, zero-training, model-agnostic post-processor that extracts a supervised product kernel directly from any fitted $K$-fold GBDT ensemble using its leaf co-occurrence kernel and gain-weighted anisotropic continuous metric, accelerated to CPU speeds via Johnson--Lindenstrauss leaf projection. On top of out-of-fold base log-odds $m_0^{\mathrm{oof}}(x)$, TKN applies a single damped local Newton--Raphson residual step gated by a nested out-of-fold paired Diebold--Mariano test. In a pre-registered, zero-peeking 5-fold cross-validation benchmark across 8 unseen OpenML-CC18 / Grinsztajn binary datasets (all with $0.00\%$ exact duplicates) plus the \texttt{Phoneme} development benchmark, TKN incurs \textbf{zero losses} across all 8 unseen datasets for both LightGBM and CatBoost and achieves substantial reductions in log-loss and gains in ROC-AUC on local-manifold, noisy-subspace, and mixed-categorical tasks---including reducing CatBoost log-loss by $-10.0\%$ on \texttt{sylvine} ($0.1502 \to 0.1351$), $-6.3\%$ on \texttt{kin8nm} ($0.2586 \to 0.2424$), and $-5.0\%$ on \texttt{Phoneme} ($0.2520 \to 0.2394$). Careful ablations disentangle what is genuinely new from standard stacking: pure tree-leaf kernels ($\mathrm{isig}=0$) beat Gaussian $k$-NN residual smoothing ($\kappa=0$) on \texttt{sylvine}, \texttt{churn}, and \texttt{Phoneme}; combining TKN with a periodic-embedding MLP (\texttt{TKR-GBDT}) beats LightGBM on $8/8$ unseen datasets ($p = 0.0039$), while on the $5/8$ smooth high-dimensional datasets where TKN remains gated off, gains match unconstrained OOF logistic stacking. We explicitly report all negative results, activation boundaries, and limitations---including why 0th-order local averaging safely decays rather than extrapolating out-of-distribution.
+\end{abstract}
+
+\section{Introduction}
+Tree-based ensembles---specifically LightGBM \citep{ke2017lightgbm}, CatBoost \citep{prokhorenkova2018catboost}, and XGBoost \citep{chen2016xgboost}---remain competitive or dominant across medium-sized tabular benchmarks \citep{grinsztajn2022why}. Their primary structural limitation is geometric: each tree partitions $\mathbb{R}^p$ into axis-aligned hyperrectangles with piecewise-constant leaf values. Even when hundreds of trees are boosted, the resulting predictor exhibits \emph{local staircase error} on smooth curved manifolds and high-frequency local neighborhoods.
+
+Two major research directions address this gap. First, deep tabular architectures incorporate periodic numerical embeddings \citep{gorishniy2022embeddings} or retrieval-augmented neighborhood attention such as TabR \citep{gorishniy2024tabr} and ModernNCA \citep{ye2025modernnca}, which learn a supervised metric space via end-to-end backpropagation on GPUs. Second, classical analyses \citep{lin2006random} observe that tree ensembles implicitly define an adaptive nearest-neighbor kernel through leaf co-occurrence.
+
+In this work, we ask a narrower, practically motivated question: \emph{can we obtain retrieval-augmented local residual smoothing directly from an already-fitted GBDT ensemble---with zero gradient descent, zero GPU, and strict statistical protection against harm?}
+
+We make three contributions, paired with an unusually transparent audit of negative results and confounds:
+\begin{enumerate}
+  \item \textbf{Model-Agnostic Closed-Form \texttt{TreeKernelNewton} (TKN):} A drop-in post-processor for any $K$-fold LightGBM, CatBoost, or XGBoost ensemble that combines the GBDT leaf co-occurrence kernel with a gain-weighted anisotropic continuous metric, uses Johnson--Lindenstrauss (JL) random leaf projection \citep{johnson1984extensions} for fast CPU retrieval over $100\%$ of training rows, applies an exact local Newton--Raphson log-odds residual step, and gates activation via a nested out-of-fold Diebold--Mariano (DM) test \citep{diebold1995comparing}.
+  \item \textbf{Empirical Separation of Tree-Kernel, $k$-NN, and Stacking Effects:} Across 8 unseen OpenML-CC18 / Grinsztajn datasets ($0.00\%$ exact duplicates), we show that TKN is a \emph{regime-specific, zero-harm} booster: it activates on $3/8$ unseen datasets (plus \texttt{Phoneme}) with large gains on both LightGBM and CatBoost, stays safely off ($0/5$ folds) on the remaining $5/8$, and produces $0$ false positives on pure noise. Component ablations prove that the supervised tree-leaf kernel outperforms $\kappa=0$ Gaussian $k$-NN residual smoothing on noisy-subspace (\texttt{sylvine}) and mixed-categorical (\texttt{churn}) tasks.
+  \item \textbf{Diagnostic Explanation of Naive Neural Residual Failure \& Honest Limitations:} We document why naive additive neural residual boosting ($1.0 \cdot m_0 + r_{\mathrm{NN}}$) fails on real tabular data (vanishing Hessian curvature and discontinuous staircase inversion), why unconstrained affine stacking explains all non-TKN gains over constrained blends on smooth regression tasks (\texttt{elevators}), and why 0th-order local averaging interpolates cleanly inside support while decaying safely---rather than extrapolating---out-of-distribution.
+\end{enumerate}
+
+\section{Method: Supervised Tree-Kernel Local-Newton Post-Processing}
+\label{sec:method}
+
+Let $\{(x_i, y_i)\}_{i=1}^n$ be a binary classification training set with $y_i \in \{0, 1\}$, partitioned into $K$ stratified folds $I_1, \dots, I_K$ (default $K=4$). Suppose we have already trained $K$ base GBDT models $\{f_k\}_{k=1}^K$ where $f_k$ is trained strictly on $I_{-k} = \{1,\dots,n\} \setminus I_k$, yielding strictly out-of-fold (OOF) raw log-odds margins $m_0^{\mathrm{oof}}(x_i) = f_k(x_i)$ for $i \in I_k$ and OOF probabilities $p_{0,i} = \sigma(m_0^{\mathrm{oof}}(x_i))$.
+
+\subsection{Supervised Product Kernel from GBDT Geometry}
+A fitted GBDT provides two complementary, supervised geometric signals at virtually zero cost:
+\begin{enumerate}
+  \item \textbf{Leaf Co-Occurrence Kernel:} Let $\ell_t(x)$ denote the terminal leaf index of sample $x$ in tree $t \in \{1,\dots,T\}$. The empirical tree-proximity kernel is
+  \begin{equation}
+    K_{\mathrm{tree}}(x, x_i) = \frac{1}{T} \sum_{t=1}^T \mathbb{I}\!\left[\ell_t(x) = \ell_t(x_i)\right] \in [0, 1].
+  \end{equation}
+  Because GBDT splits ignore irrelevant noise features and natively handle missing values and categorical partitions, $K_{\mathrm{tree}}$ defines a supervised similarity metric without neural metric learning.
+  \item \textbf{Gain-Weighted Anisotropic Continuous Metric:} For continuous columns $\mathcal{C}_{\mathrm{num}}$ (excluding categorical indices), we robustly standardize via median/MAD, compress heavy tails smoothly via $\tilde{z}_{ij} = 3 \operatorname{arcsinh}(z_{ij}/3)$ (avoiding $\tanh$ saturation on $[-2.5, 2.5]$), and weight each column by normalized GBDT split gain $\bar{g}_j = \mathrm{gain}_j / \max_\ell \mathrm{gain}_\ell$:
+  \begin{equation}
+    a_j = \frac{\sqrt{0.05 + 0.95\,\bar{g}_j}}{\sqrt{\frac{1}{|\mathcal{C}_{\mathrm{num}}|}\sum_\ell (0.05 + 0.95\,\bar{g}_\ell)}}, \qquad
+    D_a^2(x, x_i) = \frac{1}{|\mathcal{C}_{\mathrm{num}}|} \sum_{j \in \mathcal{C}_{\mathrm{num}}} a_j^2 \big(\tilde{z}_j(x) - \tilde{z}_j(x_i)\big)^2.
+  \end{equation}
+\end{enumerate}
+
+Given inverse-bandwidth $\mathrm{isig} \ge 0$ and tree-kernel temperature $\kappa \ge 0$, the product kernel weight is
+\begin{equation}
+  w_i(x) \propto \exp\!\big(-\mathrm{isig} \cdot D_a^2(x, x_i) + \kappa \cdot K_{\mathrm{tree}}(x, x_i)\big).
+\end{equation}
+
+\subsection{Exact Local Newton--Raphson Residual Step}
+Rather than averaging raw labels $y_i$ (which discards global additive and interaction structure already captured by $m_0$), we perform a single damped second-order Newton--Raphson step on the binary log-loss around $m_0$:
+\begin{equation}
+  \label{eq:newton}
+  \hat{r}(x) = \operatorname{clip}\!\left(
+    \frac{\sum_{i \in \mathcal{N}_M(x)} w_i(x)\,\big(y_i - p_{0,i}\big)}
+         {\sum_{i \in \mathcal{N}_M(x)} w_i(x)\,p_{0,i}(1 - p_{0,i}) + \lambda},
+    \; -3.5, \; 3.5
+  \right),
+\end{equation}
+where $g_i = y_i - p_{0,i}$ is the negative gradient, $h_i = \max(p_{0,i}(1 - p_{0,i}), 10^{-4})$ is the local Hessian curvature, $\lambda > 0$ is an empirical-Bayes shrinkage prior, and $\mathcal{N}_M(x)$ is the shortlisted candidate neighborhood.
+
+\begin{remark}[Safe Out-of-Distribution Decay vs.\ Extrapolation]
+Because \eqref{eq:newton} is a 0th-order local weighted average of bounded residuals, it smoothly \emph{interpolates} local manifolds inside the training support rather than extrapolating linear trends outside it. When $\mathrm{isig} > 0$, multiplying $\hat{r}(x)$ by the smooth envelope $\exp(-\max(\min_{i} D_a^2(x,x_i) - 4, 0))$ guarantees that far OOD queries decay cleanly to $\hat{r}(x) \to 0$, falling back to the base GBDT without overshoot.
+\end{remark}
+
+\subsection{Fast CPU Retrieval via Johnson--Lindenstrauss Leaf Projection}
+Computing exact sparse products $L(X_q) L(X_{\mathrm{ref}})^\top$ across $n \ge 15{,}000$ rows and $T \approx 1{,}000$ trees becomes memory-bandwidth bound. We project the sparse binary leaf indicator matrix $L \in \{0,1\}^{n \times L_{\mathrm{tot}}}$ via a Rademacher matrix $R \in \{-1, +1\}^{L_{\mathrm{tot}} \times d_{\mathrm{JL}}} / \sqrt{d_{\mathrm{JL}} T}$ ($d_{\mathrm{JL}} = 96$) into dense float32 vectors $P = LR$, preserving inner products $\mathbb{E}[\langle P_x, P_{x'}\rangle] = K_{\mathrm{tree}}(x, x')$ \citep{johnson1984extensions}. We retrieve the union of the top-$96$ JL-tree neighbors and top-$96$ continuous-$D_a^2$ neighbors ($M \le 192$ unique candidates) via BLAS SGEMM, then compute \emph{exact} $K_{\mathrm{tree}}$ and $D_a^2$ on those $M$ candidates only.
+
+\subsection{Nested OOF Hyperparameter Selection and Statistical Gate}
+For each fold $j \in \{1,\dots,K\}$, candidate neighborhoods for $I_j$ are computed strictly using model $f_j$ (which never saw $I_j$) over reference set $I_{-j}$. To choose $(\mathrm{isig}, \kappa, \lambda)$ for outer fold $k$ without peeking at $I_k$, we evaluate the grid on inner folds $j \neq k$ (in \texttt{v0.1}, masking out all neighbor indices belonging to $I_k$ inside every $I_{-j}$ so no label $y_{I_k}$ enters fold $k$'s configuration choice). Let $\hat{r}^{\mathrm{oof}}$ denote the resulting nested OOF corrections. We compute the per-sample log-loss difference $d_i = \ell(y_i, p_{0,i}) - \ell(y_i, \sigma(m_0^{\mathrm{oof}}(x_i) + \hat{r}^{\mathrm{oof}}(x_i)))$ and activate TKN if and only if
+\begin{equation}
+  \frac{1}{n}\sum_{i=1}^n d_i > 10^{-5}
+  \quad\text{and}\quad
+  p_{\mathrm{DM}} = 1 - \Phi\!\left(\frac{\bar{d}}{\hat{\sigma}_d / \sqrt{n}}\right) < 0.05.
+\end{equation}
+If the gate fails, TKN becomes an exact no-op ($\hat{r}(x) \equiv 0$). At test time, TKN retrieves from $100\%$ of $X_{\mathrm{train}}$ using the concatenated leaves of all $K$ models, scaling $\lambda_{\mathrm{te}} = \lambda \cdot \frac{K}{K-1}$ to account for the $K/(K-1)$ reference density increase.
+
+\subsection{Why Pure Additive Neural Residual Boosting Fails (\texttt{TKR-GBDT})}
+We also examine combining TKN with a global smooth Periodic-Embedding SwiGLU MLP (\texttt{PLR-SwiGLU}, following \citet{gorishniy2022embeddings}) in a multi-scale wrapper (\texttt{TKR-GBDT}). During development, we observed that training a smooth neural network directly against a pinned GBDT margin $\mathcal{L}(y, \sigma(1.0 \cdot m_0 + r_{\mathrm{NN}}))$ systematically underperformed even simple blends on real datasets (\texttt{Phoneme}, \texttt{Spambase}). Two algebraic mechanisms explain this: (i) where $m_0$ is confident, the Hessian $p_0(1-p_0)$ vanishes, starving the smooth network of bulk manifold gradient; and (ii) reducing overconfident GBDT leaf variance requires learning $-w \cdot m_0(x)$, forcing a smooth network to approximate a discontinuous tree staircase. Training \texttt{PLR-SwiGLU} independently on a GBDT-gain-aligned metric and fusing via nested cross-fitted affine log-odds $\alpha m_0 + \beta_{\mathrm{loc}} \hat{r}_{\mathrm{TKN}} + \beta_{\mathrm{glob}} m_{\mathrm{PLR}} + b$ ($\alpha, \beta \ge 0$) resolves both bottlenecks.
+
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Protocol and Zero-Peeking Pre-Registered Suite}
+All methods were developed exclusively on synthetic stress tests plus three development datasets (\texttt{Phoneme}, \texttt{Spambase}, \texttt{MagicTelescope}). The code was then frozen and evaluated once with zero hyperparameter changes on \textbf{8 previously unseen OpenML-CC18 / Grinsztajn \citep{grinsztajn2022why} binary datasets}: \texttt{house\_16H} (821), \texttt{elevators} (846), \texttt{ailerons} (734), \texttt{cpu\_act} (761), \texttt{kin8nm} (807), \texttt{sylvine} (41146), \texttt{mozilla4} (1046), and \texttt{churn} (40701). Every dataset was verified to have \textbf{$0.00\%$ exact duplicate rows}.
+
+All models share the identical 5-fold stratified outer CV splits, identical $K=4$ inner folds, and $100\%$ training data access: \texttt{Dummy}, \texttt{4x LightGBM} (canonical params), \texttt{4x LGBM + TempCal} (1D OOF Platt scaling), \texttt{4x LGBM + OptBlend(PLR)} (1-weight $(1-w)m_0 + w m_{\mathrm{PLR}}$), \texttt{4x LGBM + TKN} (closed-form, zero neural net), \texttt{TKR-GBDT}, \texttt{4x CatBoost} (native categorical features), and \texttt{4x CatBoost + TKN}.
+
+\subsection{Main Results on 8 Unseen OpenML Datasets}
+
+\begin{table}[t]
+\centering
+\caption{Pre-registered 5-fold CV Binary Log-Loss (lower is better) across 8 unseen OpenML datasets (all $0.00\%$ exact duplicates). Parentheses indicate active TKN folds out of 5. Bold marks the best pure-GBDT/TKN result (left block) and best overall result.}
+\label{tab:main}
+\small
+\begin{tabular}{lccccccc}
+\toprule
+Dataset ($n \times p$) & 4x LGBM & +TempCal & +TKN (ours) & 4x CatBoost & CB+TKN (ours) & OptBlend & TKR-GBDT \\
+\midrule
+\texttt{house\_16H} ($22.8\text{k}\times 16$) & 0.2400 & 0.2400 & 0.2400 (0/5) & 0.2396 & 0.2396 (0/5) & 0.2381 & \textbf{0.2374} \\
+\texttt{elevators} ($16.6\text{k}\times 18$)  & 0.2542 & 0.2525 & 0.2542 (0/5) & 0.2636 & 0.2636 (0/5) & 0.2378 & \textbf{0.2320} \\
+\texttt{ailerons} ($13.8\text{k}\times 40$)   & 0.2532 & 0.2532 & 0.2532 (0/5) & 0.2549 & 0.2549 (0/5) & 0.2531 & \textbf{0.2527} \\
+\texttt{cpu\_act} ($8.2\text{k}\times 21$)    & 0.1427 & 0.1423 & 0.1427 (0/5) & \textbf{0.1396} & \textbf{0.1396} (0/5) & 0.1414 & 0.1414 \\
+\texttt{kin8nm} ($8.2\text{k}\times 8$)       & 0.2824 & 0.2824 & 0.2548 (5/5) & 0.2586 & 0.2424 (5/5) & 0.2192 & \textbf{0.2105} \\
+\texttt{sylvine} ($5.1\text{k}\times 20$)     & 0.1553 & 0.1526 & 0.1488 (3/5) & 0.1502 & \textbf{0.1351} (5/5) & 0.1549 & 0.1487 \\
+\texttt{mozilla4} ($15.5\text{k}\times 5$)    & 0.1392 & \textbf{0.1386} & 0.1392 (0/5) & 0.1428 & 0.1428 (0/5) & 0.1393 & 0.1390 \\
+\texttt{churn} ($5.0\text{k}\times 20$, 4c)   & 0.1612 & 0.1563 & 0.1568 (3/5) & 0.1499 & \textbf{0.1496} (1/5) & 0.1602 & 0.1520 \\
+\midrule
+\textbf{Mean LogLoss} ($D=8$)                 & 0.2035 & 0.2022 & 0.1987 & 0.1999 & 0.1959 & 0.1930 & \textbf{0.1892} \\
+\textbf{Mean ROC-AUC} ($D=8$)                 & 0.9603 & 0.9603 & 0.9618 & 0.9613 & 0.9623 & 0.9645 & \textbf{0.9647} \\
+\textbf{Mean PR-AUC} ($D=8$)                  & 0.9412 & 0.9412 & 0.9429 & 0.9434 & 0.9445 & 0.9466 & \textbf{0.9470} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across the 8 unseen datasets (Table~\ref{tab:main}):
+\begin{itemize}
+  \item \textbf{Pure \texttt{TreeKernelNewton} (zero neural net):} Achieves \textbf{3 wins, 5 exact ties, 0 losses} on both LightGBM ($-0.00482$ mean LL, $+0.00146$ ROC-AUC, Wilcoxon $p=0.125$) and CatBoost ($-0.00395$ mean LL, $+0.00103$ ROC-AUC, $p=0.125$). On \texttt{sylvine} ($p=20$), \texttt{CatBoost+TKN} drops LogLoss from $0.1502 \to \mathbf{0.1351}$ ($-10.0\%$, ROC $0.9843 \to 0.9871$, active $5/5$ folds) and beats every neural stack. On \texttt{kin8nm}, \texttt{LGBM+TKN} drops $0.2824 \to 0.2548$ ($+0.0096$ ROC) and \texttt{CB+TKN} drops $0.2586 \to 0.2424$ ($+0.0054$ ROC). On the dev set \texttt{Phoneme} ($0.17\%$ exact dups), \texttt{LGBM+TKN} drops $0.2589 \to 0.2458$ and \texttt{CB+TKN} drops $0.2520 \to 0.2394$. On pure Gaussian noise ($3{,}000 \times 20$), TKN stays inactive on $5/5$ folds ($0$ false positives).
+  \item \textbf{Multi-Scale \texttt{TKR-GBDT}:} Beats \texttt{4x LGBM} on $8/8$ unseen datasets ($-0.01433$ mean LL, $+0.00443$ ROC, Wilcoxon $p=0.0039$), \texttt{TempCal} on $7/8$ ($p=0.0078$), \texttt{OptBlend(PLR)} on $7/8$ ($p=0.0078$, paired $t$ $p=0.0130$), and \texttt{4x CatBoost} on $6/8$ ($p=0.0547$).
+\end{itemize}
+
+\subsection{Disentangling Ablations: Tree-Kernel vs.\ $k$-NN and \texttt{LogStack} vs.\ \texttt{TKR}}
+
+\begin{table}[t]
+\centering
+\caption{Diagnostic ablations separating (i) unconstrained OOF logistic stacking \texttt{LogStack} $[m_0, m_{\mathrm{PLR}}, 1]$ (no TKN) from \texttt{TKR-GBDT}, and (ii) pure tree-leaf kernel (\texttt{TreeOnly}, $\mathrm{isig}=0$) from Gaussian $k$-NN residual smoothing (\texttt{kNNOnly}, $\kappa=0$).}
+\label{tab:ablation}
+\small
+\begin{tabular}{lccccccc}
+\toprule
+Dataset & 4x LGBM & OptBlend & LogStack & TKR-GBDT & TKN-Hyb & TreeOnly ($\mathrm{isig}=0$) & kNNOnly ($\kappa=0$) \\
+\midrule
+\texttt{Phoneme} (dev) & 0.2589 & 0.2554 & 0.2553 & \textbf{0.2432} & 0.2439 & \textbf{0.2456} & 0.2493 \\
+\texttt{sylvine}       & 0.1553 & 0.1549 & 0.1521 & 0.1487 & 0.1445 & \textbf{0.1427} & 0.1516 \\
+\texttt{churn}         & 0.1612 & 0.1602 & 0.1527 & \textbf{0.1520} & 0.1551 & \textbf{0.1543} & 0.1574 \\
+\texttt{kin8nm}        & 0.2824 & 0.2192 & 0.2134 & \textbf{0.2105} & 0.2548 & 0.2696 & \textbf{0.2548} \\
+\texttt{elevators}     & 0.2542 & 0.2378 & \textbf{0.2320} & \textbf{0.2320} & 0.2542 & 0.2542 & 0.2542 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ablation} exposes two essential scientific truths that headline summaries alone would obscure:
+\begin{enumerate}
+  \item \textbf{Tree-Leaf Kernel vs.\ $\kappa=0$ $k$-NN:} On \texttt{sylvine} ($p=20$ with noisy dimensions), \texttt{churn} (mixed numeric + 4 categoricals), and \texttt{Phoneme}, pure \texttt{TreeOnly} ($\mathrm{isig}=0$) decisively outperforms \texttt{kNNOnly} ($\kappa=0$) by $-0.0089$, $-0.0031$, and $-0.0037$ LogLoss respectively, confirming that GBDT leaf co-occurrence provides genuine supervised metric selection beyond Euclidean $k$-NN. Conversely, on \texttt{kin8nm} (an isotropic 8D robot kinematics simulator with no noise features), \texttt{kNNOnly} ($\kappa=0$) dominates \texttt{TreeOnly}.
+  \item \textbf{Stacking Calibration Confound on Dormant Datasets:} On \texttt{elevators} (where TKN is gated off $0/5$), unconstrained \texttt{LogStack} $[m_0, m_{\mathrm{PLR}}, 1]$ scores $0.2320$---identical to \texttt{TKR-GBDT} ($0.2320$)---proving that the $0.0058$ gap over \texttt{OptBlend} ($0.2378$) came entirely from affine scale/intercept freedom rather than TKN. Wherever TKN \emph{does} activate (\texttt{Phoneme}, \texttt{sylvine}, \texttt{kin8nm}, \texttt{churn}), \texttt{TKR-GBDT} beats \texttt{LogStack} directly ($-0.0121$, $-0.0034$, $-0.0029$, $-0.0007$).
+\end{enumerate}
+
+\section{Limitations, Negative Results, and Future Work}
+\label{sec:limitations}
+
+We intentionally highlight where this method fails or remains unproven:
+\begin{itemize}
+  \item \textbf{Regime Specificity ($3/8$ Activation Rate):} TKN alone did not activate on 5/8 unseen datasets (\texttt{house\_16H}, \texttt{elevators}, \texttt{ailerons}, \texttt{cpu\_act}, \texttt{mozilla4}), so its cross-dataset Wilcoxon test over $D=8$ is not significant ($p=0.125$). Five of the 8 datasets are binarized regression tasks where smooth slopes dominate; a larger 20--30 dataset multi-seed TabArena evaluation including native classification tasks and tuned GBDT / TabM / TabPFN baselines is required before claiming universal superiority.
+  \item \textbf{No OOD Extrapolation:} As a 0th-order local weighted average, TKN improves in-distribution manifold interpolation and safely decays to the base GBDT out-of-distribution; it does not extrapolate linear trends past leaf boundaries. Extending \eqref{eq:newton} to a regularized \emph{1st-order local-linear tree-kernel Newton step} is a direct avenue to test whether gains unlock on sloped datasets like \texttt{house\_16H} and \texttt{elevators}.
+  \item \textbf{Non-Stationary Time Series Caution:} Earlier development tests on \texttt{eeg-eye-state} (OpenML 1471) revealed that random splitting leaks adjacent recording frames; under strict chronological forward-chaining with a 200-row gap, every evaluated model (including ours) scored worse than the constant base-rate dummy ($0.7271$). We therefore restrict our claims strictly to i.i.d.\ tabular classification.
+  \item \textbf{Memory and Retrieval Overhead:} Storing reference leaf indices scales as $O(n \cdot T)$, adding roughly $1$--$8$ seconds of CPU post-processing per fold for $n \in [5\text{k}, 23\text{k}]$.
+\end{itemize}
+
+\section{Conclusion}
+\texttt{TreeKernelNewton} demonstrates that a substantial portion of retrieval-augmented tabular performance can be extracted directly from any fitted GBDT ensemble in closed form on CPU, with zero gradient descent and strong statistical protection against harm. Its strongest verified wins occur on curved local manifolds, noisy-subspace tasks, and mixed-categorical datasets---improving even strong 4-fold CatBoost ensembles by up to $10\%$ relative log-loss---while honestly deferring to the base ensemble when local residual smoothing offers no statistically significant benefit.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

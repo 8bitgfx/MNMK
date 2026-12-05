@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tree-kernel-newton"
+version = "0.1.0"
+description = "Closed-form Supervised Tree-Kernel Local-Newton residual post-processing for GBDTs (LightGBM, CatBoost, XGBoost)"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "8bitgfx"},
+    {name = "aviadr1"},
+]
+keywords = ["machine-learning", "tabular", "gbdt", "lightgbm", "catboost", "xgboost", "kernel-methods", "newton-raphson"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+]
+
+[project.optional-dependencies]
+lgbm = ["lightgbm>=4.0"]
+catboost = ["catboost>=1.2", "pandas>=2.0"]
+xgboost = ["xgboost>=2.0"]
+dev = ["pytest>=7.0", "scikit-learn>=1.3", "lightgbm>=4.0", "catboost>=1.2", "pandas>=2.0"]
+
+[project.urls]
+Homepage = "https://github.com/8bitgfx/MNM-ML"
+Repository = "https://github.com/8bitgfx/MNM-ML"
+
+[tool.setuptools.packages.find]
+where = ["src"]
