@@ -80,6 +80,11 @@ flowchart TD
 3. **Abstention.** The frozen model is one of the experts. A tempered fixed-share mixture (SafeBayes) moves weight away from it only when the corrections have been earning it. When nothing has drifted, the frozen model keeps the weight, which is why the zero-drift controls show no harm.
 4. **Late labels.** When labels lag behind queries, the adapter widens its uncertainty in proportion to recent drift speed (MacKay's probit approximation). The result is exactly unchanged when there is no lag or no drift.
 
+## Guarantees
+
+- **Classification loss budget.** Wrap a binary adapter in `FrozenAdaptiveMixture` when labels arrive one at a time with no delay. Its cumulative log loss is then at most ln 2 nats above whichever of the frozen model and the adapter did better over the same prefix. The bound is proven in Lean and checked in CI. It does not cover delayed or batched labels. [API example and switch-recovery experiment](theory/README.md#a-loss-budget-for-immediate-feedback-classification).
+- **Regression.** When a local correction is worth the label noise it adds, and how much error delayed feedback can force: [bounds and Lean proofs](theory/README.md).
+
 ## Where the gain comes from
 
 Most of the improvement comes from the simple global recalibration, and the local memory adds the rest. Across the 9 binary streams, global recalibration alone takes mean LogLoss from `0.5524` to about `0.40`, and the full adapter reaches `0.3379`. That puts roughly 70% of the gain at the global scale.
@@ -145,7 +150,7 @@ Across LightGBM, CatBoost and XGBoost base models, the adapter improves on the f
 
 ## Limits
 
-- **Two zero-drift controls is thin evidence** for "no harm". More stationary and mildly drifting controls are the next benchmark to add.
+- **Two zero-drift controls is thin evidence** for "no harm" in the default adapter. The proven ln 2 budget applies only to the `FrozenAdaptiveMixture` wrapper with immediate labels. More stationary and mildly drifting controls are the next benchmark to add.
 - **Rotating decision boundaries.** On `insects_gradual`, River ARF, which rebuilds its trees, still edges out the frozen adapter (`0.3818` vs `0.3853`). Retraining periodically and then wrapping the result (`Wt-Retrain + adapter`) gets `0.3753`.
 - **Very late labels.** At a 2,500-row label lag on `bank_marketing`, `LGBM.refit` is better (`0.3135` vs `0.3235`).
 - **Unlearning covers the memory only.** `evict(ids)` removes rows from the adapter. If the frozen model itself was trained on revoked data, retraining the base is still needed.

@@ -1,0 +1,6 @@
+name = "mnmk-theory"
+version = "0.1.0"
+defaultTargets = ["MNMK"]
+
+[[lean_lib]]
+name = "MNMK"

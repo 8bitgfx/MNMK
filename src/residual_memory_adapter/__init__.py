@@ -21,6 +21,7 @@ from tree_kernel_newton.core import (
     sigmoid,
 )
 from tree_kernel_newton.multiscale import TKRClassifier
+from tree_kernel_newton.mixture import FrozenAdaptiveMixture
 from tree_kernel_newton.online import DEFAULT_EXPERTS, OnlineMNMK, exact_local_irls_step
 
 ResidualMemoryAdapter = OnlineMNMK
@@ -34,6 +35,7 @@ __all__ = [
     "StaticResidualAdapter",
     "CachedLeafEmbedder",
     "DEFAULT_EXPERTS",
+    "FrozenAdaptiveMixture",
     "TKRClassifier",
     "binary_logloss",
     "block_dm_pval",
