@@ -1,0 +1,77 @@
+[
+  {
+    "dataset": "king_county_house_sales",
+    "seed": 73,
+    "n_test": 16210,
+    "batches": 82,
+    "batch_size": 200,
+    "hedge_rmse": 133.41788678011977,
+    "gram_rmse": 131.72930792659,
+    "matched_memory_hedge_rmse": 133.43635758583562,
+    "improvement_pct": 1.2656315388300587,
+    "interval_pct": [
+      -0.9452668881639608,
+      4.426595624711067
+    ]
+  },
+  {
+    "dataset": "toulouse_bikes_live",
+    "seed": 73,
+    "n_test": 18750,
+    "batches": 94,
+    "batch_size": 200,
+    "hedge_rmse": 5.2013096367108504,
+    "gram_rmse": 4.99156091224769,
+    "matched_memory_hedge_rmse": 5.194740336650639,
+    "improvement_pct": 4.032613689882137,
+    "interval_pct": [
+      0.691699835822192,
+      7.291502584147349
+    ]
+  },
+  {
+    "dataset": "nyc_yellow_taxis",
+    "seed": 73,
+    "n_test": 18750,
+    "batches": 94,
+    "batch_size": 200,
+    "hedge_rmse": 4.388262879384425,
+    "gram_rmse": 4.379804823957743,
+    "matched_memory_hedge_rmse": 4.42103009408745,
+    "improvement_pct": 0.19274267880388107,
+    "interval_pct": [
+      -0.280944881160361,
+      0.6589107552783342
+    ]
+  },
+  {
+    "dataset": "online_news_popularity",
+    "seed": 73,
+    "n_test": 22500,
+    "batches": 90,
+    "batch_size": 250,
+    "hedge_rmse": 0.8871417356828339,
+    "gram_rmse": 0.8847740477209918,
+    "matched_memory_hedge_rmse": 0.8887106100973868,
+    "improvement_pct": 0.26688947961847065,
+    "interval_pct": [
+      0.1637485071639308,
+      0.3772922391818709
+    ]
+  },
+  {
+    "dataset": "elevators_stationary",
+    "seed": 73,
+    "n_test": 12450,
+    "batches": 63,
+    "batch_size": 200,
+    "hedge_rmse": 2.44988359134325,
+    "gram_rmse": 2.430810954832781,
+    "matched_memory_hedge_rmse": 2.433665552174397,
+    "improvement_pct": 0.7785119496233617,
+    "interval_pct": [
+      0.4655397333464123,
+      1.0757916153094125
+    ]
+  }
+]

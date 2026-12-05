@@ -341,3 +341,32 @@ def test_mackay_lag_tempering_invariants():
     assert d_stale["dt_stale"] > 1500.0
     assert 0.2 < d_stale["lag_temper_scale"] < 0.99, f"Expected active lag tempering, got {d_stale['lag_temper_scale']}"
 
+
+
+def test_gram_learns_complementary_errors_and_discounts_by_row():
+    from residual_memory_adapter.online import DEFAULT_EXPERTS
+
+    X = np.arange(80, dtype=np.float32).reshape(-1, 1)
+    model = _fit_lgb_reg(X, X[:, 0], seed=14)
+    opts = dict(task="regression", regression_mixture="gram", window_size=64,
+                experts=DEFAULT_EXPERTS[:2])
+    full = ResidualMemoryAdapter(model, X, **opts)
+    split = ResidualMemoryAdapter(model, X, **opts)
+    y = X[:12, 0].astype(float)
+    issued = np.vstack([y + 2, y - 1])
+    # Saved issued forecasts can be supplied later, after the labels arrive.
+    full.update(X[:12], y, expert_preds=issued)
+    split.update(X[:4], y[:4], expert_preds=issued[:, :4])
+    split.update(X[4:12], y[4:], expert_preds=issued[:, 4:])
+    np.testing.assert_allclose(full._error_gram, split._error_gram)
+    np.testing.assert_allclose(full.expert_weights_, [1/3, 2/3], atol=1e-6)
+    np.testing.assert_allclose(split.expert_weights_, full.expert_weights_, atol=1e-6)
+    pred, diag = full.predict_with_diagnostics(X[12:16])
+    np.testing.assert_allclose(pred, full.expert_weights_ @ diag["expert_preds"])
+
+
+def test_gram_keeps_prior_when_all_experts_agree():
+    from residual_memory_adapter.online import _fit_gram_weights
+
+    prior = np.array([0.25, 0.75])
+    np.testing.assert_array_equal(_fit_gram_weights(np.ones((2, 2)), prior), prior)

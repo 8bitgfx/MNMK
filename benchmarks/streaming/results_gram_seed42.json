@@ -1,0 +1,107 @@
+[
+  {
+    "dataset": "bike_sharing_demand",
+    "seed": 42,
+    "n_test": 13035,
+    "batches": 78,
+    "batch_size": 168,
+    "hedge_rmse": 58.30553726848036,
+    "gram_rmse": 58.37703102895378,
+    "matched_memory_hedge_rmse": 58.30749190000098,
+    "improvement_pct": -0.12261916075690937,
+    "interval_pct": [
+      -2.0133841689105534,
+      1.5291947217095216
+    ]
+  },
+  {
+    "dataset": "uk_air_quality_pm10",
+    "seed": 42,
+    "n_test": 18750,
+    "batches": 94,
+    "batch_size": 200,
+    "hedge_rmse": 6.165223456772058,
+    "gram_rmse": 6.137614223652194,
+    "matched_memory_hedge_rmse": 6.200616125932041,
+    "improvement_pct": 0.447822099449402,
+    "interval_pct": [
+      -0.8730887071006316,
+      1.810135868821787
+    ]
+  },
+  {
+    "dataset": "king_county_house_sales",
+    "seed": 42,
+    "n_test": 16210,
+    "batches": 82,
+    "batch_size": 200,
+    "hedge_rmse": 130.96239594061333,
+    "gram_rmse": 130.41988765547936,
+    "matched_memory_hedge_rmse": 130.2551539080113,
+    "improvement_pct": 0.4142473732536067,
+    "interval_pct": [
+      -0.4574446693655698,
+      1.2714422407039712
+    ]
+  },
+  {
+    "dataset": "toulouse_bikes_live",
+    "seed": 42,
+    "n_test": 18750,
+    "batches": 94,
+    "batch_size": 200,
+    "hedge_rmse": 5.379251381888954,
+    "gram_rmse": 5.231339347035908,
+    "matched_memory_hedge_rmse": 5.3704272076458235,
+    "improvement_pct": 2.749676941126822,
+    "interval_pct": [
+      -1.3423120528129344,
+      6.838715902015062
+    ]
+  },
+  {
+    "dataset": "nyc_yellow_taxis",
+    "seed": 42,
+    "n_test": 18750,
+    "batches": 94,
+    "batch_size": 200,
+    "hedge_rmse": 4.400821204540745,
+    "gram_rmse": 4.402997594744556,
+    "matched_memory_hedge_rmse": 4.429061125972867,
+    "improvement_pct": -0.04945418372293009,
+    "interval_pct": [
+      -0.5103205232402869,
+      0.43623684211160324
+    ]
+  },
+  {
+    "dataset": "online_news_popularity",
+    "seed": 42,
+    "n_test": 22500,
+    "batches": 90,
+    "batch_size": 250,
+    "hedge_rmse": 0.8845638066940074,
+    "gram_rmse": 0.8824866604069225,
+    "matched_memory_hedge_rmse": 0.8856893724794,
+    "improvement_pct": 0.23482153253003846,
+    "interval_pct": [
+      0.14784072839991835,
+      0.3264287074881414
+    ]
+  },
+  {
+    "dataset": "elevators_stationary",
+    "seed": 42,
+    "n_test": 12450,
+    "batches": 63,
+    "batch_size": 200,
+    "hedge_rmse": 2.4542111306225887,
+    "gram_rmse": 2.435886757590596,
+    "matched_memory_hedge_rmse": 2.4380505760457316,
+    "improvement_pct": 0.7466502292059918,
+    "interval_pct": [
+      0.4430998963179947,
+      1.0316885043920572
+    ]
+  }
+]

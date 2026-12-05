@@ -43,6 +43,8 @@ rma.disable()        # return the exact frozen model's predictions
 
 Before the rename, `ResidualMemoryAdapter` was `OnlineMNMK` and the package was `mnmk`. Both old names still import.
 
+For regression, `regression_mixture="gram"` learns from which experts make complementary errors. It reduced mean per-stream RMSE against default RMA by 0.82% and 1.31% across five held-out datasets at two model seeds. [Results, limitations and usage](docs/gram-regression.md).
+
 Runnable versions of this loop, on a synthetic drifting stream, are in [`examples/`](examples/): [`lightgbm_quickstart.py`](examples/lightgbm_quickstart.py) (classification and regression) and [`catboost_quickstart.py`](examples/catboost_quickstart.py). Install the extras for your base model first, for example `pip install "residual-memory-adapter[lgbm,catboost] @ git+https://github.com/aviadr1/residual-memory-adapter.git"`. CI runs both scripts from the built wheel on Linux, Windows and macOS.
 
 ## What it is
