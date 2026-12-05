@@ -11,13 +11,29 @@ permissions:
 jobs:
   proofs:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: theory
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: leanprover/lean-action@v1.7.1
+      - uses: actions/checkout@v4
+      - name: Build the proofs (any warning, including sorry, fails)
+        uses: leanprover/lean-action@v1.7.1
         with:
           lake-package-directory: theory
           auto-config: "false"
           build: "true"
-      - name: Audit theorem dependencies
-        working-directory: theory
+          build-args: "--wfail"
+      - name: Check every theorem is fully proven
+        run: |
+          set -o pipefail
+          lake env lean CheckAxioms.lean | tee check.txt
+          {
+            echo "### Lean proofs"
+            echo
+            echo "$(head -n 1 check.txt)"
+            echo
+            echo "Public theorems:"
+            tail -n +2 check.txt | sed 's/^/- `/; s/$/`/'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Audit pinned axiom output for public theorems
         run: lake env lean Audit.lean
