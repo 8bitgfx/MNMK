@@ -1,0 +1,135 @@
+{
+  "followup": {
+    "value_skip": {
+      "cost": 187.0,
+      "fn": 35,
+      "fp": 2,
+      "verification": 10.0,
+      "direct_avoided": 5,
+      "deviated": 5,
+      "queries": 40
+    },
+    "direct_skip": {
+      "cost": 181.25,
+      "fn": 34,
+      "fp": 2,
+      "verification": 9.25,
+      "direct_avoided": 11,
+      "deviated": 0,
+      "queries": 37
+    },
+    "blind": {
+      "cost": 188.25,
+      "fn": 35,
+      "fp": 3,
+      "verification": 10.25,
+      "direct_avoided": 6,
+      "deviated": 8,
+      "queries": 41
+    }
+  },
+  "dataset": "secom",
+  "train_rows": 618,
+  "test_rows": 831,
+  "positives": 37,
+  "bins": 41,
+  "calendar_bins": 41,
+  "policies": {
+    "value": {
+      "cost": 187.25,
+      "fn": 35,
+      "fp": 2,
+      "verification": 10.25,
+      "direct_avoided": 5,
+      "deviated": 5,
+      "queries": 41
+    },
+    "none": {
+      "cost": 184.0,
+      "fn": 35,
+      "fp": 9,
+      "verification": 0.0,
+      "direct_avoided": 0,
+      "deviated": 0,
+      "queries": 0
+    },
+    "direct": {
+      "cost": 182.25,
+      "fn": 34,
+      "fp": 2,
+      "verification": 10.25,
+      "direct_avoided": 11,
+      "deviated": 0,
+      "queries": 41
+    },
+    "risk": {
+      "cost": 181.25,
+      "fn": 34,
+      "fp": 1,
+      "verification": 10.25,
+      "direct_avoided": 12,
+      "deviated": 2,
+      "queries": 41
+    },
+    "uncertainty": {
+      "cost": 181.25,
+      "fn": 34,
+      "fp": 1,
+      "verification": 10.25,
+      "direct_avoided": 12,
+      "deviated": 2,
+      "queries": 41
+    },
+    "frozen": {
+      "cost": 183.25,
+      "fn": 34,
+      "fp": 3,
+      "verification": 10.25,
+      "direct_avoided": 17,
+      "deviated": 0,
+      "queries": 41
+    },
+    "global": {
+      "cost": 195.25,
+      "fn": 35,
+      "fp": 10,
+      "verification": 10.25,
+      "direct_avoided": 12,
+      "deviated": 13,
+      "queries": 41
+    },
+    "random_11": {
+      "cost": 184.25,
+      "fn": 33,
+      "fp": 9,
+      "verification": 10.25,
+      "direct_avoided": 10,
+      "deviated": 37,
+      "queries": 41
+    },
+    "random_29": {
+      "cost": 189.25,
+      "fn": 34,
+      "fp": 9,
+      "verification": 10.25,
+      "direct_avoided": 5,
+      "deviated": 39,
+      "queries": 41
+    },
+    "random_47": {
+      "cost": 189.25,
+      "fn": 34,
+      "fp": 9,
+      "verification": 10.25,
+      "direct_avoided": 5,
+      "deviated": 37,
+      "queries": 41
+    }
+  },
+  "best": "risk",
+  "relative_saving": -0.03310344827586209,
+  "paired_interval": [
+    -0.14499656680279002,
+    0.0
+  ]
+}
