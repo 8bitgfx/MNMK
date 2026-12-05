@@ -153,8 +153,8 @@ function bento(theme) {
     </div>
 
     <div class="t">
-      <div class="cap"><b>7 of 7</b> real temporal regression streams won.</div>
-      <div class="stat"><span class="big">7<span style="color:${t.ink2};font-size:52px">/7</span></span><span class="sub mono">&minus;49.6% best</span></div>
+      <div class="cap"><b>0 material losses</b> to LightGBM given the same retraining.</div>
+      <div class="stat"><span class="big">0<span style="color:${t.ink2};font-size:52px">/64</span></span><span class="sub mono">per policy</span></div>
     </div>
 
     <div class="t">

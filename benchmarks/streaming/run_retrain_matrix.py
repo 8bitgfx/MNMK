@@ -11,9 +11,10 @@ Arms (per stream, prequential: predict a batch, then reveal its labels):
 Choices fixed before running:
   - every LightGBM uses the suite's own fit function (fit_lgb_reg / fit_lgb_binary)
   - retrain cadence 10 batches, the suite's setting
-  - after a retrain, RMA memory is warmed only on the fit function's early-stopping
-    tail, which the new model did not train on (the suite's convention). Expert
-    weights restart from their prior, as in the suite.
+  - after a retrain, RMA is moved onto the new model with ResidualMemoryAdapter.rebase():
+    memory is refilled only from the fit function's early-stopping tail, which the new
+    model did not train on, and learned expert weights are kept (--reset-weights restores
+    the suite's older restart-from-prior behaviour)
   - after each swap, disabling the RMA arm must reproduce its LightGBM arm exactly
 Per-batch loss sums are stored so intervals and auto-pick policies can be computed offline.
 """
@@ -57,7 +58,7 @@ def make_rma(model, X, y, lo, es, start, task, cats, window, seed):
     return rma
 
 
-def run(name, task, seed, init_frac, carry=False):
+def run(name, task, seed, init_frac, reset_weights=False):
     X, y, cats, batch, window, fit, pred, loss = setup(name, task, seed)
     n_init = int(len(y) * init_frac)
     base, es = fit(X[:n_init], y[:n_init])
@@ -73,11 +74,9 @@ def run(name, task, seed, init_frac, carry=False):
             for flavour, lo in (("all", 0), ("recent", max(0, start - window))):
                 m, es_rel = fit(X[lo:start], y[lo:start])
                 models[flavour] = m
-                old = rmas[flavour]
-                rmas[flavour] = make_rma(m, X, y, lo, lo + es_rel, start, task, cats, window, seed)
-                if carry:  # keep the learned expert weights across the base swap
-                    rmas[flavour].expert_weights_ = old.expert_weights_.copy()
-                    rmas[flavour]._reg_var_ema = old._reg_var_ema
+                a = max(lo + es_rel, start - window)  # held-out tail: the new model did not train on it
+                rmas[flavour].rebase(m, X[max(lo, start - 10000):start], X_mem=X[a:start], y_mem=y[a:start],
+                                     t_mem=np.arange(a, start, dtype=float), keep_weights=not reset_weights)
                 rmas[flavour].disable()
                 r = rmas[flavour]
                 off = r.predict_proba(xb, t=tb)[:, 1] if task == "binary" else r.predict(xb, t=tb)
@@ -92,7 +91,7 @@ def run(name, task, seed, init_frac, carry=False):
             rmas[flavour].update(xb, yb, t=tb, expert_preds=diag["expert_preds"])
     n_eval = len(y) - n_init
     agg = (lambda s: float(np.sqrt(s / n_eval))) if task == "regression" else (lambda s: float(s / n_eval))
-    return dict(dataset=name, task=task, seed=seed, init_frac=init_frac, carry_weights=carry, n_eval=n_eval, batch=batch,
+    return dict(dataset=name, task=task, seed=seed, init_frac=init_frac, reset_weights=reset_weights, n_eval=n_eval, batch=batch,
                 metric="RMSE" if task == "regression" else "LogLoss", pairing_checks=checks,
                 seconds=round(time.time() - t0, 1), **{a: agg(sum(v)) for a, v in sums.items()},
                 per_batch={a: np.round(v, 6).tolist() for a, v in sums.items()})
@@ -104,7 +103,7 @@ if __name__ == "__main__":
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--init-frac", type=float, default=0.25)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--carry-weights", action="store_true")
+    ap.add_argument("--reset-weights", action="store_true", help="old behaviour: restart expert weights at each retrain")
     args = ap.parse_args()
     results = json.loads(args.out.read_text()) if args.out.exists() else []
     done = {r["dataset"] for r in results}
@@ -113,7 +112,7 @@ if __name__ == "__main__":
             name, task = spec.split(":")
             if name in done:
                 continue
-            r = run(name, task, args.seed, args.init_frac, carry=args.carry_weights)
+            r = run(name, task, args.seed, args.init_frac, reset_weights=args.reset_weights)
             results.append(r)
             print(json.dumps({k: v for k, v in r.items() if k != "per_batch"}), flush=True)
             args.out.write_text(json.dumps(results) + "\n")

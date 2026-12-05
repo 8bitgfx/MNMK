@@ -21,7 +21,7 @@ pip install git+https://github.com/aviadr1/residual-memory-adapter.git
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/bento-dark.png">
-    <img alt="Residual Memory Adapter results: -41.7% mean LogLoss on 7 drifting streams with -0.8% on 2 zero-drift controls, versus River ARF -36.2% / +57.9% and LGBM.refit -34.1% / +21.2%; 7 of 7 regression streams won; disable() and evict(ids) are exact; global recalibration gives about 70% of the gain; runs on CPU at 0.24-0.60 ms per row" src="assets/readme/bento-light.png" width="830">
+    <img alt="Residual Memory Adapter results: -41.7% mean LogLoss on 7 drifting streams with -0.8% on 2 zero-drift controls, versus River ARF -36.2% / +57.9% and LGBM.refit -34.1% / +21.2%; 0 material losses in 64 runs against LightGBM given the same retraining; disable() and evict(ids) are exact; global recalibration gives about 70% of the gain; runs on CPU at 0.24-0.60 ms per row" src="assets/readme/bento-light.png" width="830">
   </picture>
 </p>
 
@@ -55,12 +55,13 @@ Production tabular models are usually frozen and audited. When the data drifts, 
 
 | Option | Adapts to drift | Base model untouched | Exact rollback | Exact unlearning | Harm when nothing drifts |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| Periodic retraining | slowly | no, new model to re-audit | keep the old file | retrain | +8.9% LogLoss |
+| Periodic retraining on recent rows | slowly | no, new model to re-audit | keep the old file | retrain | +8.9% LogLoss |
+| Periodic retraining on all rows | slowly | no, new model to re-audit | keep the old file | retrain | −9% (better) |
 | In-place refit (`LGBM.refit`) | yes | no | no | no | +21.2% |
 | Streaming ensemble (River ARF) | yes | replaces it | no | no | +57.9% |
 | **Residual Memory Adapter** | **yes** | **yes** | **`disable()`** | **`evict(ids)`** | **−0.8% (better)** |
 
-The harm column is the mean LogLoss change against the frozen model on two zero-drift controls (`house_16H`, 118-feature `nomao`).
+The harm column is the mean LogLoss change against the frozen model on two zero-drift controls (`house_16H`, 118-feature `nomao`). Retraining on all rows is the strongest option when nothing drifts, and the adapter can sit on top of it: see [With and without retraining](#with-and-without-retraining).
 
 The adapter is in the same family as LoRA adapters and kNN-LM. Like an adapter, it sits beside a frozen model and can be removed. Like kNN-LM, it reads a memory at prediction time. Unlike either, it needs no gradient training. It is nonparametric and closed-form, and it runs on CPU.
 
@@ -135,7 +136,7 @@ All numbers use one default configuration with no tuning, evaluated prequentiall
 
 ### Regression, 7 real temporal streams (RMSE, lower is better)
 
-The adapter has the lowest RMSE on all 7, against River ARF, SRP and AMF, periodic retraining, and global linear recalibration.
+On all 7, the adapter beats River ARF, SRP and AMF, periodic retraining on recent rows, and global linear recalibration. LightGBM retrained on **all** labels so far beats the frozen-base adapter on `Elevators` (by 3–7%) and slightly on `King_County_Houses`; the adapter on top of that retrained model beats both. See [With and without retraining](#with-and-without-retraining).
 
 | Stream | Frozen LGBM | Best other method | **Adapter** | vs frozen |
 | :--- | :---: | :---: | :---: | :---: |
@@ -175,8 +176,39 @@ Across LightGBM, CatBoost and XGBoost base models, the adapter improves on the f
 
 </details>
 
+## With and without retraining
+
+The fair question is not "adapter or retraining" but whether the adapter helps whatever retraining you already do. We ran LightGBM and the adapter under three policies: never retrain, retrain every 10 batches on all labels so far, and retrain every 10 batches on the most recent window. Each adapter arm wraps exactly the model its LightGBM arm uses; disabling the adapter reproduces that model's predictions, and the benchmark asserts it at every retrain.
+
+16 streams (the 9 binary and 7 regression streams above), frozen model trained on the first 25% or 50% of each stream, seeds 42 and 73: 4 configurations, 64 runs per comparison. A **material** difference is at least 3% with a 95% paired block-bootstrap interval that excludes zero, a threshold fixed before the runs.
+
+| Comparison | Adapter wins | Ties | Adapter losses | Median change |
+| :--- | :---: | :---: | :---: | :---: |
+| Adapter vs LightGBM, neither retrained | 53 | 11 | **0** | −18% |
+| Adapter vs LightGBM, both retrained on all labels | 45 | 19 | **0** | −16% |
+| Adapter vs LightGBM, both retrained on recent labels | 45 | 19 | **0** | −15% |
+| Adapter (never retrained) vs LightGBM retrained on recent labels | 55 | 9 | **0** | −16% |
+| Adapter (never retrained) vs LightGBM retrained on all labels | 39 | 16 | 9 | −15% |
+| Adapter on a retrained model vs adapter on the frozen model | 18 | 44 | 2 | −1% |
+
+- Given the same retraining, the adapter never loses materially, and the median gain stays around 15–18%. It is not a substitute for retraining; it adds to it.
+- The 9 losses in the fifth row are the three calm streams (`nomao`, `house_16H`, `Elevators`), where a model retrained on more labels keeps improving and local corrections cannot match that. Retrain the base and keep the adapter on top.
+- Retraining the model under the adapter changes the adapter's error by only about 1% (median); most of what retraining adds, the adapter already captures.
+
+To retrain, move the adapter onto the new model with `rebase`. Refill memory from rows the new model did not train on (its early-stopping tail), and the learned expert weights carry over:
+
+```python
+new_model = retrain(X_seen[:cut], y_seen[:cut])          # hold out the most recent rows
+rma.rebase(new_model, X_ref, X_mem=X_seen[cut:], y_mem=y_seen[cut:], t_mem=t_seen[cut:])
+```
+
+Restarting the weights at each retrain, as earlier versions of the benchmark did, cost up to 3% on calm streams. With `rebase`, the adapter matches or beats its retrained LightGBM in 61 of 64 runs; the other 3 are within 0.3%.
+
+These 16 streams were also used to develop the method, so they are development data, not a held-out test. Per-stream tables: [`benchmarks/streaming/retrain_matrix/analysis.md`](benchmarks/streaming/retrain_matrix/analysis.md) · reproduce with [`run_retrain_matrix.py`](benchmarks/streaming/run_retrain_matrix.py) and [`analyze_retrain_matrix.py`](benchmarks/streaming/analyze_retrain_matrix.py).
+
 ## Limits
 
+- **Calm streams without retraining.** On streams that do not drift, a LightGBM retrained on all labels beats the adapter on a never-retrained model by 1–16%. Retrain the base and use `rebase`.
 - **Two zero-drift controls is thin evidence** for "no harm" in the default adapter. The proven ln 2 budget applies only to the `FrozenAdaptiveMixture` wrapper with immediate labels. More stationary and mildly drifting controls are the next benchmark to add.
 - **Rotating decision boundaries.** On `insects_gradual`, River ARF, which rebuilds its trees, still edges out the frozen adapter (`0.3818` vs `0.3853`). Retraining periodically and then wrapping the result (`Wt-Retrain + adapter`) gets `0.3753`.
 - **Very late labels.** At a 2,500-row label lag on `bank_marketing`, `LGBM.refit` is better (`0.3135` vs `0.3235`).
