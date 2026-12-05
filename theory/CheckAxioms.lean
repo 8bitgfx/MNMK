@@ -45,3 +45,5 @@ elab "#check_all_proven " mod:ident : command => do
   logInfo m!"All {checked} theorems in {mod.getId} are fully proven ({sorted.size} public). Axioms used: only propext, Classical.choice, Quot.sound.\n{String.intercalate "\n" (sorted.toList.map toString)}"
 
 #check_all_proven RMA
+#check_all_proven RMA.Disagreement
+#check_all_proven RMA.Recency

@@ -81,3 +81,5 @@ The toolchain is pinned and the package uses only Lean's standard library.
 `CheckAxioms.lean` walks every theorem in the `RMA` module, including private and compiler-generated ones. It fails if the module declares an `axiom` or if any theorem depends on anything other than `propext`, `Classical.choice` and `Quot.sound`. An unfinished proof (`sorry`) depends on `sorryAx`, so it fails too. New theorems are covered without editing the check.
 
 `Audit.lean` pins the exact `#print axioms` output for each public theorem, so a change to any of them shows up in review.
+
+[Forecast disagreement and memory length](forecast-disagreement.md) derives the attainable gain from blending two policies and the optimal label-age weights for a directional confidence bound.
