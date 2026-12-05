@@ -32,6 +32,8 @@ pip install git+https://github.com/8bitgfx/MNMK.git
 
 ## New in v0.2.0: `OnlineMNMK` — Zero-Retraining Drift-Repair Memory for Frozen GBDTs
 
+**Regression theory.** When is a local correction worth the label noise it adds, and how much error can delayed feedback force? [Read the bounds and checked Lean proofs](theory/README.md).
+
 Turn any **100% frozen** LightGBM, CatBoost, or XGBoost model into a CPU-native (**~0.20–0.43 ms/row**), zero-tuning streaming drift-adaptive predictor with **instant rollback** (`disable()`) and **exact selective unlearning** (`evict(ids)`):
 
 ```python
