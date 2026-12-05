@@ -1,0 +1,20 @@
+{
+  "training": 250232,
+  "issued": 324155,
+  "positives": 3600,
+  "reviews": 1800,
+  "methods": {
+    "base": {
+      "hits": 1773,
+      "logloss": 0.010245487356731467
+    },
+    "neutral": {
+      "hits": 1773,
+      "logloss": 0.06525019730282605
+    },
+    "frozen": {
+      "hits": 1775,
+      "logloss": 0.010461514893342315
+    }
+  }
+}
