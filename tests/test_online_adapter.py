@@ -370,3 +370,33 @@ def test_gram_keeps_prior_when_all_experts_agree():
 
     prior = np.array([0.25, 0.75])
     np.testing.assert_array_equal(_fit_gram_weights(np.ones((2, 2)), prior), prior)
+
+
+def test_rebase_keeps_expert_weights_and_pairs_with_new_base():
+    """rebase() swaps in a retrained model, refills memory, and keeps the learned weights."""
+    X_tr, y_tr, _ = _make_synthetic_binary(n=1200, seed=81)
+    X_st, y_st, _ = _make_synthetic_binary(n=900, seed=82)
+    old = lgb.LGBMClassifier(n_estimators=60, num_leaves=15, verbose=-1, random_state=0).fit(X_tr, y_tr)
+    rma = ResidualMemoryAdapter(old, X_tr, task="binary", window_size=600, seed=42)
+    for s in range(0, 600, 100):
+        p, d = rma.predict_with_diagnostics(X_st[s:s + 100])
+        rma.update(X_st[s:s + 100], y_st[s:s + 100], expert_preds=d["expert_preds"])
+    learned = rma.expert_weights_.copy()
+    assert not np.allclose(learned, ResidualMemoryAdapter(old, X_tr, window_size=600).expert_weights_)
+
+    new = lgb.LGBMClassifier(n_estimators=60, num_leaves=15, verbose=-1, random_state=1)
+    new.fit(np.vstack([X_tr, X_st[:500]]), np.concatenate([y_tr, y_st[:500]]))
+    # Memory comes from rows the new model did not train on.
+    rma.rebase(new, X_tr, X_mem=X_st[500:600], y_mem=y_st[500:600])
+    assert rma.base_model is new
+    assert np.allclose(rma.expert_weights_, learned)
+    assert rma.n_stored == 100
+
+    rma.disable()
+    assert np.allclose(rma.predict_proba(X_st[600:])[:, 1], new.predict_proba(X_st[600:])[:, 1], atol=1e-9)
+    rma.enable()
+    p = rma.predict_proba(X_st[600:])
+    assert p.shape == (300, 2) and np.all(np.isfinite(p))
+
+    reset = ResidualMemoryAdapter(old, X_tr, window_size=600).rebase(new, X_tr, keep_weights=False)
+    assert np.allclose(reset.expert_weights_, ResidualMemoryAdapter(new, X_tr, window_size=600).expert_weights_)
