@@ -1,0 +1,24 @@
+name: Lean proofs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  proofs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: leanprover/lean-action@v1.7.1
+        with:
+          lake-package-directory: theory
+          auto-config: "false"
+          build: "true"
+      - name: Audit theorem dependencies
+        working-directory: theory
+        run: lake env lean Audit.lean
