@@ -217,5 +217,37 @@ To validate whether `ResidualMemoryAdapter` (`OnlineMNMK`) holds its advantage o
 2. **Multiclass & Learning-to-Rank (`task="multiclass"`):** Block-diagonal softmax IRLS and cross-sectional ranking margins (critical for institutional portfolio sorting & ad-tech CTR/ranking).
 3. **Final arXiv Manuscript & Collaborator Outreach:** Consolidate Suites A–F (23 real datasets + Java CapyMOA + Lean 4 theory) into `paper/online_rma.tex` and initiate outreach to the CapyMOA (Waikato/Telecom Paris) and BeyondArena (Freiburg/PriorLabs) groups.
 
+---
+
+## 9. Program 4 (`v0.5.0` — The 10× Bet): Universal Residual Memory Adapters (U-RMA)
+
+### 9.1 Core Thesis: Replacing Online LoRA Across *Every* Frozen Model Paradigm
+Every frozen pretrained model — **GBDT, Vision-Language Model (`CLIP` / `SigLIP` / `DINOv2`), LLM Head / Verifier / Reward / Router (`Qwen2.5` / `DeBERTa-v3` / `Llama`), or Tabular Foundation Model (`TabPFN-v2` / `TabICL`)** — exposes the exact same interface:
+$$x \;\longmapsto\; \big(\phi(x) \in \mathbb{R}^d,\; m_0(x) \in \mathbb{R}^C\big)$$
+where $\phi(x)$ is the frozen penultimate representation and $m_0(x)$ are the frozen raw logits (or scalar regression prediction).
+
+**Why naive kNN-LM (ICLR 2020) and Tip-Adapter (ECCV 2022) failed to replace LoRA:**
+1. Linear probability interpolation $(1-\lambda)p_0 + \lambda p_{\text{kNN}}$ **cannot override confident mistakes** ($m_0 = -6$ caps $p \le \lambda$) without raising $\lambda$ so high that intact knowledge breaks.
+2. Neither has a **frozen-vertex abstention simplex + SafeBayes/Gram safety envelope**, so they degrade stationary/clean accuracy unless hand-tuned per dataset.
+
+**Our Universal RMA Engine (`src/residual_memory_adapter/universal.py` — `RepresentationAdapter`):**
+- **Exact Local Pseudo-Huber Residual IRLS** in logit space (binary + $C$-class block-diagonal softmax + scalar regression) flips confident errors in 5 closed-form Newton iterations with **zero backpropagation**.
+- **Hierarchical Global + Local + Unanchored Escape** experts in frozen $\phi(x)$ geometry, with the **frozen base model as an explicit vertex** of the SafeBayes / Fixed-Share mixture.
+- **Exact Machine Unlearning (`evict(sample_ids)`)** to $10^{-12}$ precision (impossible for LoRA/SGD) and **instant rollback (`disable()`)**.
+
+### 9.2 Three Parallel 48-Hour Kill-Tests (GO / KILL Criteria)
+
+| Track | Paradigm & Frozen Base | Benchmark & Shift Regime | SOTA Baselines to Beat | Hard **GO** Criteria (Else KILL/PIVOT) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Track 1 (VLM)** | Frozen `CLIP` / `DINOv2` (`benchmarks/universal_vlm/`) | Continual domain/corruption shift (**CIFAR-100-C / ImageNet-R / OfficeHome / CLEAR**) + clean retention + poisoned-batch unlearning | Frozen base, **Online LoRA** (tuned LR/rank), **TENT**, **Tip-Adapter / kNN-LM** | (1) Match or beat Online LoRA on current-domain accuracy/LL with 0 grad steps; (2) Cut **catastrophic forgetting by >80%** vs LoRA; (3) Beat Tip-Adapter on confident flips & clean control; (4) Exact $10^{-12}$ unlearning after `evict()` |
+| **Track 2 (LLM)** | Frozen LLM / Transformer Head (`DeBERTa-v3` / `Qwen2.5`, `benchmarks/universal_llm/`) | Real demographic/temporal text shift (**WILDS CivilComments** / preference or toxicity shift) + delayed feedback + label poisoning | Frozen base, **Online LoRA** (tuned LR), **kNN-LM** | (1) Match/beat Online LoRA on shifted/worst-group LogLoss & calibration; (2) **0% source-domain forgetting** vs LoRA; (3) Exact `evict()` poisoning recovery; (4) $\ge 20\times$ faster update latency than LoRA |
+| **Track 3 (TFM)** | Frozen `TabPFN-v2` (`benchmarks/universal_tfm/`) | Existing real drifting & financial streams (`electricity`, `bank_marketing`, `Bike_Sharing_Demand`, `us_equities_vol_panel`) | Frozen `TabPFN-v2`, Sliding-Window `TabPFN-v2`, Frozen LGBM + RMA, River `SRP` | (1) Beat static `TabPFN-v2` by a wide margin under drift with zero retraining; (2) Match/beat sliding-window `TabPFN-v2` at a fraction of latency & with exact `evict()`; (3) Zero harm on stationary control |
+
+### 9.3 5-Agent Socratic Orchestration Protocol
+- **Coordinator (Main Agent):** Owns shared `RepresentationAdapter` core, GPU slot scheduling (**Local GPU + Colab GPU**), merge/pivot/kill decisions.
+- **3 Isolated Worktree Workers (`Workspace="share"`):** Work autonomously in parallel (`benchmarks/universal_vlm/`, `benchmarks/universal_llm/`, `benchmarks/universal_tfm/`). Allowed async fire-and-forget peer tips via `send_message`, **never idling/waiting**. Must report to Coordinator on: (1) any real measurement/result, (2) any course change/pivot, (3) any side quest.
+- **Agent 4 — Socrates (Read-Only Epistemic Auditor):** Silent until dispatched by Coordinator on a trigger. Runs **2–4 substantive rounds of Socratic dialogue** directly with the worker — probing *WHY*, *IS THIS THE BEST YOU COULD DO*, *IS THIS THE MOST IMPORTANT THING*, baseline fairness, and falsification — then reports the distilled verdict back to the Coordinator.
+
+
 
 
