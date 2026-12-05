@@ -23,17 +23,26 @@ jobs:
           auto-config: "false"
           build: "true"
           build-args: "--wfail"
-      - name: Check every theorem is fully proven
+      - name: Check every theorem in RMA and RMA.* is fully proven
         run: |
           set -o pipefail
           lake env lean CheckAxioms.lean | tee check.txt
+      - name: Check files, audit and doc references are connected
+        run: python3 check_wiring.py check.txt
+      - name: Audit pinned axiom output for public theorems
+        run: lake env lean Audit.lean
+      - name: Job summary
+        if: always()
+        run: |
           {
             echo "### Lean proofs"
             echo
-            echo "$(head -n 1 check.txt)"
-            echo
-            echo "Public theorems:"
-            tail -n +2 check.txt | sed 's/^/- `/; s/$/`/'
+            if [ -s check.txt ]; then
+              echo "$(head -n 1 check.txt)"
+              echo
+              echo "Public theorems:"
+              tail -n +2 check.txt | sed 's/^/- `/; s/$/`/'
+            else
+              echo "CheckAxioms did not produce output; see the step log."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Audit pinned axiom output for public theorems
-        run: lake env lean Audit.lean

@@ -86,6 +86,9 @@ flowchart TD
 
 - **Classification loss budget.** Wrap a binary adapter in `FrozenAdaptiveMixture` when labels arrive one at a time with no delay. Its cumulative log loss is then at most ln 2 nats above whichever of the frozen model and the adapter did better over the same prefix. The bound is proven in Lean and checked in CI. It does not cover delayed or batched labels. [API example and switch-recovery experiment](theory/README.md#a-loss-budget-for-immediate-feedback-classification).
 - **Regression.** When a local correction is worth the label noise it adds, and how much error delayed feedback can force: [bounds and Lean proofs](theory/README.md).
+- **Design bounds (not used by the adapter yet).** Optimal shrinkage, neighbor weights, expert mixing from error products, and when a trend expert pays off: [design bounds](theory/design-bounds.md). These are proven but not implemented.
+
+[Which proofs describe which code, and how CI checks each link](theory/README.md#how-the-proofs-connect-to-the-code).
 
 ## Where the gain comes from
 
