@@ -1,6 +1,7 @@
-# MNMK (Make No Mistakes Kernel): Supervised Tree-Kernel Local-Newton Post-Processing for GBDTs
+# MNMK (Make No Mistake Kernel): Supervised Tree-Kernel Local-Newton Post-Processing for GBDTs
 
 **Authors:** 8bitgfx, aviadr1  
+**Created with:** [MnM (`8bitgfx/mnm`)](https://github.com/8bitgfx/mnm)  
 **Status:** Working draft for arXiv submission (mirror of [`paper/main.tex`](./main.tex))  
 **Repository:** https://github.com/8bitgfx/MNMK
 

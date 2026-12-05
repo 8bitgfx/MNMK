@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mnmk"
 version = "0.1.0"
-description = "MNMK (Make No Mistakes Kernel) — Closed-form Supervised Tree-Kernel Local-Newton post-processing for LightGBM, CatBoost & XGBoost"
+description = "MNMK (Make No Mistake Kernel) — Closed-form Supervised Tree-Kernel Local-Newton post-processing for LightGBM, CatBoost & XGBoost"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
