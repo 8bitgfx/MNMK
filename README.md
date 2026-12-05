@@ -51,6 +51,13 @@ adapter.disable()         # instant rollback to exact frozen base model
 
 Across **10 real streaming & temporal benchmarks** (`electricity`, `airlines`, `bank_marketing`, `INSECTS-abrupt/gradual`, `covertype`, `churn-burst`, `Bike_Sharing_Demand`, plus 2 stationary zero-drift controls `house_16H` and 118-feature `nomao`), a **single zero-tuning `OnlineMNMK` configuration** cuts mean binary LogLoss from **0.5524 → 0.3504** (beating `river` Adaptive Random Forest `0.3849`, every-batch `LGBM.refit` `0.3836`, and `Wt-Retrain` `0.4673`), cuts real hourly regression RMSE by **-50.0%** (`116.37 → 58.29` vs `ARF-Reg` `128.26`), wins **12/12** across LightGBM/CatBoost/XGBoost, and incurs **zero harm** on stationary controls. Full results & paper draft: [`docs/PAPER_OUTLINE_ONLINE_MNMK.md`](docs/PAPER_OUTLINE_ONLINE_MNMK.md) · Colab notebook: [`notebooks/online_mnmk_streaming_benchmark.ipynb`](notebooks/online_mnmk_streaming_benchmark.ipynb).
 
+<p align="center">
+  <img alt="OnlineMNMK Suite A: 9 Real Streaming Benchmarks and Drift-Recovery vs Zero-Drift Safety Pareto Frontier" src="assets/benchmarks/online_mnmk_suite_a_overview.png" width="860">
+</p>
+<p align="center">
+  <img alt="OnlineMNMK Suite E Real Regression Drift and Suite C Delayed Feedback Sweep" src="assets/benchmarks/online_mnmk_regression_and_delay.png" width="860">
+</p>
+
 ## Static Post-Processing Usage
 
 Plug `MNMKernel` onto any fitted $K$-fold **LightGBM**, **CatBoost**, or **XGBoost** ensemble:
