@@ -6,6 +6,8 @@ RMA estimates how much a fixed base predictor misses by averaging recent neighbo
 
 With positive total weight S, write pᵢ = Wᵢ/S and a = envelope × S/(S+λ). The parameter a controls how much of the neighbor estimate reaches the prediction. [Python implementation](../src/residual_memory_adapter/online.py) · [Lean proofs](RMA.lean)
 
+For choosing neighbor weights, mixing experts from past forecast errors, and handling delayed trends, see the [design bounds and their assumptions](design-bounds.md).
+
 ## How much drift justifies correction?
 
 Fix the features, timestamps, base predictor and neighbor weights. Let δ be the current conditional mean minus the base prediction. Let μ be the weighted mean of the neighbors' true residuals. Suppose their label noises have zero mean, common variance σ² and zero pairwise covariance. Write Q = Σ pᵢ², the reciprocal effective sample size. Then the expected squared error against the query's conditional mean is exactly

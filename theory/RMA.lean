@@ -1,4 +1,7 @@
 import Std
+import RMA.Design
+import RMA.Weights
+import RMA.Trend
 
 /-! Exact finite-distribution calculations for a fixed local residual expert. -/
 namespace RMA

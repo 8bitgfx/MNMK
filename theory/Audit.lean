@@ -45,3 +45,75 @@ import RMA
 /-- info: 'RMA.contamination_crossover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms RMA.contamination_crossover
+
+/-- info: 'RMA.Design.shrinkage_gap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Design.shrinkage_gap
+
+/-- info: 'RMA.Design.freeze_if_uninformative' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Design.freeze_if_uninformative
+
+/-- info: 'RMA.Design.full_if_slope' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Design.full_if_slope
+
+/-- info: 'RMA.Weights.objective_error' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Weights.objective_error
+
+/-- info: 'RMA.Weights.oracle_transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Weights.oracle_transfer
+
+/-- info: 'RMA.Weights.diagonal_optimal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Weights.diagonal_optimal
+
+/-- info: 'RMA.Weights.threshold_coordinate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Weights.threshold_coordinate
+
+/-- info: 'RMA.Weights.anchored_normalizer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Weights.anchored_normalizer
+
+/-- info: 'RMA.Weights.estimated_design' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Weights.estimated_design
+
+/-- info: 'RMA.Weights.joint_threshold_optimal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Weights.joint_threshold_optimal
+
+/-- info: 'RMA.Weights.box_bias' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Weights.box_bias
+
+/-- info: 'RMA.Weights.normalized_kernel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Weights.normalized_kernel
+
+/-- info: 'RMA.Weights.gram_square' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Weights.gram_square
+
+/-- info: 'RMA.Weights.gram_oracle' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Weights.gram_oracle
+
+/-- info: 'RMA.Trend.curvature' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Trend.curvature
+
+/-- info: 'RMA.Trend.trend_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Trend.trend_risk
+
+/-- info: 'RMA.Trend.prefer_trend_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Trend.prefer_trend_bound
+
+/-- info: 'RMA.Trend.trend_bias' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Trend.trend_bias
