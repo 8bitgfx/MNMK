@@ -127,9 +127,11 @@ Pre-registered 5-fold CV binary LogLoss across **8 unseen OpenML-CC18 / Grinszta
 | `dm_alpha` | `0.05` | One-sided Diebold–Mariano p-value threshold for activation |
 | `kernel_mode` | `"hybrid"` | Search `"hybrid"`, `"tree_only"` (`isig=0`), or `"knn_only"` (`κ=0`) |
 
-## Paper
+## Paper & Research Program
 
 Working arXiv manuscript: [`paper/main.tex`](paper/main.tex) (LaTeX + [`paper/references.bib`](paper/references.bib)) and [`paper/article.md`](paper/article.md) (Markdown mirror).
+
+Technical audit, 2026 SOTA positioning, 3-way falsification results, and next-step research programs: [`docs/RESEARCH_PROGRAM.md`](docs/RESEARCH_PROGRAM.md) (reproducible scripts in [`benchmarks/falsification/`](benchmarks/falsification/)).
 
 ---
 
