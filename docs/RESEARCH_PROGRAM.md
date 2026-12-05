@@ -1,7 +1,7 @@
-# MNMK Research Program, Technical Audit & Falsification Roadmap
+# RMA Research Program, Technical Audit & Falsification Roadmap
 
 **Date:** December 2026  
-**Baseline Codebase:** `mnmk v0.1.0` (`src/tree_kernel_newton/core.py`, `src/tree_kernel_newton/multiscale.py`)  
+**Baseline Codebase:** `rma v0.1.0` (`src/residual_memory_adapter/core.py`, `src/residual_memory_adapter/multiscale.py`)  
 **Compute Envelope Constraint:** All primary development, ablation, and benchmark experiments must run comfortably on a single CPU workstation or a single Google Colab / Gemini AI Pro instance (zero multi-node pretraining).
 
 ---
@@ -11,16 +11,16 @@
 ### 1.1 Architecture Separation
 The repository ships two distinct components that must be evaluated separately:
 
-1. **`MNMKernel` / `TreeKernelNewton` (`src/tree_kernel_newton/core.py`)** — the core closed-form post-processor for any fitted $K$-fold binary GBDT ensemble (LightGBM, CatBoost, XGBoost):
+1. **`StaticResidualAdapter` / `StaticResidualAdapter` (`src/residual_memory_adapter/core.py`)** — the core closed-form post-processor for any fitted $K$-fold binary GBDT ensemble (LightGBM, CatBoost, XGBoost):
    - Extracts a supervised product kernel combining leaf co-occurrence $K_{\text{tree}}(x, x_i) = \frac{1}{T}\sum_t \mathbb{I}[\ell_t(x) = \ell_t(x_i)]$ and gain-weighted anisotropic continuous distance $D_a^2(x, x_i)$.
    - Uses a 96-dim Rademacher Johnson–Lindenstrauss (JL) projection (`_jl_leaf_embed`) to shortlist top-$k_{\text{tree}} \cup k_{\text{cont}}$ candidates ($M \le 192$), then evaluates exact $K_{\text{tree}}$ and $D_a^2$ on the shortlist.
    - Applies a single damped local Newton–Raphson step on out-of-fold residuals $g_i = y_i - p_{0,i}$ and Hessians $h_i = \max(p_{0,i}(1-p_{0,i}), 10^{-4})$.
    - Selects $(\text{isig}, \kappa, \lambda)$ via fold-$k$-masked nested OOF CV and gates activation with a one-sided paired Diebold–Mariano (DM) test ($p < 0.05$).
-2. **`TKRClassifier` (`src/tree_kernel_newton/multiscale.py`)** — a full multi-model stack combining 4-fold LightGBM, `TreeKernelNewton`, and a pure-NumPy Periodic-Embedding SwiGLU MLP (`_PLRSwiGLUExpert`) via cross-fitted non-negative affine log-odds stacking (`fit_convex_fusion`).
+2. **`TKRClassifier` (`src/residual_memory_adapter/multiscale.py`)** — a full multi-model stack combining 4-fold LightGBM, `StaticResidualAdapter`, and a pure-NumPy Periodic-Embedding SwiGLU MLP (`_PLRSwiGLUExpert`) via cross-fitted non-negative affine log-odds stacking (`fit_convex_fusion`).
 
 ### 1.2 What the `v0.1.0` Benchmark Proves — and Does Not Prove
 - **Proves:**
-  - Across 8 unseen OpenML-CC18 / Grinsztajn binary datasets (`0.00%` exact duplicates), standalone `TreeKernelNewton` achieves **3 wins / 5 exact ties / 0 losses** on both LightGBM and CatBoost, and `0/5` false positives on pure Gaussian noise.
+  - Across 8 unseen OpenML-CC18 / Grinsztajn binary datasets (`0.00%` exact duplicates), standalone `StaticResidualAdapter` achieves **3 wins / 5 exact ties / 0 losses** on both LightGBM and CatBoost, and `0/5` false positives on pure Gaussian noise.
   - The supervised tree-leaf kernel (`TreeOnly`, $\text{isig}=0$) adds real non-calibration ranking and probability signal beyond Euclidean $k$-NN (`kNNOnly`) on noisy-subspace tasks — most strongly on `sylvine` (`CatBoost + TKN`: `0.1502 → 0.1351`, $-10.0\%$ LogLoss, ROC-AUC `0.9843 → 0.9871`, active `5/5` folds).
   - Unit tests (`tests/test_tkn.py`) pass cleanly (`4 passed in 8.17s`).
 - **Does Not Prove:**
@@ -41,7 +41,7 @@ The repository ships two distinct components that must be evaluated separately:
 
 ## 2. December 2026 SOTA Positioning
 
-To avoid investing in a red ocean, MNMK must be positioned against two 2026 frontiers:
+To avoid investing in a red ocean, RMA must be positioned against two 2026 frontiers:
 
 - **Tabular Foundation Models (TabArena-v0.1 & BeyondArena, 2025–2026):**
   - On small-to-medium IID tables ($n \le 50\text{k}$), pretrained TFMs (**TabPFN-3.5 / 3.5-Thinking**, **LimiX-2-1016**, **Causilo 1.5**, **TabICLv2**, **Kumo-Tabular**, and API-only **TabPFN-4** released Dec 1, 2026) lead tuned+ensembled GBDTs by 250–400+ Elo. Competing head-to-head on static small-IID accuracy is **not** a promising frontier for a CPU tree-kernel post-processor.
@@ -69,7 +69,7 @@ Before committing engineering effort, we ran reproducible falsification experime
 
 ### 3.2 Key Discovery in Option 1 (Tests A → A2 → A3)
 
-**Why Naive Online MNMK Failed First (Test A):**
+**Why Naive Online RMA Failed First (Test A):**
 Operating single-step local Newton directly on uncalibrated frozen margins $m_0$ lost to 2-parameter `Online Global Recal` on all 4 streams (`electricity`: `0.5301` vs `0.4988`; `churn` localized burst: `0.5461` vs `0.4450`). Two algebraic mechanisms caused this:
 1. **Global shift waste:** Without stripping global drift first, the local kernel spends its capacity learning a global intercept/scale shift.
 2. **Confident-margin Hessian collapse:** When a frozen GBDT predicts $m_0 = -6$ ($p_0 \approx 0.0025 \implies h_0 = p_0(1-p_0) \approx 0.0025 \ll \lambda$) and a localized slice flips to $y=1$, a single Newton step $\frac{\sum w_i(y_i - p_{0,i})}{\sum w_i h_i + \lambda}$ is damped by $>100\times$ and cannot escape the flat Hessian region.
@@ -80,7 +80,7 @@ where $(a_t, b_t)$ tracks global recency-weighted Platt calibration, the inner m
 
 **Test A3 Adversarial Streaming Results (Frozen Base LightGBM — Zero Tree Mutation):**
 
-| Stream | Frozen LGBM | Online Global Recal | `LGBM.refit` (every batch) | Inc-Boost (`+8 trees/5b`) | Wt-Retrain (`every 5b`) | **Frozen + MNMK-IRLS (ours)** |
+| Stream | Frozen LGBM | Online Global Recal | `LGBM.refit` (every batch) | Inc-Boost (`+8 trees/5b`) | Wt-Retrain (`every 5b`) | **Frozen + RMA-IRLS (ours)** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `electricity` (0-delay, 36k) | 0.6375 / 0.7828 | 0.4982 / 0.8310 | 0.4911 / 0.8327 | 0.5601 / 0.8166 | 0.6277 / 0.7768 | **0.4684 / 0.8579** |
 | `electricity` (24h lag) | 0.6375 / 0.7828 | 0.4974 / 0.8313 | 0.5259 / 0.8054 | 0.5386 / 0.8450 | 0.5515 / 0.7951 | **0.4665 / 0.8596** |
@@ -88,7 +88,7 @@ where $(a_t, b_t)$ tracks global recency-weighted Platt calibration, the inner m
 | `churn` (20%-slice burst)* | 0.5747 / 0.7427 | 0.4443 / 0.7646 | 0.4492 / 0.7934 | — | **0.3882 / 0.8583** | **0.4047 / 0.8088** *(> 1-step `0.4107`)* |
 | `house_16H` (**0-drift control**) | 0.2547 / 0.9510 | 0.2548 / 0.9508 | 0.2777 / 0.9432 | **0.2495 / 0.9529** | 0.2643 / 0.9473 | **0.2537 / 0.9512** *(0 harm!)* |
 
-*(Format: `LogLoss / ROC-AUC`. `churn` burst row from Test A2 with periodic full retrain every 10 batches. On `house_16H` shuffled zero-drift control, both `LGBM.refit` and `Wt-Retrain` suffer severe forgetting while `Frozen + MNMK-IRLS` incurs zero harm.)*
+*(Format: `LogLoss / ROC-AUC`. `churn` burst row from Test A2 with periodic full retrain every 10 batches. On `house_16H` shuffled zero-drift control, both `LGBM.refit` and `Wt-Retrain` suffer severe forgetting while `Frozen + RMA-IRLS` incurs zero harm.)*
 
 ### 3.3 Test B Results (Falsification of 1st-Order Local-Linear TKN, 3-Fold CV LogLoss)
 
@@ -101,7 +101,7 @@ where $(a_t, b_t)$ tracks global recency-weighted Platt calibration, the inner m
 
 ### 3.4 Test C Results (Local Multicalibration After Global Platt, 3-Fold CV)
 
-| Dataset | Base Model | Global Platt (`LL / AUC / LocalCE / WorstSlice`) | + MNMK-Repair (`LL / AUC / LocalCE / WorstSlice`) |
+| Dataset | Base Model | Global Platt (`LL / AUC / LocalCE / WorstSlice`) | + RMA-Repair (`LL / AUC / LocalCE / WorstSlice`) |
 | :--- | :--- | :---: | :---: |
 | `sylvine` | LightGBM | `0.1585 / 0.9807 / 0.0169 / 0.0648` | `0.1585 / 0.9807 / 0.0169 / 0.0648` *(dormant)* |
 | `sylvine` | Neural MLP | `0.1929 / 0.9734 / 0.0197 / 0.0603` | **`0.1706 / 0.9785 / 0.0189 / 0.0565`** *(-11.6% LL)* |
@@ -127,7 +127,7 @@ where $(a_t, b_t)$ tracks global recency-weighted Platt calibration, the inner m
   - Potential collaborators working on closely aligned problems: CapyMOA / SGBT streaming GBDT group (Waikato / Lamarr), In-Context Stream Mining group (Porto / MBZUAI), and BeyondArena / TabArena temporal benchmark group (Freiburg / AutoGluon).
 
 ### Program 2 (Secondary / Follow-Up): *Model-Agnostic Local Multicalibration & Conformal Repair for TFMs*
-- **Thesis:** Test whether an auxiliary residual-geometry forest + MNMK-IRLS repairs the documented 2026 conditional calibration and conditional conformal coverage gaps of **TabPFN / TabICLv2 / TabM** on single-GPU Colab benchmarks (TabArena-v0.1 & BeyondArena grouped splits) without degrading ROC-AUC.
+- **Thesis:** Test whether an auxiliary residual-geometry forest + RMA-IRLS repairs the documented 2026 conditional calibration and conditional conformal coverage gaps of **TabPFN / TabICLv2 / TabM** on single-GPU Colab benchmarks (TabArena-v0.1 & BeyondArena grouped splits) without degrading ROC-AUC.
 - **When to run:** After Program 1 ships; reuses the exact same cached JL + IRLS + safety-gate core.
 
 ### Program 3 (Core Library Hardening — Supports Both Programs)
@@ -139,20 +139,20 @@ where $(a_t, b_t)$ tracks global recency-weighted Platt calibration, the inner m
 
 ---
 
-## 5. Phase 2 Completed Results (`OnlineMNMK v0.2.0`, PR #2 Merged)
+## 5. Phase 2 Completed Results (`RMA v0.2.0`, PR #2 Merged)
 
-Phase 1 (core engine refactoring + `OnlineMNMK` module + 11 unit tests) and Phase 2 (5-suite streaming benchmark across 10 real datasets) shipped in `v0.2.0`.
+Phase 1 (core engine refactoring + `RMA` module + 11 unit tests) and Phase 2 (5-suite streaming benchmark across 10 real datasets) shipped in `v0.2.0`.
 
 ### 5.1 Summary of Phase 2 Findings (Single Zero-Tuning Default Config)
 - **Suite A (9 Real Binary Streams, 100% Frozen LGBM Base):**
-  - Mean LogLoss: Frozen `0.5524` → Online Global `0.4057` → `Wt-Retrain` `0.4673` → `River ARF` `0.3849` → `LGBM.refit` `0.3836` → **`OnlineMNMK (Frozen)` `0.3504`** → **`Wt-Retrain + OnlineMNMK` `0.3421`** (best overall, **7/9 wins** solo, **8/9** stacked).
+  - Mean LogLoss: Frozen `0.5524` → Online Global `0.4057` → `Wt-Retrain` `0.4673` → `River ARF` `0.3849` → `LGBM.refit` `0.3836` → **`RMA (Frozen)` `0.3504`** → **`Wt-Retrain + RMA` `0.3421`** (best overall, **7/9 wins** solo, **8/9** stacked).
   - **Zero-Drift Stationary Controls:** `house_16H` (`0.2532` vs Frozen `0.2547`, while `River ARF` suffers `0.3433` and `LGBM.refit` suffers `0.2777`); `nomao` (`0.0941` vs Frozen `0.0956`, while `ARF` suffers `0.1730` and `LGBM.refit` suffers `0.1282`).
   - **Latency:** `0.16–0.49 ms/row` pure CPU (`4×–8×` faster than `River ARF`).
 - **Suite B (Model-Agnostic Parity):** **12/12 wins** across LightGBM, CatBoost (`0.188–0.294 ms/row`), and XGBoost.
 - **Suite C (Delayed Feedback, `D ∈ {0, 50, 250, 1000, 2500}`):** Beats all baselines across every lag on `electricity` (`0.4380 → 0.5621`) and `bank_marketing` up to `D = 1000`; loses to `LGBM.refit` at extreme lag `bank_marketing D = 2500` (`0.3478` vs `0.3135`).
 - **Suite D (Operations):** Instant `.disable()` rollback (`0.000` diff to frozen base) and $O(W)$ `.evict(ids)` selective unlearning (`0.4638 → 0.4674` on poisoned rows).
 - **Suite E (Real Regression Drift — `Bike_Sharing_Demand` 2011 → 2012):**
-  - Frozen LGBM `116.37` RMSE | `River ARF-Reg` `128.26` (`1.10 ms/r`) | `Wt-Retrain` `85.46` | Global Linear `66.27` | **`OnlineMNMK-Reg (Frozen)` `58.29` (`-50.0%` RMSE, `0.203 ms/r`, `5.5×` faster than ARF-Reg)**.
+  - Frozen LGBM `116.37` RMSE | `River ARF-Reg` `128.26` (`1.10 ms/r`) | `Wt-Retrain` `85.46` | Global Linear `66.27` | **`RMA-Reg (Frozen)` `58.29` (`-50.0%` RMSE, `0.203 ms/r`, `5.5×` faster than ARF-Reg)**.
 
 ---
 
@@ -170,27 +170,27 @@ A Socratic audit of the Phase 2 curves reveals an important distinction between 
 | **4. Delayed Feedback ($D = 50 \to 2500$)** | **WIN HARDER (Fix `bank D=2500`)** | Won `electricity` all lags (`0.5621` at `D=2500`); lost `bank D=2500` (`0.3478` vs `refit 0.3135`) | **Socratic Pivot → MacKay (1992) Bayesian Drift-Diffusion Tempering:** Lag-adaptive `meta_forgetting` was tested and falsified (`0.3478 → 0.3417` only). Quartile forensics revealed stale overconfident logits during the blind window; MacKay tempering (`scale = 1/sqrt(1 + (pi/8)*sig2_blind)`) cut `electricity D=2500` **`0.5621 → 0.5313` (-0.0308 LL, crushing `refit 0.5662`)** and `bank D=2500` **`0.3478 → 0.3235` (-0.0243 LL, closing 71% of gap to mutating refit)** with exact `0.0000` harm at `D=0` and stationary controls. |
 | **5. Continuous Feature-Space Boundary Rotation** (`insects_gradual`) | **MATCH / CLOSE GAP** | Trailed `River ARF` (`0.4295` vs `0.3818` LL; `.8953` vs `.9098` AUC) | **92.7% of Gap Closed (100% Frozen):** Unanchored isotropic local-empirical escape-hatch experts (`escape_iso_fast/med`) drove `insects_gradual` **`0.4295 → 0.3853` LL / `0.9097` AUC** (matching ARF `.9098` AUC while 100% frozen!), and `Wt-Retrain + v0.3.0` hit **`0.3753` / `0.9114`**, beating ARF & SRP outright! Also propelled `insects_abrupt` **`0.3959 → 0.3816`** (now beating ARF `0.3907` while 100% frozen!). |
 | **6. Global Shift + Minor Drift** (`airlines`, `bank D=0`, `insects_abrupt`) | **MATCH / BEAT** | Edged out ARF & `LGBM.refit` | Beats `River ARF`, `SRP`, `AMF`, and `LGBM.refit` across all three while staying 100% frozen (`bank` `0.2498`, `airlines` `0.5734`, `insects_abrupt` `0.3816`). |
-| **7. Streaming Tree/GBDT SOTA Showdown** (`SRP`, `AMF`, `CapyMOA SGBT/SGBR`) | **PROVE RIGOROUSLY** | Only `River ARF` tested | **Fair `bs=250` Local SOTA Complete + Colab Java Ready:** Across 5 flagship binary streams (`bs=250`), `OnlineMNMK (Frozen)` averages **`0.3153` LL** vs `River SRPClassifier 0.3534`, `ARFClassifier 0.3770`, `AMFClassifier 0.4003`. Across 7 regression streams, beats `ARF-Reg`, `SRP-Reg`, and `AMF-Reg` **7/7**. Turnkey Colab Java script (`benchmarks/streaming/run_capymoa_sgbt_colab.py` + Notebook Cell 6) ready for `CapyMOA SGBT/SGBR/SOKNL`. |
+| **7. Streaming Tree/GBDT SOTA Showdown** (`SRP`, `AMF`, `CapyMOA SGBT/SGBR`) | **PROVE RIGOROUSLY** | Only `River ARF` tested | **Fair `bs=250` Local SOTA Complete + Colab Java Ready:** Across 5 flagship binary streams (`bs=250`), `RMA (Frozen)` averages **`0.3153` LL** vs `River SRPClassifier 0.3534`, `ARFClassifier 0.3770`, `AMFClassifier 0.4003`. Across 7 regression streams, beats `ARF-Reg`, `SRP-Reg`, and `AMF-Reg` **7/7**. Turnkey Colab Java script (`benchmarks/streaming/run_capymoa_sgbt_colab.py` + Notebook Cell 6) ready for `CapyMOA SGBT/SGBR/SOKNL`. |
 
 ---
 
-## 7. `v0.3.0` Completed Execution Log (Branch: `feat/online-mnmk-v03`)
+## 7. `v0.3.0` Completed Execution Log (Branch: `feat/online-rma-v03`)
 
 Every addition in `v0.3.0` passed all **three non-negotiable invariants**:
 1. **Single zero-tuning default config** across all 16 real binary + regression datasets.
 2. **Zero stationary harm** on all 3 zero-drift controls (`house_16H`, `nomao`, `elevators`).
-3. **Sub-millisecond CPU latency** (`0.24–0.62 ms/row`) with **100% frozen base model**, plus **13/13 unit tests passing** (`tests/test_online_mnmk.py`).
+3. **Sub-millisecond CPU latency** (`0.24–0.62 ms/row`) with **100% frozen base model**, plus **13/13 unit tests passing** (`tests/test_online_adapter.py`).
 
 ### Completed Steps in `v0.3.0`
-- **Step 1 (Done — Unanchored Isotropic Escape-Hatch):** Added `escape_iso_fast` & `escape_iso_med` (`kind="escape"`, `_apply_iso_scaler`, `_exact_topk_iso`, synchronized `_Ziso` window with compaction & `evict()`). Suite A Mean LogLoss dropped **`0.3504 → 0.3379`** (100% frozen) and **`0.3421 → 0.3369`** (`Wt-Retrain + OnlineMNMK`, beating `River ARF` on **9/9 streams**).
+- **Step 1 (Done — Unanchored Isotropic Escape-Hatch):** Added `escape_iso_fast` & `escape_iso_med` (`kind="escape"`, `_apply_iso_scaler`, `_exact_topk_iso`, synchronized `_Ziso` window with compaction & `evict()`). Suite A Mean LogLoss dropped **`0.3504 → 0.3379`** (100% frozen) and **`0.3421 → 0.3369`** (`Wt-Retrain + RMA`, beating `River ARF` on **9/9 streams**).
 - **Step 2 (Done — MacKay 1992 Bayesian Drift-Diffusion Lag Tempering):** Replaced falsified lag-adaptive `meta_forgetting` with causal drift-rate variance tracking `_drift_var_ema` and closed-form probit logit tempering `1 / sqrt(1 + (pi/8) * sig2_blind)`. Exact `1.0` no-op at `dt_stale == 0` and on stationary streams; cuts `electricity D=2500` by `-0.0308` LL and `bank_marketing D=2500` by `-0.0243` LL.
 - **Step 3 (Done — 7-Dataset Real Temporal Regression Drift Suite):** `benchmarks/streaming/run_regression_drift_suite.py` (`results_regression_sota.json`) delivered a **7/7 undefeated clean sweep** + **9/9 model-agnostic regression wins** across LightGBM, CatBoost, and XGBoost.
 - **Step 4 (Done — Fair `bs=250` `SRP`/`AMF` + CapyMOA Colab Script):** Verified `River SRPClassifier` and `AMFClassifier` under identical `bs=250` prequential protocol (`results_sota_extras.json`), and shipped `benchmarks/streaming/run_capymoa_sgbt_colab.py` + Notebook Cell 6 for Java-backed `CapyMOA SGBT / SGBR / SOKNL`.
-- **Step 5 (Done — Publication Charts, Docs & Visual PR #3):** Regenerated all 4 verified dark-theme charts in `assets/benchmarks/` and updated `README.md`, `docs/RESEARCH_PROGRAM.md`, and `docs/PAPER_OUTLINE_ONLINE_MNMK.md`.
+- **Step 5 (Done — Publication Charts, Docs & Visual PR #3):** Regenerated all 4 verified dark-theme charts in `assets/benchmarks/` and updated `README.md`, `docs/RESEARCH_PROGRAM.md`, and `docs/PAPER_OUTLINE.md`.
 
 ### Next Horizon (`v0.4.0` / Paper Submission)
 1. Run Notebook Cell 6 (`run_capymoa_sgbt_colab.py`) in Google Colab (with preinstalled JDK) to append `CapyMOA SGBT / SGBR / SOKNL` rows into the paper tables.
 2. Add multi-class softmax block-diagonal IRLS (`task="multiclass"`) and pairwise ranking margin support.
-3. Finalize LaTeX manuscript (`paper/online_mnmk.tex`) and outreach to CapyMOA / BeyondArena research groups.
+3. Finalize LaTeX manuscript (`paper/online_rma.tex`) and outreach to CapyMOA / BeyondArena research groups.
 
 

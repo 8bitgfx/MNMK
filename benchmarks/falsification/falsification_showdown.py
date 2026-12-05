@@ -1,11 +1,11 @@
-"""Rigorous 3-Way Falsification Showdown for MNMK Research Directions.
+"""Rigorous 3-Way Falsification Showdown for RMA Research Directions.
 
 Tests three candidate breakthrough directions on REAL public OpenML datasets:
   - Test A (Option 1): Online Localized Drift-Repair Memory for Frozen GBDTs
       Strictly causal prequential evaluation on real temporal streams
       (electricity, airlines) + controlled localized-slice drift on churn.
       Compares: Frozen LGBM, Online Global Recal (bias+temp), LGBM refit,
-      Online MNMK (TreeOnly + Hybrid + RF-GAP leaf-size weighting), and
+      Online RMA (TreeOnly + Hybrid + RF-GAP leaf-size weighting), and
       Periodic Full Retrain. Also tests delayed labels.
   - Test B (Option 3): 1st-Order Local-Linear Tree-Kernel Newton + RF-GAP
       Tests whether 1st-order local-linear Newton unlocks the 5 dormant sloped
@@ -39,8 +39,8 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import StandardScaler
 
-from tree_kernel_newton.core import (
-    TreeKernelNewton,
+from residual_memory_adapter.core import (
+    StaticResidualAdapter,
     _apply_aniso_scaler,
     _exact_topk_candidates,
     _fit_aniso_scaler,
@@ -52,7 +52,7 @@ from tree_kernel_newton.core import (
     extract_leaves,
     sigmoid,
 )
-from tree_kernel_newton.multiscale import default_lgb_params
+from residual_memory_adapter.multiscale import default_lgb_params
 
 
 OUT_DIR = Path(__file__).parent
@@ -121,7 +121,7 @@ class CachedLeafEmbedder:
         return (L_csr @ self.R).astype(np.float32)
 
 
-class OnlineMNMKMemory:
+class ResidualMemoryAdapterMemory:
     """Zero-retraining bounded sliding-window tree-kernel Newton memory for frozen GBDTs."""
 
     def __init__(
@@ -286,16 +286,16 @@ def run_stream_experiment(
         callbacks=[lgb.early_stopping(40, verbose=False)],
     )
 
-    # Set up online baselines & MNMK variants
-    mem_tree = OnlineMNMKMemory(
+    # Set up online baselines & RMA variants
+    mem_tree = ResidualMemoryAdapterMemory(
         frozen_lgb, X_init, cat_features, window_size=window_size,
         half_life=half_life, kappa=18.0, isig=0.0, lam=4.0, adaptive_gate=True,
     )
-    mem_hyb = OnlineMNMKMemory(
+    mem_hyb = ResidualMemoryAdapterMemory(
         frozen_lgb, X_init, cat_features, window_size=window_size,
         half_life=half_life, kappa=15.0, isig=6.0, lam=4.0, adaptive_gate=True,
     )
-    mem_rfgap = OnlineMNMKMemory(
+    mem_rfgap = ResidualMemoryAdapterMemory(
         frozen_lgb, X_init, cat_features, window_size=window_size,
         half_life=half_life, kappa=18.0, isig=0.0, lam=4.0, use_inv_leaf_size=True, adaptive_gate=True,
     )
@@ -325,9 +325,9 @@ def run_stream_experiment(
         "Frozen LGBM",
         "Online Global Recal",
         "LGBM refit (leaf refresh)",
-        "Online MNMK (Tree)",
-        "Online MNMK (Hybrid)",
-        "Online MNMK (InvLeaf)",
+        "Online RMA (Tree)",
+        "Online RMA (Hybrid)",
+        "Online RMA (InvLeaf)",
         "Periodic Full Retrain",
     ]}
     ys_all = []
@@ -344,13 +344,13 @@ def run_stream_experiment(
             _, pX, py, pm0, pr_t, pr_h, pr_r, pt = pending.pop(0)
             t0 = time.perf_counter()
             mem_tree.update(pX, py, pm0, pr_t, pt)
-            timings["Online MNMK (Tree)"] += time.perf_counter() - t0
+            timings["Online RMA (Tree)"] += time.perf_counter() - t0
             t0 = time.perf_counter()
             mem_hyb.update(pX, py, pm0, pr_h, pt)
-            timings["Online MNMK (Hybrid)"] += time.perf_counter() - t0
+            timings["Online RMA (Hybrid)"] += time.perf_counter() - t0
             t0 = time.perf_counter()
             mem_rfgap.update(pX, py, pm0, pr_r, pt)
-            timings["Online MNMK (InvLeaf)"] += time.perf_counter() - t0
+            timings["Online RMA (InvLeaf)"] += time.perf_counter() - t0
 
             hist_X.append(pX)
             hist_y.append(py)
@@ -416,18 +416,18 @@ def run_stream_experiment(
 
         t0 = time.perf_counter()
         rt_raw, rt_g = mem_tree.predict_residual(Xb, tb)
-        timings["Online MNMK (Tree)"] += time.perf_counter() - t0
-        preds["Online MNMK (Tree)"].append(sigmoid(m0_b + rt_g))
+        timings["Online RMA (Tree)"] += time.perf_counter() - t0
+        preds["Online RMA (Tree)"].append(sigmoid(m0_b + rt_g))
 
         t0 = time.perf_counter()
         rh_raw, rh_g = mem_hyb.predict_residual(Xb, tb)
-        timings["Online MNMK (Hybrid)"] += time.perf_counter() - t0
-        preds["Online MNMK (Hybrid)"].append(sigmoid(m0_b + rh_g))
+        timings["Online RMA (Hybrid)"] += time.perf_counter() - t0
+        preds["Online RMA (Hybrid)"].append(sigmoid(m0_b + rh_g))
 
         t0 = time.perf_counter()
         rr_raw, rr_g = mem_rfgap.predict_residual(Xb, tb)
-        timings["Online MNMK (InvLeaf)"] += time.perf_counter() - t0
-        preds["Online MNMK (InvLeaf)"].append(sigmoid(m0_b + rr_g))
+        timings["Online RMA (InvLeaf)"] += time.perf_counter() - t0
+        preds["Online RMA (InvLeaf)"].append(sigmoid(m0_b + rr_g))
 
         ys_all.append(yb)
         pending.append((batch_idx + 1 + delay_batches, Xb, yb, m0_b, rt_raw, rh_raw, rr_raw, tb))
@@ -775,7 +775,7 @@ def run_test_B():
         ("kin8nm", 807),      # active smooth manifold
     ]
     out = {}
-    # Small hyperparameter grid for tuned LGBM (tests if MNMK survives tuning!)
+    # Small hyperparameter grid for tuned LGBM (tests if RMA survives tuning!)
     tune_grid = [
         {"num_leaves": 31, "min_child_samples": 35, "learning_rate": 0.045, "lambda_l2": 2.0},
         {"num_leaves": 63, "min_child_samples": 15, "learning_rate": 0.03, "lambda_l2": 1.0},
@@ -808,7 +808,7 @@ def run_test_B():
             m0_te = np.mean([m.predict(X_te, raw_score=True) for m in m_def], axis=0)
             lls["Def LGBM"].append(binary_logloss(y_te, sigmoid(m0_te)))
 
-            tkn0 = TreeKernelNewton(seed=seed).fit(X_tr, y_tr, m_def, folds, oof_def, cats)
+            tkn0 = StaticResidualAdapter(seed=seed).fit(X_tr, y_tr, m_def, folds, oof_def, cats)
             act["Def0"] += int(tkn0.active_)
             lls["Def LGBM + TKN-0th"].append(binary_logloss(y_te, sigmoid(m0_te + tkn0.predict_residual(X_te))))
 
@@ -837,7 +837,7 @@ def run_test_B():
             m0_tun_te = np.mean([m.predict(X_te, raw_score=True) for m in m_tun], axis=0)
             lls["Tuned LGBM"].append(binary_logloss(y_te, sigmoid(m0_tun_te)))
 
-            tkn0_t = TreeKernelNewton(seed=seed).fit(X_tr, y_tr, m_tun, f_tun, oof_tun, cats)
+            tkn0_t = StaticResidualAdapter(seed=seed).fit(X_tr, y_tr, m_tun, f_tun, oof_tun, cats)
             act["Tun0"] += int(tkn0_t.active_)
             lls["Tuned LGBM + TKN-0th"].append(binary_logloss(y_te, sigmoid(m0_tun_te + tkn0_t.predict_residual(X_te))))
 
@@ -906,9 +906,9 @@ def run_test_C():
         skf = StratifiedKFold(n_splits=3, shuffle=True, random_state=42)
         agg = {k: [] for k in [
             "LGBM + Global Platt",
-            "LGBM + Platt + MNMK-Repair",
+            "LGBM + Platt + RMA-Repair",
             "MLP + Global Platt",
-            "MLP + Platt + AuxTree-MNMK",
+            "MLP + Platt + AuxTree-RMA",
         ]}
 
         for fi, (tr, te) in enumerate(skf.split(X, y)):
@@ -926,13 +926,13 @@ def run_test_C():
             oof_lgb_cal = a_l * oof_lgb + b_l
             te_lgb_cal = a_l * np.mean([m.predict(X_te, raw_score=True) for m in m_lgb], axis=0) + b_l
 
-            tkn_lgb = TreeKernelNewton(seed=seed).fit(X_tr, y_tr, m_lgb, folds, oof_lgb_cal, cats)
+            tkn_lgb = StaticResidualAdapter(seed=seed).fit(X_tr, y_tr, m_lgb, folds, oof_lgb_cal, cats)
             te_lgb_rep = te_lgb_cal + tkn_lgb.predict_residual(X_te)
 
             agg["LGBM + Global Platt"].append(local_calibration_metrics(X_te, y_te, sigmoid(te_lgb_cal), c_te))
-            agg["LGBM + Platt + MNMK-Repair"].append(local_calibration_metrics(X_te, y_te, sigmoid(te_lgb_rep), c_te))
+            agg["LGBM + Platt + RMA-Repair"].append(local_calibration_metrics(X_te, y_te, sigmoid(te_lgb_rep), c_te))
 
-            # --- 2) Base Model = Neural MLP + Global Platt + Auxiliary Residual-Geometry Forest MNMK ---
+            # --- 2) Base Model = Neural MLP + Global Platt + Auxiliary Residual-Geometry Forest RMA ---
             oof_mlp = np.zeros(len(y_tr), dtype=np.float64)
             te_mlp_list = []
             aux_forests = []
@@ -956,14 +956,14 @@ def run_test_C():
             oof_mlp_cal = a_m * oof_mlp + b_m
             te_mlp_cal = a_m * np.mean(te_mlp_list, axis=0) + b_m
 
-            # Plug MNMK onto the *non-tree* MLP using auxiliary forest geometry!
-            tkn_mlp = TreeKernelNewton(seed=seed).fit(
+            # Plug RMA onto the *non-tree* MLP using auxiliary forest geometry!
+            tkn_mlp = StaticResidualAdapter(seed=seed).fit(
                 np.nan_to_num(X_tr, nan=0.0), y_tr, aux_forests, folds, oof_mlp_cal, cats
             )
             te_mlp_rep = te_mlp_cal + tkn_mlp.predict_residual(np.nan_to_num(X_te, nan=0.0))
 
             agg["MLP + Global Platt"].append(local_calibration_metrics(X_te, y_te, sigmoid(te_mlp_cal), c_te))
-            agg["MLP + Platt + AuxTree-MNMK"].append(local_calibration_metrics(X_te, y_te, sigmoid(te_mlp_rep), c_te))
+            agg["MLP + Platt + AuxTree-RMA"].append(local_calibration_metrics(X_te, y_te, sigmoid(te_mlp_rep), c_te))
 
         print(f"\n=== [TEST C] {lbl} (3-fold CV, Local Calibration after Global Platt) ===")
         out[lbl] = {}

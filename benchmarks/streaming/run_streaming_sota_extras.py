@@ -1,4 +1,4 @@
-"""Additional Streaming SOTA Baselines: River SRPClassifier & AMFClassifier vs. OnlineMNMK v0.3.0.
+"""Additional Streaming SOTA Baselines: River SRPClassifier & AMFClassifier vs. RMA v0.3.0.
 
 Evaluates Streaming Random Patches (`SRPClassifier`) and Aggregated Mondrian Forest
 (`AMFClassifier`) on 5 flagship binary streams (4 drifting + 1 stationary control)
@@ -18,7 +18,7 @@ from river.forest import AMFClassifier
 from sklearn.metrics import roc_auc_score
 
 import run_streaming_benchmark as bench
-from mnmk import binary_logloss
+from residual_memory_adapter import binary_logloss
 
 OUT_PATH = Path(__file__).resolve().parent / "results_sota_extras.json"
 
@@ -46,7 +46,7 @@ def main():
         res_ds: dict[str, Any] = {
             "Frozen LGBM": sa[name]["methods"]["Frozen LGBM"],
             "River ARF (SOTA stream)": sa[name]["methods"]["River ARF (SOTA stream)"],
-            "OnlineMNMK (Frozen)": sa[name]["methods"]["OnlineMNMK (Frozen)"],
+            "RMA (Frozen)": sa[name]["methods"]["RMA (Frozen)"],
         }
         ye = y[n_init:]
         batch_size = 250
@@ -76,7 +76,7 @@ def main():
             f"{name:22s} | ARF={res_ds['River ARF (SOTA stream)']['ll']:.4f} | "
             f"SRP={res_ds['River SRPClassifier']['ll']:.4f} ({res_ds['River SRPClassifier']['ms_per_row']:.2f}ms) | "
             f"AMF={res_ds['River AMFClassifier']['ll']:.4f} ({res_ds['River AMFClassifier']['ms_per_row']:.2f}ms) | "
-            f"OnlineMNMK={res_ds['OnlineMNMK (Frozen)']['ll']:.4f}"
+            f"ResidualMemoryAdapter={res_ds['RMA (Frozen)']['ll']:.4f}"
         )
         OUT_PATH.write_text(json.dumps(out, indent=2), encoding="utf-8")
 

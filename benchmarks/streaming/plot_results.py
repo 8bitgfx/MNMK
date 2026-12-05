@@ -1,4 +1,4 @@
-"""Generate publication-grade benchmark figures for OnlineMNMK v0.3.0."""
+"""Generate publication-grade benchmark figures for RMA v0.3.0."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ C_REFIT = "#a855f7"
 C_ARF = "#f59e0b"
 C_SRP = "#f97316"
 C_AMF = "#ec4899"
-C_MNMK = "#3b82f6"
+C_RMA = "#3b82f6"
 C_HYB = "#22c55e"
 C_BAD = "#ef4444"
 
@@ -59,8 +59,8 @@ def plot_suite_a(data: dict) -> Path:
         ("Frozen LGBM", C_FROZEN, 0.72),
         ("LGBM.refit (every b)", C_REFIT, 0.92),
         ("River ARF (SOTA stream)", C_ARF, 0.95),
-        ("OnlineMNMK (Frozen)", C_MNMK, 1.0),
-        ("Wt-Retrain + OnlineMNMK", C_HYB, 1.0),
+        ("RMA (Frozen)", C_RMA, 1.0),
+        ("Wt-Retrain + RMA", C_HYB, 1.0),
     ]
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.8, 5.3), gridspec_kw={"width_ratios": [1.55, 1.0]})
@@ -101,8 +101,8 @@ def plot_suite_a(data: dict) -> Path:
         ("Wt-Retrain (every 10b)", "#94a3b8", "^"),
         ("LGBM.refit (every b)", C_REFIT, "v"),
         ("River ARF (SOTA stream)", C_ARF, "P"),
-        ("OnlineMNMK (Frozen)", C_MNMK, "o"),
-        ("Wt-Retrain + OnlineMNMK", C_HYB, "*"),
+        ("RMA (Frozen)", C_RMA, "o"),
+        ("Wt-Retrain + RMA", C_HYB, "*"),
     ]
 
     ax2.axhline(0.0, color=MUTED, linestyle="--", linewidth=0.9, alpha=0.7)
@@ -117,8 +117,8 @@ def plot_suite_a(data: dict) -> Path:
         "Wt-Retrain (every 10b)": (12.0, -25.0, "center"),
         "LGBM.refit (every b)": (32.0, -35.0, "center"),
         "River ARF (SOTA stream)": (25.5, -56.0, "right"),
-        "OnlineMNMK (Frozen)": (41.0, 11.5, "center"),
-        "Wt-Retrain + OnlineMNMK": (42.5, -21.0, "center"),
+        "RMA (Frozen)": (41.0, 11.5, "center"),
+        "Wt-Retrain + RMA": (42.5, -21.0, "center"),
     }
 
     for mname, col, mk in quad_methods:
@@ -132,7 +132,7 @@ def plot_suite_a(data: dict) -> Path:
             / sa[k]["methods"]["Frozen LGBM"]["ll"]
             for k in stat_keys
         ])
-        sz = 210 if "OnlineMNMK" in mname else 95
+        sz = 210 if "ResidualMemoryAdapter" in mname else 95
         ax2.scatter(drift_gain, stat_gain, s=sz, color=col, marker=mk, edgecolors="#ffffff", linewidths=0.9, zorder=5)
         tx, ty, ha = callout_xy[mname]
         short = mname.replace(" (SOTA stream)", "").replace(" (every b)", "").replace(" (every 10b)", "")
@@ -142,9 +142,9 @@ def plot_suite_a(data: dict) -> Path:
             xytext=(tx, ty),
             textcoords="data",
             ha=ha, va="center",
-            color=col if ("OnlineMNMK" in mname or "ARF" in mname or "Global" in mname) else FG,
+            color=col if ("ResidualMemoryAdapter" in mname or "ARF" in mname or "Global" in mname) else FG,
             fontsize=7.9,
-            fontweight="bold" if ("OnlineMNMK" in mname or "ARF" in mname) else "normal",
+            fontweight="bold" if ("ResidualMemoryAdapter" in mname or "ARF" in mname) else "normal",
             arrowprops=dict(arrowstyle="-", color=col, lw=1.0, alpha=0.75, shrinkA=2, shrinkB=5),
             zorder=6,
         )
@@ -156,7 +156,7 @@ def plot_suite_a(data: dict) -> Path:
     ax2.set_title("Drift Recovery vs. Stationary Safety Pareto Frontier", color=FG, fontsize=11.0, fontweight="bold", pad=12)
 
     fig.tight_layout(pad=1.6)
-    out = OUT_DIR / "online_mnmk_suite_a_overview.png"
+    out = OUT_DIR / "rma_suite_a_overview.png"
     fig.savefig(out, dpi=180, facecolor=BG)
     plt.close(fig)
     return out
@@ -174,7 +174,7 @@ def plot_regression_7datasets(reg_data: dict) -> Path:
         ("elevators_stationary", "Elevators\n(0-drift ctrl)"),
     ]
     methods = [
-        ("OnlineMNMK-Reg (Frozen)", C_HYB, "OnlineMNMK-Reg (100% Frozen)"),
+        ("RMA-Reg (Frozen)", C_HYB, "RMA-Reg (100% Frozen)"),
         ("Global Linear Recal", C_GLOBAL, "Global Linear Recal"),
         ("Wt-Retrain (every 10b)", C_REFIT, "Wt-Retrain (every 10b)"),
         ("River SRP-Reg", C_SRP, "River SRP-Reg (1.7–11.8 ms/r)"),
@@ -202,7 +202,7 @@ def plot_regression_7datasets(reg_data: dict) -> Path:
             pct_red = 100.0 * (r_frz - r_m) / r_frz
             vals.append(max(pct_red, -65.0))
         bars = ax1.bar(x + off, vals, width=w * 0.90, color=col, alpha=0.94, label=lbl, zorder=3)
-        if mkey == "OnlineMNMK-Reg (Frozen)":
+        if mkey == "RMA-Reg (Frozen)":
             for bar, v in zip(bars, vals):
                 ax1.text(bar.get_x() + bar.get_width() / 2, v + 1.4, f"+{v:.1f}%",
                          ha="center", va="bottom", color=C_HYB, fontsize=7.6, fontweight="bold")
@@ -233,7 +233,7 @@ def plot_regression_7datasets(reg_data: dict) -> Path:
         ("toulouse_bikes_live", "Toulouse Bikes"),
         ("elevators_stationary", "Elevators (0-drift)"),
     ]
-    bases = [("LightGBM", C_MNMK), ("CatBoost", C_HYB), ("XGBoost", C_ARF)]
+    bases = [("LightGBM", C_RMA), ("CatBoost", C_HYB), ("XGBoost", C_ARF)]
     y_pos, y_lbls, pcts, cols, lat_tags = [], [], [], [], []
     yi = 0
     for dk, dname in ds_ma:
@@ -259,7 +259,7 @@ def plot_regression_7datasets(reg_data: dict) -> Path:
     ax2.set_title("Model-Agnostic Regression Parity (9/9 Wins)", color=FG, fontsize=11.0, fontweight="bold", pad=12)
 
     fig.tight_layout(pad=1.6)
-    out = OUT_DIR / "online_mnmk_regression_7datasets.png"
+    out = OUT_DIR / "rma_regression_7datasets.png"
     fig.savefig(out, dpi=180, facecolor=BG)
     plt.close(fig)
     return out
@@ -287,12 +287,12 @@ def plot_delayed_feedback_dual(data: dict) -> Path:
         frz = [sc[d]["frozen_ll"] for d in delays]
         glb = [sc[d]["global_ll"] for d in delays]
         ref = [sc[d]["refit_ll"] for d in delays]
-        mnm = [sc[d]["online_mnmk_ll"] for d in delays]
+        mnm = [sc[d]["rma_ll"] for d in delays]
 
         ax.plot(xpos, frz, "--o", color=C_FROZEN, linewidth=1.8, markersize=5, label="Frozen LGBM")
         ax.plot(xpos, ref, "-s", color=C_REFIT, linewidth=2.0, markersize=5.5, label="LGBM.refit (every b)")
         ax.plot(xpos, glb, "-^", color=C_ARF, linewidth=2.0, markersize=5.5, label="Online Global Recal")
-        ax.plot(xpos, mnm, "-o", color=C_HYB, linewidth=2.8, markersize=6.5, label="OnlineMNMK v0.3 (Frozen)")
+        ax.plot(xpos, mnm, "-o", color=C_HYB, linewidth=2.8, markersize=6.5, label="RMA v0.3 (Frozen)")
         ax.fill_between(xpos, mnm, glb, color=C_HYB, alpha=0.12)
 
         for i, m_v in enumerate(mnm):
@@ -310,7 +310,7 @@ def plot_delayed_feedback_dual(data: dict) -> Path:
         ax.legend(loc=leg_loc, frameon=True, facecolor=BG, edgecolor=GRID, labelcolor=FG, fontsize=8.0)
 
     fig.tight_layout(pad=1.6)
-    out = OUT_DIR / "online_mnmk_regression_and_delay.png"
+    out = OUT_DIR / "rma_regression_and_delay.png"
     fig.savefig(out, dpi=180, facecolor=BG)
     plt.close(fig)
     return out
@@ -330,17 +330,17 @@ def plot_model_agnostic_and_ablation(data: dict) -> Path:
     ax1.grid(axis="y", visible=False)
     ds_list = ["electricity", "bank_marketing", "insects_abrupt", "house_16H_stationary"]
     ds_short = ["electricity", "bank_mkt", "insects_abr", "house (0-drift)"]
-    bases = [("LightGBM", "LGBM", C_MNMK), ("CatBoost", "CatBoost", C_HYB), ("XGBoost", "XGBoost", C_ARF)]
+    bases = [("LightGBM", "LGBM", C_RMA), ("CatBoost", "CatBoost", C_HYB), ("XGBoost", "XGBoost", C_ARF)]
 
     y_idx = 0
     yticks, ylabels = [], []
     for ds, dlabel in zip(ds_list, ds_short):
         for bname, bshort, col in bases:
             f_ll = sb[ds][bname]["frozen_ll"]
-            o_ll = sb[ds][bname]["online_mnmk_ll"]
+            o_ll = sb[ds][bname]["rma_ll"]
             ax1.plot([o_ll, f_ll], [y_idx, y_idx], color=col, linewidth=2.2, alpha=0.75, zorder=2)
             ax1.scatter(f_ll, y_idx, color=C_FROZEN, s=45, zorder=3, label="Frozen Base" if y_idx == 0 else "")
-            ax1.scatter(o_ll, y_idx, color=col, s=60, zorder=4, label=f"{bname} + OnlineMNMK" if ds == "electricity" else "")
+            ax1.scatter(o_ll, y_idx, color=col, s=60, zorder=4, label=f"{bname} + ResidualMemoryAdapter" if ds == "electricity" else "")
             yticks.append(y_idx)
             ylabels.append(f"{dlabel} · {bshort}")
             y_idx += 1
@@ -349,7 +349,7 @@ def plot_model_agnostic_and_ablation(data: dict) -> Path:
     ax1.set_yticks(yticks)
     ax1.set_yticklabels(ylabels, color=FG, fontsize=8.2)
     ax1.invert_yaxis()
-    ax1.set_xlabel("Binary LogLoss (Frozen Gray Dot → OnlineMNMK Colored Dot)", color=FG, fontsize=9)
+    ax1.set_xlabel("Binary LogLoss (Frozen Gray Dot → ResidualMemoryAdapter Colored Dot)", color=FG, fontsize=9)
     ax1.set_xlim(0.20, 0.77)
     ax1.set_title("Suite B: Binary Model-Agnostic Parity (12/12 Wins)", color=FG, fontsize=11, fontweight="bold", pad=10)
     ax1.legend(loc="lower right", frameon=True, facecolor=BG, edgecolor=GRID, labelcolor=FG, fontsize=8)
@@ -361,8 +361,8 @@ def plot_model_agnostic_and_ablation(data: dict) -> Path:
         ("+ Global\nRecal", sd["2. Global Recal Only"]["ll"], C_GLOBAL),
         ("+ 1-Step\nNewton", sd["3. 1-Step Local Newton (naive)"]["ll"], C_REFIT),
         ("+ L2 IRLS\n(η=1)", sd["4. L2 Exact IRLS + Untempered BMA"]["ll"], C_ARF),
-        ("+ Huber &\nSafeBayes\n(v0.2)", sd["5. Full OnlineMNMK (Huber+Dual+SafeBayes)"]["ll"], C_MNMK),
-        ("+ Escape &\nMacKay\n(v0.3)", sa["electricity"]["methods"]["OnlineMNMK (Frozen)"]["ll"], C_HYB),
+        ("+ Huber &\nSafeBayes\n(v0.2)", sd["5. Full RMA (Huber+Dual+SafeBayes)"]["ll"], C_RMA),
+        ("+ Escape &\nMacKay\n(v0.3)", sa["electricity"]["methods"]["RMA (Frozen)"]["ll"], C_HYB),
     ]
     x = np.arange(len(steps))
     vals = [v for _, v, _ in steps]
@@ -384,7 +384,7 @@ def plot_model_agnostic_and_ablation(data: dict) -> Path:
     ax2.set_title("Suite D: Socratic Component Progression (v0.1 → v0.3)", color=FG, fontsize=11, fontweight="bold", pad=10)
 
     fig.tight_layout(pad=1.6)
-    out = OUT_DIR / "online_mnmk_model_agnostic_ablation.png"
+    out = OUT_DIR / "rma_model_agnostic_ablation.png"
     fig.savefig(out, dpi=180, facecolor=BG)
     plt.close(fig)
     return out

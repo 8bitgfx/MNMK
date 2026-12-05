@@ -1,10 +1,10 @@
 # When does a local regression correction help?
 
-OnlineMNMK estimates how much a fixed base predictor misses by averaging recent neighbors' residuals. For one query, the local regression branch computes
+RMA estimates how much a fixed base predictor misses by averaging recent neighbors' residuals. For one query, the local regression branch computes
 
     base prediction + envelope × Σ Wᵢ (labelᵢ − base predictionᵢ) / (Σ Wᵢ + λ).
 
-With positive total weight S, write pᵢ = Wᵢ/S and a = envelope × S/(S+λ). The parameter a controls how much of the neighbor estimate reaches the prediction. [Python implementation](../src/tree_kernel_newton/online.py) · [Lean proofs](MNMK.lean)
+With positive total weight S, write pᵢ = Wᵢ/S and a = envelope × S/(S+λ). The parameter a controls how much of the neighbor estimate reaches the prediction. [Python implementation](../src/residual_memory_adapter/online.py) · [Lean proofs](RMA.lean)
 
 ## How much drift justifies correction?
 
@@ -16,7 +16,7 @@ The frozen prediction incurs δ². For a full correction (a = 1) and matching dr
 
 ## Which neighborhood should win?
 
-Assume each neighbor differs from the current residual by at most L times its feature distance plus v times its label age. Lean bounds the squared bias by (L × weighted mean distance + v × weighted mean age)². Add σ²Q for the full correction's risk bound. The geometry-specific L matters when comparing distances measured on different scales. [geometry_bias](MNMK.lean)
+Assume each neighbor differs from the current residual by at most L times its feature distance plus v times its label age. Lean bounds the squared bias by (L × weighted mean distance + v × weighted mean age)². Add σ²Q for the full correction's risk bound. The geometry-specific L matters when comparing distances measured on different scales. [geometry_bias](RMA.lean)
 
 For two full corrections with the same label-noise variance, tree retrieval beats raw-feature retrieval exactly when the reduction in squared bias exceeds σ² times the increase in Q. For example, on a drifting leaf with neighbors of the same residual, tree retrieval can lower bias. When a new decision boundary cuts across that leaf, the same retrieval can mix opposite residuals. A smaller upper bound alone does not establish smaller actual error.
 
@@ -32,10 +32,10 @@ The proofs use exact rational arithmetic and finite outcome distributions. The r
 
 ## A loss budget for immediate-feedback classification
 
-Wrap a binary OnlineMNMK instance and alternate predictions and labels in chronological order. Each forecast includes the two component probabilities so an evaluation can score exactly what the wrapper used.
+Wrap a binary RMA instance and alternate predictions and labels in chronological order. Each forecast includes the two component probabilities so an evaluation can score exactly what the wrapper used.
 
 ```python
-from mnmk import FrozenAdaptiveMixture
+from residual_memory_adapter import FrozenAdaptiveMixture
 
 stream = FrozenAdaptiveMixture(online)
 for row, label in labeled_stream:

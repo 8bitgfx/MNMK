@@ -6,8 +6,8 @@ import numpy as np
 import lightgbm as lgb
 from catboost import CatBoostClassifier
 
-from tree_kernel_newton import TKRClassifier, TreeKernelNewton, binary_logloss, sigmoid
-from tree_kernel_newton.multiscale import default_lgb_params
+from residual_memory_adapter import TKRClassifier, StaticResidualAdapter, binary_logloss, sigmoid
+from residual_memory_adapter.multiscale import default_lgb_params
 
 
 def _fit_4fold_lgb(X: np.ndarray, y: np.ndarray, seed: int = 42):
@@ -37,12 +37,12 @@ def _fit_4fold_lgb(X: np.ndarray, y: np.ndarray, seed: int = 42):
 
 
 def test_pure_noise_zero_false_positives():
-    """Diebold-Mariano gate must reject TreeKernelNewton on pure Gaussian noise."""
+    """Diebold-Mariano gate must reject StaticResidualAdapter on pure Gaussian noise."""
     rng = np.random.default_rng(123)
     X = rng.normal(0.0, 1.0, (1200, 12)).astype(np.float32)
     y = rng.binomial(1, 0.35, 1200).astype(np.float64)
     models, folds, oof_m0 = _fit_4fold_lgb(X, y, seed=42)
-    tkn = TreeKernelNewton(seed=42).fit(X, y, models, folds, oof_m0)
+    tkn = StaticResidualAdapter(seed=42).fit(X, y, models, folds, oof_m0)
     assert tkn.active_ is False
     assert np.allclose(tkn.predict_residual(X[:20]), 0.0)
 
@@ -62,7 +62,7 @@ def test_smooth_local_manifold_lgbm_and_catboost():
 
     # 1) LightGBM + TKN
     models, folds, oof_m0 = _fit_4fold_lgb(X_tr, y_tr, seed=42)
-    tkn = TreeKernelNewton(seed=42).fit(X_tr, y_tr, models, folds, oof_m0)
+    tkn = StaticResidualAdapter(seed=42).fit(X_tr, y_tr, models, folds, oof_m0)
     assert tkn.active_ is True
     m0_te = np.mean([m.predict(X_te, raw_score=True) for m in models], axis=0)
     ll_base = binary_logloss(y_te, sigmoid(m0_te))
@@ -86,7 +86,7 @@ def test_smooth_local_manifold_lgbm_and_catboost():
         cb_oof[va] = np.log(p_va / (1.0 - p_va))
         cb_models.append(cb)
 
-    tkn_cb = TreeKernelNewton(seed=42).fit(X_tr, y_tr, cb_models, folds, cb_oof)
+    tkn_cb = StaticResidualAdapter(seed=42).fit(X_tr, y_tr, cb_models, folds, cb_oof)
     probs_cb = tkn_cb.predict_proba(X_te)
     assert probs_cb.shape == (len(y_te), 2)
     assert np.all(np.isfinite(probs_cb))
@@ -99,7 +99,7 @@ def test_ood_safe_decay_when_continuous_metric_active():
     r = np.sqrt(X[:, 0] ** 2 + X[:, 1] ** 2)
     y = rng.binomial(1, sigmoid(2.5 * np.sin(3.0 * r))).astype(np.float64)
     models, folds, oof_m0 = _fit_4fold_lgb(X, y, seed=42)
-    tkn = TreeKernelNewton(kernel_mode="knn_only", seed=42).fit(X, y, models, folds, oof_m0)
+    tkn = StaticResidualAdapter(kernel_mode="knn_only", seed=42).fit(X, y, models, folds, oof_m0)
     if tkn.active_:
         X_ood = np.full((10, 3), 1e4, dtype=np.float32)
         r_ood = tkn.predict_residual(X_ood)

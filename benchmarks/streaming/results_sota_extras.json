@@ -10,7 +10,7 @@
       "auc": 0.84612,
       "ms_per_row": 0.0725
     },
-    "OnlineMNMK (Frozen)": {
+    "RMA (Frozen)": {
       "ll": 0.45581,
       "auc": 0.86293,
       "ms_per_row": 0.5178
@@ -37,7 +37,7 @@
       "auc": 0.87725,
       "ms_per_row": 0.0685
     },
-    "OnlineMNMK (Frozen)": {
+    "RMA (Frozen)": {
       "ll": 0.24981,
       "auc": 0.90563,
       "ms_per_row": 0.4695
@@ -64,7 +64,7 @@
       "auc": 0.9098,
       "ms_per_row": 0.0907
     },
-    "OnlineMNMK (Frozen)": {
+    "RMA (Frozen)": {
       "ll": 0.3853,
       "auc": 0.90968,
       "ms_per_row": 0.4799
@@ -91,7 +91,7 @@
       "auc": 0.89819,
       "ms_per_row": 0.0976
     },
-    "OnlineMNMK (Frozen)": {
+    "RMA (Frozen)": {
       "ll": 0.23216,
       "auc": 0.97148,
       "ms_per_row": 0.5098
@@ -118,7 +118,7 @@
       "auc": 0.92245,
       "ms_per_row": 0.0738
     },
-    "OnlineMNMK (Frozen)": {
+    "RMA (Frozen)": {
       "ll": 0.25351,
       "auc": 0.95129,
       "ms_per_row": 0.5295

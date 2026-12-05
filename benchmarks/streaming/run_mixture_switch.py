@@ -1,4 +1,4 @@
-"""Reproducible quiet-to-drift check using real OnlineMNMK predictions."""
+"""Reproducible quiet-to-drift check using real ResidualMemoryAdapter predictions."""
 
 import argparse
 import math
@@ -6,7 +6,7 @@ import math
 import lightgbm as lgb
 import numpy as np
 
-from mnmk import FrozenAdaptiveMixture, OnlineMNMK
+from residual_memory_adapter import FrozenAdaptiveMixture, ResidualMemoryAdapter
 
 
 def run(plot=None):
@@ -15,7 +15,7 @@ def run(plot=None):
     labels = (train[:, 0] > 0).astype(int)
     base = lgb.LGBMClassifier(n_estimators=10, num_leaves=4, verbosity=-1, n_jobs=1)
     base.fit(train, labels)
-    model = OnlineMNMK(base.booster_, train, task="binary", window_size=128)
+    model = ResidualMemoryAdapter(base.booster_, train, task="binary", window_size=128)
     # Prime the adaptive learner with the opposite regime, then start with equal
     # outer priors. The quiet prefix gives the frozen expert a genuine lead.
     warm = rng.normal(size=(96, 3))
