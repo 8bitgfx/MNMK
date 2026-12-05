@@ -47,6 +47,10 @@ For regression, `regression_mixture="gram"` learns from which experts make compl
 
 For low-SNR or delayed-settlement streams (such as 5-day financial markets or overlapping 24-hour bars), wrap the adapter in `DelayedSafetyEnvelope(rma, eta=0.05, fixed_share_rate=1e-4)` and pass back the returned `BatchForecastTicket` when labels settle.
 
+For binary predictions with delayed or batched labels, `BinaryLossBudget(2)` can cap the served stream's **total excess log loss at ln 2** relative to the probabilities issued by the frozen model. It reserves for both outcomes before returning each prediction. This is opt-in and applies across a single live ledger. [API example, proof, and delayed-feedback comparisons](benchmarks/early/README.md#how-do-i-serve-a-budgeted-prediction).
+
+On two sensor networks, fresh peers reduced RMA's outage-hour RMSE by 63% and 17%. Ridge regression with the same inputs scored better on both. [Protocol, chart and full results](benchmarks/early/README.md).
+
 Runnable versions of this loop, on a synthetic drifting stream, are in [`examples/`](examples/): [`lightgbm_quickstart.py`](examples/lightgbm_quickstart.py) (classification and regression) and [`catboost_quickstart.py`](examples/catboost_quickstart.py). Install the extras for your base model first, for example `pip install "residual-memory-adapter[lgbm,catboost] @ git+https://github.com/aviadr1/residual-memory-adapter.git"`. CI runs both scripts from the built wheel on Linux, Windows and macOS.
 
 ## What it is

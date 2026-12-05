@@ -11,8 +11,10 @@ Main classes:
     StaticResidualAdapter   offline post-processor for a fitted K-fold ensemble
     FrozenAdaptiveMixture   wrapper with a proven log-loss budget (immediate labels)
     DelayedSafetyEnvelope   SafeBayes-tempered safety wrapper for delayed/batched streams
+    BinaryLossBudget        issue-time log-loss budget with arbitrary settlement order
 """
 
+from .budget import BinaryLossBudget
 from .core import (
     CachedLeafEmbedder,
     StaticResidualAdapter,
@@ -34,6 +36,7 @@ __all__ = [
     "StaticResidualAdapter",
     "FrozenAdaptiveMixture",
     "DelayedSafetyEnvelope",
+    "BinaryLossBudget",
     "BatchForecastTicket",
     "TKRClassifier",
     "CachedLeafEmbedder",
