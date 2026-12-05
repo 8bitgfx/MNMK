@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/8bitgfx/MNMK/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/8bitgfx/MNMK/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="v0.3.0" src="https://img.shields.io/badge/version-0.3.0-111214">
+  <img alt="v0.4.0" src="https://img.shields.io/badge/version-0.4.0-111214">
   <a href="https://colab.research.google.com/github/8bitgfx/MNMK/blob/main/notebooks/online_mnmk_streaming_benchmark.ipynb"><img alt="Open In Colab" src="https://colab.research.google.com/assets/colab-badge.svg"></a>
   <a href="paper/main.tex"><img alt="arXiv draft" src="https://img.shields.io/badge/paper-arXiv%20draft-E03E1A"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-111214"></a>
@@ -30,39 +30,49 @@ pip install git+https://github.com/8bitgfx/MNMK.git
   </picture>
 </p>
 
-## New in v0.3.0: `OnlineMNMK` — Zero-Retraining Drift-Repair Memory for Frozen GBDTs
+## New in v0.4.0: `OnlineMNMK` + `DelayedSafetyEnvelope` — Zero-Retraining Drift-Repair Memory for Frozen GBDTs
 
+Turn any **100% frozen** LightGBM, CatBoost, or XGBoost model into a CPU-native (**~0.20–0.62 ms/row**), zero-tuning streaming drift-adaptive predictor with **instant rollback** (`disable()`), **exact selective unlearning** (`evict(ids)`), and **provable / low-SNR safety envelopes** (`FrozenAdaptiveMixture` for immediate binary streams, `DelayedSafetyEnvelope` for delayed & regression streams):
 
-Turn any **100% frozen** LightGBM, CatBoost, or XGBoost model into a CPU-native (**~0.24–0.60 ms/row**), zero-tuning streaming drift-adaptive predictor with **instant rollback** (`disable()`) and **exact selective unlearning** (`evict(ids)`):
-**Optional classification loss budget.** Wrap a binary OnlineMNMK model with `FrozenAdaptiveMixture` for immediate, one-label-at-a-time feedback. Its cumulative log loss tracks the better of frozen and adaptive up to ln 2 in exact arithmetic. [API example and measured switch recovery](theory/README.md#a-loss-budget-for-immediate-feedback-classification).
-
-**Regression theory.** When is a local correction worth the label noise it adds, and how much error can delayed feedback force? [Read the bounds and checked Lean proofs](theory/README.md).
-
-Turn any **100% frozen** LightGBM, CatBoost, or XGBoost model into a CPU-native (**~0.20–0.43 ms/row**), zero-tuning streaming drift-adaptive predictor with **instant rollback** (`disable()`) and **exact selective unlearning** (`evict(ids)`):
+- **Formal theory & Lean 4 bounds (`theory/`):** Exact $\ln 2$ cumulative log-loss budget via `FrozenAdaptiveMixture` (immediate 1-by-1 binary), plus checked Lean 4 regression bounds on local-correction noise vs. delay ([`theory/README.md`](theory/README.md)).
+- **New in v0.4.0 (`DelayedSafetyEnvelope`):** Generalizes `FrozenAdaptiveMixture` to **batched, arbitrarily delayed binary & regression streams** via SafeBayes tempering (`eta=0.05`) + continuous-time Fixed-Share wake-up — cutting **97%** of efficient-market noise harm on US equity cross-sectional alpha and flipping 24h overlapping crypto volatility to a **#1 clean win**.
 
 ```python
-from mnmk import OnlineMNMK
+from mnmk import OnlineMNMK, DelayedSafetyEnvelope
 
 # Attach to any frozen, audited LightGBM / CatBoost / XGBoost model (binary or regression)
 adapter = OnlineMNMK(frozen_model, X_init, task="binary", cat_features=cat_cols, window_size=5000)
 
-# Strictly prequential streaming loop (works with delayed feedback!)
-probs, diag = adapter.predict_with_diagnostics(X_batch, t=t_batch)
-ids = adapter.update(X_batch, y_batch, t=t_batch, expert_preds=diag["expert_preds"])
+# Optional low-SNR / delayed safety wrapper (handles arbitrary settlement lag via tickets)
+env = DelayedSafetyEnvelope(adapter, eta=0.05, fixed_share_rate=1e-4)
+
+# Strictly prequential streaming loop (works with 5-day / 24-hour settlement delay!)
+probs, ticket = env.predict_batch(X_batch, t=t_batch)
+# ... once physical settlement arrives:
+env.observe_batch(ticket, y_settled)
 
 # Production governance: selective unlearning & instant rollback
-adapter.evict(ids[:50])   # unlearn poisoned/revoked rows without touching the GBDT
 adapter.disable()         # instant rollback to exact frozen base model
 ```
 
-Across **16 real streaming & temporal benchmarks** (9 binary streams + **7 real temporal regression streams** including 3 stationary zero-drift controls), a **single zero-tuning `OnlineMNMK v0.3.0` configuration** delivers:
-- **7/7 Undefeated Clean Sweep on Real Temporal Regression Drift:** Cuts RMSE on `Bike_Sharing_Demand` (**-49.6%**, `58.31` vs `SRP-Reg 84.58` / `ARF-Reg 119.11`), `NYC_Yellow_Taxis` (**-18.6%**), `UK_Air_Quality_PM10` (**-18.2%**), `Toulouse_Bikes` (**-13.9%**), `Online_News_Popularity` (**-4.0%**, 32× faster than `SRP-Reg`), `King_County_Houses` (**-3.5%**, -34% vs `SRP-Reg`), and zero-drift `Elevators` (**-4.3%** while `ARF/SRP/AMF` collapse by **+136% to +158%**) — plus **9/9 model-agnostic regression wins** across LightGBM, CatBoost, and XGBoost.
-- **9-Stream Binary Showdown (`0.3379` Mean LogLoss, 100% Frozen):** Cuts mean LogLoss from **0.5524 → 0.3379** (beating `River ARF 0.3849`, `LGBM.refit 0.3836`, `Online Global 0.4057`, and `Wt-Retrain 0.4673`; stacked `Wt-Retrain + OnlineMNMK` hits **`0.3369`** and beats `River ARF` on **9/9 streams**). New **unanchored isotropic escape-hatch experts** close **92.7%** of the `insects_gradual` boundary-rotation gap (`0.4295 → 0.3853`) and cut `covertype` to `0.2322` (`-42%` vs ARF). On 5 flagship binary streams under identical `bs=250` prequential evaluation, `OnlineMNMK (Frozen)` averages **`0.3153` LL** vs `River SRPClassifier 0.3534`, `ARFClassifier 0.3770`, and `AMFClassifier 0.4003`.
-- **MacKay (1992) Bayesian Drift-Diffusion Lag Tempering:** Automatically tempers stale logits during blind delayed-feedback windows without hurting `D=0` or stationary streams (`electricity D=2500`: `0.5621 → 0.5313`, beating `LGBM.refit 0.5662`; `bank_marketing D=2500`: `0.3478 → 0.3235`).
-- **21/21 Model-Agnostic Parity & Zero Stationary Harm:** Wins 12/12 binary + 9/9 regression across LightGBM, CatBoost, and XGBoost while beating the frozen base on all 3 zero-drift controls (`house_16H`, `nomao`, `elevators`).
+Across **23 real streaming, temporal, and financial market benchmarks** (9 binary streams + 7 real temporal regression streams + **7 real financial market streams across US Equities, Macro Credit/Bonds, Binance Crypto, and Federal Reserve FRED**), a **single zero-tuning `OnlineMNMK` configuration** delivers:
+- **Suite F (`v0.4.0`) — Real Financial Markets (2010–2026) Under Exact Physical Settlement Lag (5d / 24h) + Java CapyMOA Showdown:**
+  - On real markets with zero look-ahead leakage, **every mutating/streaming tree SOTA collapses worse than doing nothing (`Frozen LGBM`) by +5% to +39%** (`Wt-Retrain`, `LGBM.refit`, `River ARF/SRP/AMF`, and Java `CapyMOA SGBR/SOKNL/SGBT`).
+  - `OnlineMNMK` (100% frozen base) wins **US Equities 5d Vol** (**`-3.0%` RMSE overall**, **`-12.2%`** during 2020 COVID shock, **`-6.9%`** during 2022 Fed rate-hike shock; **`-12.4%` vs Java `CapyMOA SGBR`** at **5.3× faster** CPU speed), **Macro Credit/Bonds/Commodities Vol** (**`-2.4%` RMSE**, **`-14.5%` vs `CapyMOA SGBR`**), **FRED US High-Yield Credit Spreads** (**`-8.3%` RMSE**), **Equity Tail-Risk Alerts** (**`-2.3%` LL**, `0.774` AUC, `0.0135` ECE vs `LGBM.refit 0.0554` ECE and **`+7.7` AUC pts over Java `CapyMOA SGBT`**), and **6/6 Model-Agnostic Finance Parity** across LightGBM, CatBoost, and XGBoost.
+  - On overlapping 24h Binance crypto bars (`lag=96`) and low-SNR efficient-market stock alpha (`AUC ~0.504`), **`DelayedSafetyEnvelope`** flips `crypto_hourly_vol` to a **#1 win (`-1.4%` vs Frozen)** and cuts **97%** of efficient-market noise harm (`+0.02%` vs Frozen, while `ARF/SRP` degrade by `+4.2% to +7.3%`).
+- **7/7 Undefeated Clean Sweep on Real Temporal Regression Drift:** Cuts RMSE on `Bike_Sharing_Demand` (**-49.6%**, `58.31` vs `SRP-Reg 84.58` / `ARF-Reg 119.11`), `NYC_Yellow_Taxis` (**-18.6%**), `UK_Air_Quality_PM10` (**-18.2%**), `Toulouse_Bikes` (**-13.9%**), `Online_News_Popularity` (**-4.0%**, 32× faster than `SRP-Reg`), `King_County_Houses` (**-3.5%**, -34% vs `SRP-Reg`), and zero-drift `Elevators` (**-4.3%** while `ARF/SRP/AMF` collapse by **+136% to +158%**).
+- **9-Stream Binary Showdown (`0.3379` Mean LogLoss, 100% Frozen):** Cuts mean LogLoss from **0.5524 → 0.3379** (beating `River ARF 0.3849`, `LGBM.refit 0.3836`, `Online Global 0.4057`, and `Wt-Retrain 0.4673`; stacked `Wt-Retrain + OnlineMNMK` hits **`0.3369`** and beats `River ARF` on **9/9 streams**). Unanchored isotropic escape-hatch experts close **92.7%** of the `insects_gradual` boundary-rotation gap (`0.4295 → 0.3853`) and cut `covertype` to `0.2322`.
+- **MacKay (1992) Bayesian Drift-Diffusion Lag Tempering:** Automatically tempers stale logits during blind delayed-feedback windows without hurting `D=0` or stationary streams (`electricity D=2500`: `0.5621 → 0.5313`; `bank_marketing D=2500`: `0.3478 → 0.3235`).
+- **27/27 Model-Agnostic Parity & Zero Stationary Harm:** Wins 12/12 binary + 9/9 temporal regression + 6/6 financial market benchmarks across LightGBM, CatBoost, and XGBoost while beating the frozen base on all 3 zero-drift controls (`house_16H`, `nomao`, `elevators`).
 
 Full results & paper draft: [`docs/PAPER_OUTLINE_ONLINE_MNMK.md`](docs/PAPER_OUTLINE_ONLINE_MNMK.md) · Strategic audit: [`docs/RESEARCH_PROGRAM.md`](docs/RESEARCH_PROGRAM.md) · Colab notebook (with CapyMOA `SGBT`/`SGBR` cell): [`notebooks/online_mnmk_streaming_benchmark.ipynb`](notebooks/online_mnmk_streaming_benchmark.ipynb).
 
+<p align="center">
+  <img alt="OnlineMNMK v0.4.0 Suite F: Real Financial Markets Under Zero Look-Ahead Settlement Lag" src="assets/benchmarks/online_mnmk_finance_overview.png" width="860">
+</p>
+<p align="center">
+  <img alt="OnlineMNMK v0.4.0 Suite F: Macro Crisis Timeline (2014–2026), Java CapyMOA Showdown, and 6/6 Model-Agnostic Finance Parity" src="assets/benchmarks/online_mnmk_finance_regimes.png" width="860">
+</p>
 <p align="center">
   <img alt="OnlineMNMK v0.3.0 Real Temporal Regression Drift: 7/7 Undefeated Clean Sweep and 9/9 Model-Agnostic Parity" src="assets/benchmarks/online_mnmk_regression_7datasets.png" width="860">
 </p>

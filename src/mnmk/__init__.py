@@ -10,13 +10,15 @@ from tree_kernel_newton.core import (
 from tree_kernel_newton.multiscale import TKRClassifier
 from tree_kernel_newton.online import DEFAULT_EXPERTS, OnlineMNMK, exact_local_irls_step
 
-from tree_kernel_newton.mixture import FrozenAdaptiveMixture
+from tree_kernel_newton.mixture import BatchForecastTicket, DelayedSafetyEnvelope, FrozenAdaptiveMixture
 
 MNMKernel = TreeKernelNewton
 
 __all__ = [
+    "BatchForecastTicket",
     "CachedLeafEmbedder",
     "DEFAULT_EXPERTS",
+    "DelayedSafetyEnvelope",
     "FrozenAdaptiveMixture",
     "MNMKernel",
     "OnlineMNMK",
@@ -27,4 +29,4 @@ __all__ = [
     "exact_local_irls_step",
     "sigmoid",
 ]
-__version__ = "0.2.0"
+__version__ = "0.4.0"

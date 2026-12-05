@@ -568,9 +568,102 @@ def run_model_agnostic_finance() -> dict[str, Any]:
     return out
 
 
+def evaluate_safety_envelope_all(results: dict[str, Any]) -> None:
+    """Evaluate DelayedSafetyEnvelope(OnlineMNMK) on all 7 real financial markets."""
+    from mnmk import DelayedSafetyEnvelope
+
+    for nm, entry in results.get("regression_markets", {}).items():
+        X, y, cats, meta = load_real_finance_dataset(nm)
+        n = len(y)
+        n_init = int(n * 0.25)
+        lag = int(meta["settlement_lag_rows"])
+        bs = int(meta["batch_size"])
+        n_train_end = max(200, n_init - lag)
+        frozen_lgb, es, _ = fit_lgb_reg(X[:n_train_end], y[:n_train_end], cats, seed=42)
+        om = OnlineMNMK(frozen_lgb, X[:n_train_end], task="regression", cat_features=cats, window_size=5000, seed=42)
+        om.update(X[es:n_train_end], y[es:n_train_end], t=np.arange(es, n_train_end, dtype=np.float64), update_meta=False)
+        env = DelayedSafetyEnvelope(om, eta=0.05, fixed_share_rate=1e-4)
+
+        pending: deque = deque()
+        preds, t_tot = [], 0.0
+        for s in range(n_init, n, bs):
+            e = min(s + bs, n)
+            while pending and pending[0][0] <= s:
+                _, tkt, py = pending.popleft()
+                t0 = time.perf_counter()
+                env.observe_batch(tkt, py)
+                t_tot += time.perf_counter() - t0
+            Xb, yb = X[s:e], y[s:e]
+            tb = np.arange(s, e, dtype=np.float64)
+            t0 = time.perf_counter()
+            p, tkt = env.predict_batch(Xb, t=tb)
+            t_tot += time.perf_counter() - t0
+            preds.append(p)
+            pending.append((e + lag, tkt, yb))
+
+        ye = y[n_init:].astype(np.float64)
+        pe = np.concatenate(preds).astype(np.float64)
+        ss_res = float(np.sum((ye - pe) ** 2))
+        ss_tot = float(np.sum((ye - np.mean(ye)) ** 2))
+        rec = {
+            "rmse": round(float(np.sqrt(np.mean((ye - pe) ** 2))), 5),
+            "mae": round(float(np.mean(np.abs(ye - pe))), 5),
+            "r2": round(float(1.0 - ss_res / max(ss_tot, 1e-12)), 4),
+            "ms_per_row": round(1000.0 * t_tot / len(ye), 4),
+            "final_w_adaptive": round(float(env.adaptive_weight), 4),
+        }
+        if "log(" in meta.get("unit", ""):
+            rec["qlike"] = round(qlike_from_log_vol(ye, pe), 5)
+        entry["methods"]["OnlineMNMK-Reg + SafetyEnv"] = rec
+        print(f"  [SafetyEnv REG] {nm:28s} -> rmse={rec['rmse']:.5f} (w={rec['final_w_adaptive']:.2f})")
+
+    for nm, entry in results.get("binary_markets", {}).items():
+        X, y, cats, meta = load_real_finance_dataset(nm)
+        n = len(y)
+        n_init = int(n * 0.25)
+        lag = int(meta["settlement_lag_rows"])
+        bs = int(meta["batch_size"])
+        n_train_end = max(200, n_init - lag)
+        frozen_lgb, es, _ = fit_lgb_bin(X[:n_train_end], y[:n_train_end], cats, seed=42)
+        om = OnlineMNMK(frozen_lgb, X[:n_train_end], task="binary", cat_features=cats, window_size=5000, seed=42)
+        om.update(X[es:n_train_end], y[es:n_train_end], t=np.arange(es, n_train_end, dtype=np.float64), update_meta=False)
+        env = DelayedSafetyEnvelope(om, eta=0.05, fixed_share_rate=1e-4)
+
+        pending: deque = deque()
+        preds, t_tot = [], 0.0
+        for s in range(n_init, n, bs):
+            e = min(s + bs, n)
+            while pending and pending[0][0] <= s:
+                _, tkt, py = pending.popleft()
+                t0 = time.perf_counter()
+                env.observe_batch(tkt, py)
+                t_tot += time.perf_counter() - t0
+            Xb, yb = X[s:e], y[s:e]
+            tb = np.arange(s, e, dtype=np.float64)
+            t0 = time.perf_counter()
+            p, tkt = env.predict_batch(Xb, t=tb)
+            t_tot += time.perf_counter() - t0
+            preds.append(p)
+            pending.append((e + lag, tkt, yb))
+
+        ye = y[n_init:].astype(np.float64)
+        pe = np.clip(np.concatenate(preds), 1e-6, 1.0 - 1e-6)
+        rec = {
+            "ll": round(float(binary_logloss(ye, pe)), 5),
+            "brier": round(float(brier_score_loss(ye, pe)), 5),
+            "auc": round(float(roc_auc_score(ye, pe)), 5),
+            "ece": round(expected_calibration_error(ye, pe), 5),
+            "ms_per_row": round(1000.0 * t_tot / len(ye), 4),
+            "final_w_adaptive": round(float(env.adaptive_weight), 4),
+        }
+        entry["methods"]["OnlineMNMK + SafetyEnv"] = rec
+        print(f"  [SafetyEnv BIN] {nm:28s} -> ll={rec['ll']:.5f}, auc={rec['auc']:.4f}, ece={rec['ece']:.4f} (w={rec['final_w_adaptive']:.2f})")
+
+
 def main():
     resume = "--resume" in sys.argv
-    if resume and OUT_PATH.exists():
+    add_env_only = "--add-envelope" in sys.argv
+    if (resume or add_env_only) and OUT_PATH.exists():
         results: dict[str, Any] = json.loads(OUT_PATH.read_text(encoding="utf-8"))
         results.setdefault("regression_markets", {})
         results.setdefault("binary_markets", {})
@@ -581,6 +674,12 @@ def main():
             "binary_markets": {},
             "model_agnostic_finance": {},
         }
+
+    if add_env_only:
+        evaluate_safety_envelope_all(results)
+        OUT_PATH.write_text(json.dumps(results, indent=2), encoding="utf-8")
+        print(f"\nUpdated {OUT_PATH} with DelayedSafetyEnvelope metrics")
+        return
 
     print("=" * 108)
     print("SUITE F (PART 1): REAL FINANCIAL MARKETS REGRESSION (ZERO LOOK-AHEAD PHYSICAL SETTLEMENT LAG)")
@@ -634,6 +733,11 @@ def main():
         print(f"  {nm}:")
         for bn, rec in ds.items():
             print(f"    {bn:10s} -> {rec}")
+
+    print("\n" + "=" * 108)
+    print("SUITE F (PART 4): DELAYED SAFETY ENVELOPE (GENERALIZED FROZEN-ADAPTIVE MIXTURE)")
+    print("=" * 108)
+    evaluate_safety_envelope_all(results)
     OUT_PATH.write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"\nSaved Real Financial Markets benchmark to {OUT_PATH}")
 

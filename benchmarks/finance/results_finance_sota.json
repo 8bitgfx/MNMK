@@ -1,0 +1,979 @@
+{
+  "regression_markets": {
+    "us_equities_vol_panel": {
+      "meta": {
+        "name": "us_equities_vol_panel",
+        "task": "regression",
+        "asset_class": "US Equities & ETFs (16 tickers)",
+        "date_span": "2016-12-16 -> 2026-11-27",
+        "unit": "log(ann_vol_5d)",
+        "settlement_lag_rows": 80,
+        "batch_size": 80,
+        "regime": "Cross-sectional 5d realized vol across Volmageddon/COVID/2022/2025-26",
+        "n_total": 40000,
+        "n_features": 22,
+        "n_init": 10000,
+        "n_eval": 30000,
+        "eval_span": "2019-06-14 -> 2026-11-27"
+      },
+      "methods": {
+        "Frozen LGBM-Reg": {
+          "rmse": 0.46844,
+          "mae": 0.36362,
+          "r2": 0.5446,
+          "ms_per_row": 0.0057,
+          "qlike": 0.69025
+        },
+        "Global Linear Recal": {
+          "rmse": 0.45944,
+          "mae": 0.35673,
+          "r2": 0.5619,
+          "ms_per_row": 0.0012,
+          "qlike": 0.57085
+        },
+        "Wt-Retrain (every 10b)": {
+          "rmse": 0.49551,
+          "mae": 0.38274,
+          "r2": 0.4904,
+          "ms_per_row": 0.0665,
+          "qlike": 0.79708
+        },
+        "River ARF-Reg": {
+          "rmse": 0.4897,
+          "mae": 0.3803,
+          "r2": 0.5023,
+          "ms_per_row": 1.6955,
+          "qlike": 0.63761
+        },
+        "River SRP-Reg": {
+          "rmse": 0.49461,
+          "mae": 0.38451,
+          "r2": 0.4923,
+          "ms_per_row": 3.6351,
+          "qlike": 0.67264
+        },
+        "River AMF-Reg": {
+          "rmse": 0.4721,
+          "mae": 0.36903,
+          "r2": 0.5374,
+          "ms_per_row": 0.0868,
+          "qlike": 0.59414
+        },
+        "OnlineMNMK-Reg (Frozen)": {
+          "rmse": 0.4545,
+          "mae": 0.35209,
+          "r2": 0.5713,
+          "ms_per_row": 0.5213,
+          "qlike": 0.5774
+        },
+        "OnlineMNMK-Reg + SafetyEnv": {
+          "rmse": 0.45693,
+          "mae": 0.35264,
+          "r2": 0.5667,
+          "ms_per_row": 0.2737,
+          "final_w_adaptive": 0.371,
+          "qlike": 0.60814
+        }
+      },
+      "timeline": [
+        {
+          "period": "2019",
+          "n": 2224,
+          "frozen_rmse": 0.42434,
+          "global_rmse": 0.42803,
+          "srp_rmse": 0.50923,
+          "mnmk_rmse": 0.43178
+        },
+        {
+          "period": "2020",
+          "n": 4048,
+          "frozen_rmse": 0.59419,
+          "global_rmse": 0.53787,
+          "srp_rmse": 0.5734,
+          "mnmk_rmse": 0.52185
+        },
+        {
+          "period": "2021",
+          "n": 4032,
+          "frozen_rmse": 0.4213,
+          "global_rmse": 0.42515,
+          "srp_rmse": 0.44371,
+          "mnmk_rmse": 0.42307
+        },
+        {
+          "period": "2022",
+          "n": 4016,
+          "frozen_rmse": 0.43296,
+          "global_rmse": 0.4101,
+          "srp_rmse": 0.44163,
+          "mnmk_rmse": 0.40326
+        },
+        {
+          "period": "2023",
+          "n": 4000,
+          "frozen_rmse": 0.42923,
+          "global_rmse": 0.43403,
+          "srp_rmse": 0.43978,
+          "mnmk_rmse": 0.43159
+        },
+        {
+          "period": "2024",
+          "n": 4032,
+          "frozen_rmse": 0.46488,
+          "global_rmse": 0.46775,
+          "srp_rmse": 0.48231,
+          "mnmk_rmse": 0.46369
+        },
+        {
+          "period": "2025",
+          "n": 4000,
+          "frozen_rmse": 0.48401,
+          "global_rmse": 0.49414,
+          "srp_rmse": 0.55465,
+          "mnmk_rmse": 0.49178
+        },
+        {
+          "period": "2026",
+          "n": 3648,
+          "frozen_rmse": 0.45026,
+          "global_rmse": 0.44961,
+          "srp_rmse": 0.50011,
+          "mnmk_rmse": 0.44608
+        }
+      ]
+    },
+    "macro_credit_bonds_vol": {
+      "meta": {
+        "name": "macro_credit_bonds_vol",
+        "task": "regression",
+        "asset_class": "Credit, Treasuries & Commodities (HYG/LQD/JNK/TLT/IEF/GLD/USO/UUP)",
+        "date_span": "2010-12-31 -> 2026-11-27",
+        "unit": "log(ann_vol_5d)",
+        "settlement_lag_rows": 40,
+        "batch_size": 40,
+        "regime": "Fixed-income, credit & commodity 5d vol (2015 Oil, 2020 COVID, 2022 Bond Crash)",
+        "n_total": 32000,
+        "n_features": 19,
+        "n_init": 8000,
+        "n_eval": 24000,
+        "eval_span": "2014-12-22 -> 2026-11-27"
+      },
+      "methods": {
+        "Frozen LGBM-Reg": {
+          "rmse": 0.4413,
+          "mae": 0.34292,
+          "r2": 0.713,
+          "ms_per_row": 0.0115,
+          "qlike": 0.5133
+        },
+        "Global Linear Recal": {
+          "rmse": 0.43768,
+          "mae": 0.34071,
+          "r2": 0.7177,
+          "ms_per_row": 0.0024,
+          "qlike": 0.4751
+        },
+        "Wt-Retrain (every 10b)": {
+          "rmse": 0.46697,
+          "mae": 0.3612,
+          "r2": 0.6787,
+          "ms_per_row": 0.1581,
+          "qlike": 0.51528
+        },
+        "River ARF-Reg": {
+          "rmse": 0.47548,
+          "mae": 0.36777,
+          "r2": 0.6668,
+          "ms_per_row": 1.533,
+          "qlike": 0.60316
+        },
+        "River SRP-Reg": {
+          "rmse": 0.48407,
+          "mae": 0.37531,
+          "r2": 0.6547,
+          "ms_per_row": 4.51,
+          "qlike": 0.60677
+        },
+        "River AMF-Reg": {
+          "rmse": 0.49439,
+          "mae": 0.39083,
+          "r2": 0.6398,
+          "ms_per_row": 0.0865,
+          "qlike": 0.58714
+        },
+        "OnlineMNMK-Reg (Frozen)": {
+          "rmse": 0.43133,
+          "mae": 0.3343,
+          "r2": 0.7258,
+          "ms_per_row": 0.2473,
+          "qlike": 0.47833
+        },
+        "OnlineMNMK-Reg + SafetyEnv": {
+          "rmse": 0.43093,
+          "mae": 0.33414,
+          "r2": 0.7264,
+          "ms_per_row": 0.2053,
+          "final_w_adaptive": 0.972,
+          "qlike": 0.47734
+        }
+      },
+      "timeline": [
+        {
+          "period": "2014",
+          "n": 56,
+          "frozen_rmse": 0.44195,
+          "global_rmse": 0.43869,
+          "srp_rmse": 0.55801,
+          "mnmk_rmse": 0.39502
+        },
+        {
+          "period": "2015",
+          "n": 2016,
+          "frozen_rmse": 0.4457,
+          "global_rmse": 0.44108,
+          "srp_rmse": 0.4826,
+          "mnmk_rmse": 0.44183
+        },
+        {
+          "period": "2016",
+          "n": 2008,
+          "frozen_rmse": 0.42353,
+          "global_rmse": 0.41754,
+          "srp_rmse": 0.45319,
+          "mnmk_rmse": 0.41479
+        },
+        {
+          "period": "2017",
+          "n": 2008,
+          "frozen_rmse": 0.4228,
+          "global_rmse": 0.42903,
+          "srp_rmse": 0.46407,
+          "mnmk_rmse": 0.41619
+        },
+        {
+          "period": "2018",
+          "n": 2008,
+          "frozen_rmse": 0.42897,
+          "global_rmse": 0.42702,
+          "srp_rmse": 0.46484,
+          "mnmk_rmse": 0.42229
+        },
+        {
+          "period": "2019",
+          "n": 2016,
+          "frozen_rmse": 0.4221,
+          "global_rmse": 0.4209,
+          "srp_rmse": 0.46715,
+          "mnmk_rmse": 0.42106
+        },
+        {
+          "period": "2020",
+          "n": 2024,
+          "frozen_rmse": 0.58968,
+          "global_rmse": 0.58525,
+          "srp_rmse": 0.6581,
+          "mnmk_rmse": 0.55456
+        },
+        {
+          "period": "2021",
+          "n": 2016,
+          "frozen_rmse": 0.43841,
+          "global_rmse": 0.43086,
+          "srp_rmse": 0.46809,
+          "mnmk_rmse": 0.42937
+        },
+        {
+          "period": "2022",
+          "n": 2008,
+          "frozen_rmse": 0.40264,
+          "global_rmse": 0.40065,
+          "srp_rmse": 0.43277,
+          "mnmk_rmse": 0.39515
+        },
+        {
+          "period": "2023",
+          "n": 2000,
+          "frozen_rmse": 0.40347,
+          "global_rmse": 0.39992,
+          "srp_rmse": 0.43673,
+          "mnmk_rmse": 0.39954
+        },
+        {
+          "period": "2024",
+          "n": 2016,
+          "frozen_rmse": 0.40027,
+          "global_rmse": 0.40414,
+          "srp_rmse": 0.42771,
+          "mnmk_rmse": 0.40511
+        },
+        {
+          "period": "2025",
+          "n": 2000,
+          "frozen_rmse": 0.41333,
+          "global_rmse": 0.41449,
+          "srp_rmse": 0.48939,
+          "mnmk_rmse": 0.41325
+        },
+        {
+          "period": "2026",
+          "n": 1824,
+          "frozen_rmse": 0.47267,
+          "global_rmse": 0.44971,
+          "srp_rmse": 0.52069,
+          "mnmk_rmse": 0.44093
+        }
+      ]
+    },
+    "crypto_hourly_vol": {
+      "meta": {
+        "name": "crypto_hourly_vol",
+        "task": "regression",
+        "asset_class": "Crypto Hourly (BTC/ETH/SOL/BNB)",
+        "date_span": "2025-11-24 -> 2026-12-04",
+        "unit": "log(rv_24h)",
+        "settlement_lag_rows": 96,
+        "batch_size": 96,
+        "regime": "Hourly 24h realized volatility + taker order-flow imbalance",
+        "n_total": 36000,
+        "n_features": 20,
+        "n_init": 9000,
+        "n_eval": 27000,
+        "eval_span": "2026-02-26 -> 2026-12-04"
+      },
+      "methods": {
+        "Frozen LGBM-Reg": {
+          "rmse": 0.43578,
+          "mae": 0.33997,
+          "r2": 0.3016,
+          "ms_per_row": 0.0048,
+          "qlike": 0.42967
+        },
+        "Global Linear Recal": {
+          "rmse": 0.4375,
+          "mae": 0.33991,
+          "r2": 0.296,
+          "ms_per_row": 0.001,
+          "qlike": 0.52271
+        },
+        "Wt-Retrain (every 10b)": {
+          "rmse": 0.50739,
+          "mae": 0.39489,
+          "r2": 0.0532,
+          "ms_per_row": 0.0402,
+          "qlike": 0.77572
+        },
+        "River ARF-Reg": {
+          "rmse": 0.55402,
+          "mae": 0.43225,
+          "r2": -0.1289,
+          "ms_per_row": 1.0693,
+          "qlike": 0.87936
+        },
+        "River SRP-Reg": {
+          "rmse": 0.60428,
+          "mae": 0.46979,
+          "r2": -0.343,
+          "ms_per_row": 3.0949,
+          "qlike": 1.08842
+        },
+        "River AMF-Reg": {
+          "rmse": 0.48156,
+          "mae": 0.37714,
+          "r2": 0.1471,
+          "ms_per_row": 0.0876,
+          "qlike": 0.49348
+        },
+        "OnlineMNMK-Reg (Frozen)": {
+          "rmse": 0.44093,
+          "mae": 0.34337,
+          "r2": 0.285,
+          "ms_per_row": 0.4378,
+          "qlike": 0.51828
+        },
+        "OnlineMNMK-Reg + SafetyEnv": {
+          "rmse": 0.42986,
+          "mae": 0.33294,
+          "r2": 0.3204,
+          "ms_per_row": 0.2395,
+          "final_w_adaptive": 0.0515,
+          "qlike": 0.47853
+        }
+      },
+      "timeline": [
+        {
+          "period": "2026",
+          "n": 27000,
+          "frozen_rmse": 0.43578,
+          "global_rmse": 0.4375,
+          "srp_rmse": 0.60428,
+          "mnmk_rmse": 0.44093
+        }
+      ]
+    },
+    "fred_credit_spread_macro": {
+      "meta": {
+        "name": "fred_credit_spread_macro",
+        "task": "regression",
+        "asset_class": "US High-Yield Credit Spreads (FRED)",
+        "date_span": "2024-02-28 -> 2026-11-26",
+        "unit": "HY OAS (%)",
+        "settlement_lag_rows": 5,
+        "batch_size": 25,
+        "regime": "5d US High-Yield corporate credit spread (2006 GFC -> 2020 COVID -> 2022-26)",
+        "n_total": 720,
+        "n_features": 20,
+        "n_init": 180,
+        "n_eval": 540,
+        "eval_span": "2024-11-04 -> 2026-11-26"
+      },
+      "methods": {
+        "Frozen LGBM-Reg": {
+          "rmse": 0.3512,
+          "mae": 0.29781,
+          "r2": -0.1358,
+          "ms_per_row": 0.0112
+        },
+        "Global Linear Recal": {
+          "rmse": 0.34613,
+          "mae": 0.23885,
+          "r2": -0.1032,
+          "ms_per_row": 0.0014
+        },
+        "Wt-Retrain (every 10b)": {
+          "rmse": 0.35174,
+          "mae": 0.29806,
+          "r2": -0.1393,
+          "ms_per_row": 0.0328
+        },
+        "River ARF-Reg": {
+          "rmse": 0.27033,
+          "mae": 0.19412,
+          "r2": 0.3271,
+          "ms_per_row": 1.1371
+        },
+        "River SRP-Reg": {
+          "rmse": 0.32726,
+          "mae": 0.24372,
+          "r2": 0.0138,
+          "ms_per_row": 5.1928
+        },
+        "River AMF-Reg": {
+          "rmse": 0.31938,
+          "mae": 0.25354,
+          "r2": 0.0607,
+          "ms_per_row": 0.0521
+        },
+        "OnlineMNMK-Reg (Frozen)": {
+          "rmse": 0.32222,
+          "mae": 0.22894,
+          "r2": 0.0439,
+          "ms_per_row": 0.1619
+        },
+        "OnlineMNMK-Reg + SafetyEnv": {
+          "rmse": 0.33604,
+          "mae": 0.27047,
+          "r2": -0.0399,
+          "ms_per_row": 0.1495,
+          "final_w_adaptive": 0.9285
+        }
+      },
+      "timeline": [
+        {
+          "period": "2025",
+          "n": 261,
+          "frozen_rmse": 0.35479,
+          "global_rmse": 0.42237,
+          "srp_rmse": 0.39854,
+          "mnmk_rmse": 0.39442
+        },
+        {
+          "period": "2026",
+          "n": 238,
+          "frozen_rmse": 0.34197,
+          "global_rmse": 0.27344,
+          "srp_rmse": 0.2356,
+          "mnmk_rmse": 0.20026
+        }
+      ]
+    }
+  },
+  "binary_markets": {
+    "equity_tail_risk_alert": {
+      "meta": {
+        "name": "equity_tail_risk_alert",
+        "task": "binary",
+        "asset_class": "US Equities & ETFs (16 tickers)",
+        "date_span": "2016-12-16 -> 2026-11-27",
+        "pos_rate": 0.2676,
+        "settlement_lag_rows": 80,
+        "batch_size": 80,
+        "regime": "5d tail drawdown (<= -3.5%) or vol breach (>= 30%) alert",
+        "n_total": 40000,
+        "n_features": 22,
+        "n_init": 10000,
+        "n_eval": 30000,
+        "eval_span": "2019-06-14 -> 2026-11-27"
+      },
+      "methods": {
+        "Frozen LGBM": {
+          "ll": 0.5157,
+          "brier": 0.17265,
+          "auc": 0.76223,
+          "ece": 0.01535,
+          "ms_per_row": 0.0053
+        },
+        "Online Global Recal": {
+          "ll": 0.51564,
+          "brier": 0.17129,
+          "auc": 0.76471,
+          "ece": 0.02121,
+          "ms_per_row": 0.0053
+        },
+        "LGBM.refit (every b)": {
+          "ll": 0.51859,
+          "brier": 0.17431,
+          "auc": 0.76042,
+          "ece": 0.05536,
+          "ms_per_row": 0.0499
+        },
+        "Wt-Retrain (every 10b)": {
+          "ll": 0.53716,
+          "brier": 0.17913,
+          "auc": 0.74107,
+          "ece": 0.03148,
+          "ms_per_row": 0.0539
+        },
+        "River ARFClassifier": {
+          "ll": 0.53069,
+          "brier": 0.17589,
+          "auc": 0.74931,
+          "ece": 0.04479,
+          "ms_per_row": 0.0879
+        },
+        "River SRPClassifier": {
+          "ll": 0.52617,
+          "brier": 0.17249,
+          "auc": 0.76166,
+          "ece": 0.04622,
+          "ms_per_row": 0.206
+        },
+        "River AMFClassifier": {
+          "ll": 0.50493,
+          "brier": 0.16747,
+          "auc": 0.77484,
+          "ece": 0.02274,
+          "ms_per_row": 0.1193
+        },
+        "OnlineMNMK (Frozen)": {
+          "ll": 0.50386,
+          "brier": 0.16711,
+          "auc": 0.77388,
+          "ece": 0.01586,
+          "ms_per_row": 0.5543
+        },
+        "OnlineMNMK + SafetyEnv": {
+          "ll": 0.50415,
+          "brier": 0.16735,
+          "auc": 0.77397,
+          "ece": 0.01346,
+          "ms_per_row": 0.338,
+          "final_w_adaptive": 0.6098
+        }
+      },
+      "timeline": [
+        {
+          "period": "2019",
+          "n": 2224,
+          "pos_rate": 0.156,
+          "frozen_ll": 0.37,
+          "refit_ll": 0.41801,
+          "srp_ll": 0.40894,
+          "mnmk_ll": 0.37907
+        },
+        {
+          "period": "2020",
+          "n": 4048,
+          "pos_rate": 0.473,
+          "frozen_ll": 0.59796,
+          "refit_ll": 0.55029,
+          "srp_ll": 0.56393,
+          "mnmk_ll": 0.53769
+        },
+        {
+          "period": "2021",
+          "n": 4032,
+          "pos_rate": 0.236,
+          "frozen_ll": 0.48547,
+          "refit_ll": 0.5016,
+          "srp_ll": 0.5043,
+          "mnmk_ll": 0.48289
+        },
+        {
+          "period": "2022",
+          "n": 4016,
+          "pos_rate": 0.485,
+          "frozen_ll": 0.64728,
+          "refit_ll": 0.62142,
+          "srp_ll": 0.6452,
+          "mnmk_ll": 0.62833
+        },
+        {
+          "period": "2023",
+          "n": 4000,
+          "pos_rate": 0.218,
+          "frozen_ll": 0.47947,
+          "refit_ll": 0.49227,
+          "srp_ll": 0.48051,
+          "mnmk_ll": 0.46949
+        },
+        {
+          "period": "2024",
+          "n": 4032,
+          "pos_rate": 0.203,
+          "frozen_ll": 0.44355,
+          "refit_ll": 0.44457,
+          "srp_ll": 0.45309,
+          "mnmk_ll": 0.44403
+        },
+        {
+          "period": "2025",
+          "n": 4000,
+          "pos_rate": 0.244,
+          "frozen_ll": 0.49055,
+          "refit_ll": 0.51098,
+          "srp_ll": 0.52372,
+          "mnmk_ll": 0.49027
+        },
+        {
+          "period": "2026",
+          "n": 3648,
+          "pos_rate": 0.325,
+          "frozen_ll": 0.54884,
+          "refit_ll": 0.56931,
+          "srp_ll": 0.58241,
+          "mnmk_ll": 0.54725
+        }
+      ]
+    },
+    "crypto_extreme_move_alert": {
+      "meta": {
+        "name": "crypto_extreme_move_alert",
+        "task": "binary",
+        "asset_class": "Crypto Hourly (BTC/ETH/SOL/BNB)",
+        "date_span": "2025-11-24 -> 2026-12-04",
+        "pos_rate": 0.1831,
+        "settlement_lag_rows": 96,
+        "batch_size": 96,
+        "regime": "24h extreme-move / liquidation-risk alert (|r|>=4% or range>=6.5%)",
+        "n_total": 36000,
+        "n_features": 20,
+        "n_init": 9000,
+        "n_eval": 27000,
+        "eval_span": "2026-02-26 -> 2026-12-04"
+      },
+      "methods": {
+        "Frozen LGBM": {
+          "ll": 0.41105,
+          "brier": 0.12652,
+          "auc": 0.69766,
+          "ece": 0.02697,
+          "ms_per_row": 0.0044
+        },
+        "Online Global Recal": {
+          "ll": 0.43725,
+          "brier": 0.12952,
+          "auc": 0.67569,
+          "ece": 0.03816,
+          "ms_per_row": 0.006
+        },
+        "LGBM.refit (every b)": {
+          "ll": 0.52511,
+          "brier": 0.171,
+          "auc": 0.63804,
+          "ece": 0.19393,
+          "ms_per_row": 0.0385
+        },
+        "Wt-Retrain (every 10b)": {
+          "ll": 0.56211,
+          "brier": 0.13857,
+          "auc": 0.59025,
+          "ece": 0.07156,
+          "ms_per_row": 0.0407
+        },
+        "River ARFClassifier": {
+          "ll": 0.56998,
+          "brier": 0.15669,
+          "auc": 0.64911,
+          "ece": 0.11469,
+          "ms_per_row": 0.0691
+        },
+        "River SRPClassifier": {
+          "ll": 0.55272,
+          "brier": 0.15483,
+          "auc": 0.67469,
+          "ece": 0.11349,
+          "ms_per_row": 0.1561
+        },
+        "River AMFClassifier": {
+          "ll": 0.43757,
+          "brier": 0.13576,
+          "auc": 0.65696,
+          "ece": 0.06993,
+          "ms_per_row": 0.131
+        },
+        "OnlineMNMK (Frozen)": {
+          "ll": 0.42609,
+          "brier": 0.12842,
+          "auc": 0.6818,
+          "ece": 0.04279,
+          "ms_per_row": 0.6734
+        },
+        "OnlineMNMK + SafetyEnv": {
+          "ll": 0.41442,
+          "brier": 0.12587,
+          "auc": 0.69924,
+          "ece": 0.02843,
+          "ms_per_row": 0.3625,
+          "final_w_adaptive": 0.0719
+        }
+      },
+      "timeline": [
+        {
+          "period": "2026",
+          "n": 27000,
+          "pos_rate": 0.162,
+          "frozen_ll": 0.41105,
+          "refit_ll": 0.52511,
+          "srp_ll": 0.55272,
+          "mnmk_ll": 0.42609
+        }
+      ]
+    },
+    "equity_cross_sectional_alpha": {
+      "meta": {
+        "name": "equity_cross_sectional_alpha",
+        "task": "binary",
+        "asset_class": "US Equities (12 stocks vs SPY)",
+        "date_span": "2013-08-27 -> 2026-11-27",
+        "pos_rate": 0.515,
+        "settlement_lag_rows": 60,
+        "batch_size": 60,
+        "regime": "Low-SNR Stress Test: 5d cross-sectional outperformance vs SPY",
+        "n_total": 40000,
+        "n_features": 22,
+        "n_init": 10000,
+        "n_eval": 30000,
+        "eval_span": "2016-12-16 -> 2026-11-27"
+      },
+      "methods": {
+        "Frozen LGBM": {
+          "ll": 0.69289,
+          "brier": 0.24987,
+          "auc": 0.51047,
+          "ece": 0.01344,
+          "ms_per_row": 0.0071
+        },
+        "Online Global Recal": {
+          "ll": 0.6941,
+          "brier": 0.25047,
+          "auc": 0.50821,
+          "ece": 0.02273,
+          "ms_per_row": 0.0075
+        },
+        "LGBM.refit (every b)": {
+          "ll": 0.70536,
+          "brier": 0.25583,
+          "auc": 0.50062,
+          "ece": 0.05808,
+          "ms_per_row": 0.0671
+        },
+        "Wt-Retrain (every 10b)": {
+          "ll": 0.69498,
+          "brier": 0.25087,
+          "auc": 0.50652,
+          "ece": 0.02346,
+          "ms_per_row": 0.0512
+        },
+        "River ARFClassifier": {
+          "ll": 0.72178,
+          "brier": 0.26314,
+          "auc": 0.49598,
+          "ece": 0.08895,
+          "ms_per_row": 0.0967
+        },
+        "River SRPClassifier": {
+          "ll": 0.74353,
+          "brier": 0.27139,
+          "auc": 0.5003,
+          "ece": 0.11679,
+          "ms_per_row": 0.2493
+        },
+        "River AMFClassifier": {
+          "ll": 0.71945,
+          "brier": 0.26199,
+          "auc": 0.50788,
+          "ece": 0.08613,
+          "ms_per_row": 0.1301
+        },
+        "OnlineMNMK (Frozen)": {
+          "ll": 0.69842,
+          "brier": 0.25257,
+          "auc": 0.50409,
+          "ece": 0.04255,
+          "ms_per_row": 0.6619
+        },
+        "OnlineMNMK + SafetyEnv": {
+          "ll": 0.69306,
+          "brier": 0.24996,
+          "auc": 0.50857,
+          "ece": 0.01753,
+          "ms_per_row": 0.318,
+          "final_w_adaptive": 0.1694
+        }
+      },
+      "timeline": [
+        {
+          "period": "2016",
+          "n": 120,
+          "pos_rate": 0.442,
+          "frozen_ll": 0.69438,
+          "refit_ll": 0.69438,
+          "srp_ll": 0.7385,
+          "mnmk_ll": 0.68977
+        },
+        {
+          "period": "2017",
+          "n": 3012,
+          "pos_rate": 0.548,
+          "frozen_ll": 0.68835,
+          "refit_ll": 0.6995,
+          "srp_ll": 0.73074,
+          "mnmk_ll": 0.69037
+        },
+        {
+          "period": "2018",
+          "n": 3012,
+          "pos_rate": 0.522,
+          "frozen_ll": 0.69335,
+          "refit_ll": 0.70023,
+          "srp_ll": 0.74776,
+          "mnmk_ll": 0.69773
+        },
+        {
+          "period": "2019",
+          "n": 3024,
+          "pos_rate": 0.511,
+          "frozen_ll": 0.69164,
+          "refit_ll": 0.70619,
+          "srp_ll": 0.7527,
+          "mnmk_ll": 0.69877
+        },
+        {
+          "period": "2020",
+          "n": 3036,
+          "pos_rate": 0.499,
+          "frozen_ll": 0.69287,
+          "refit_ll": 0.70289,
+          "srp_ll": 0.7503,
+          "mnmk_ll": 0.69919
+        },
+        {
+          "period": "2021",
+          "n": 3024,
+          "pos_rate": 0.495,
+          "frozen_ll": 0.69328,
+          "refit_ll": 0.70944,
+          "srp_ll": 0.74616,
+          "mnmk_ll": 0.70222
+        },
+        {
+          "period": "2022",
+          "n": 3012,
+          "pos_rate": 0.508,
+          "frozen_ll": 0.69728,
+          "refit_ll": 0.7096,
+          "srp_ll": 0.737,
+          "mnmk_ll": 0.70709
+        },
+        {
+          "period": "2023",
+          "n": 3000,
+          "pos_rate": 0.515,
+          "frozen_ll": 0.69002,
+          "refit_ll": 0.70097,
+          "srp_ll": 0.74614,
+          "mnmk_ll": 0.69296
+        },
+        {
+          "period": "2024",
+          "n": 3024,
+          "pos_rate": 0.501,
+          "frozen_ll": 0.69257,
+          "refit_ll": 0.71415,
+          "srp_ll": 0.74435,
+          "mnmk_ll": 0.69998
+        },
+        {
+          "period": "2025",
+          "n": 3000,
+          "pos_rate": 0.533,
+          "frozen_ll": 0.69442,
+          "refit_ll": 0.70333,
+          "srp_ll": 0.73948,
+          "mnmk_ll": 0.69696
+        },
+        {
+          "period": "2026",
+          "n": 2736,
+          "pos_rate": 0.516,
+          "frozen_ll": 0.69528,
+          "refit_ll": 0.7079,
+          "srp_ll": 0.7405,
+          "mnmk_ll": 0.69926
+        }
+      ]
+    }
+  },
+  "model_agnostic_finance": {
+    "us_equities_vol_panel": {
+      "LightGBM": {
+        "frozen_rmse": 0.46844,
+        "online_mnmk_rmse": 0.4545,
+        "pct_change": -2.98,
+        "ms_per_row": 0.2528
+      },
+      "CatBoost": {
+        "frozen_rmse": 0.45952,
+        "online_mnmk_rmse": 0.45202,
+        "pct_change": -1.63,
+        "ms_per_row": 0.4036
+      },
+      "XGBoost": {
+        "frozen_rmse": 0.47744,
+        "online_mnmk_rmse": 0.45839,
+        "pct_change": -3.99,
+        "ms_per_row": 0.2826
+      }
+    },
+    "equity_tail_risk_alert": {
+      "LightGBM": {
+        "frozen_ll": 0.5157,
+        "online_mnmk_ll": 0.50386,
+        "pct_change": -2.3,
+        "ms_per_row": 0.3646
+      },
+      "CatBoost": {
+        "frozen_ll": 0.49974,
+        "online_mnmk_ll": 0.4925,
+        "pct_change": -1.45,
+        "ms_per_row": 0.5377
+      },
+      "XGBoost": {
+        "frozen_ll": 0.50989,
+        "online_mnmk_ll": 0.4986,
+        "pct_change": -2.22,
+        "ms_per_row": 0.3587
+      }
+    }
+  }
+}
