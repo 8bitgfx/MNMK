@@ -1,0 +1,271 @@
+"""Unit and scientific-integrity tests for OnlineMNMK and core.py upgrades."""
+
+from __future__ import annotations
+
+import numpy as np
+import lightgbm as lgb
+import xgboost as xgb
+from catboost import CatBoostClassifier
+
+from mnmk import OnlineMNMK, TreeKernelNewton, binary_logloss, exact_local_irls_step, sigmoid
+from tree_kernel_newton.core import predict_base_value
+
+
+def _make_synthetic_binary(n: int = 3000, seed: int = 42):
+    rng = np.random.default_rng(seed)
+    X = rng.normal(0.0, 1.0, (n, 8)).astype(np.float32)
+    logits = 2.2 * X[:, 0] - 1.8 * X[:, 1] + 1.5 * X[:, 2] * X[:, 3]
+    y = rng.binomial(1, sigmoid(logits)).astype(np.float64)
+    return X, y, logits
+
+
+def _fit_lgb_binary(X: np.ndarray, y: np.ndarray, seed: int = 42) -> lgb.Booster:
+    dtr = lgb.Dataset(X, label=y, free_raw_data=False)
+    params = {
+        "objective": "binary",
+        "metric": "binary_logloss",
+        "learning_rate": 0.05,
+        "num_leaves": 31,
+        "min_data_in_leaf": 20,
+        "verbose": -1,
+        "seed": seed,
+        "num_threads": 4,
+    }
+    return lgb.train(params, dtr, num_boost_round=120)
+
+
+def _fit_lgb_reg(X: np.ndarray, y: np.ndarray, seed: int = 42) -> lgb.Booster:
+    dtr = lgb.Dataset(X, label=y, free_raw_data=False)
+    params = {
+        "objective": "regression",
+        "metric": "rmse",
+        "learning_rate": 0.05,
+        "num_leaves": 31,
+        "min_data_in_leaf": 20,
+        "verbose": -1,
+        "seed": seed,
+        "num_threads": 4,
+    }
+    return lgb.train(params, dtr, num_boost_round=120)
+
+
+def test_exact_local_irls_beats_one_step_on_confident_flip():
+    """Exact 4-step IRLS must overcome confident-margin Hessian collapse where 1-step stalls."""
+    # 20 neighbors all originally predicted with confident margin m = -5.0 (p ~ 0.0067)
+    # After abrupt localized flip, true label is y = 1.0 for all neighbors.
+    W = np.ones((1, 20), dtype=np.float64)
+    y_nb = np.ones((1, 20), dtype=np.float64)
+    m_nb = np.full((1, 20), -5.0, dtype=np.float64)
+
+    r_1step = exact_local_irls_step(W, y_nb, m_nb, lam=1.0, n_iter=1)[0]
+    r_4step = exact_local_irls_step(W, y_nb, m_nb, lam=1.0, n_iter=4)[0]
+
+    p_1step = float(sigmoid(np.array([-5.0 + r_1step]))[0])
+    p_4step = float(sigmoid(np.array([-5.0 + r_4step]))[0])
+    assert p_4step > 0.70, f"Exact IRLS failed to flip confident wrong margin: p={p_4step:.4f}"
+    assert p_4step > p_1step + 0.30, f"Expected 4-step ({p_4step:.4f}) >> 1-step ({p_1step:.4f})"
+
+
+def test_stationary_zero_drift_safety():
+    """On stationary IID stream, OnlineMNMK must not meaningfully degrade frozen base model."""
+    X_all, y_all, _ = _make_synthetic_binary(n=3500, seed=101)
+    X_tr, y_tr = X_all[:1500], y_all[:1500]
+    X_st, y_st = X_all[1500:], y_all[1500:]
+
+    model = _fit_lgb_binary(X_tr, y_tr, seed=101)
+    online = OnlineMNMK(model, X_tr, task="binary", window_size=2000, seed=42)
+
+    preds_on, preds_base = [], []
+    bs = 200
+    for s in range(0, len(X_st), bs):
+        xb, yb = X_st[s : s + bs], y_st[s : s + bs]
+        p_on, diag = online.predict_with_diagnostics(xb)
+        preds_on.append(p_on)
+        preds_base.append(diag["base_pred"])
+        online.update(xb, yb, expert_preds=diag["expert_preds"])
+
+    p_on_all = np.concatenate(preds_on)
+    p_base_all = np.concatenate(preds_base)
+    ll_base = binary_logloss(y_st, p_base_all)
+    ll_on = binary_logloss(y_st, p_on_all)
+    assert ll_on <= ll_base + 0.015, f"Stationary harm detected: online={ll_on:.4f} vs base={ll_base:.4f}"
+
+
+def test_abrupt_localized_slice_drift_recovery():
+    """OnlineMNMK must surgically repair a drifted 20% slice without harming the intact 80%."""
+    rng = np.random.default_rng(7)
+    X_tr, y_tr, _ = _make_synthetic_binary(n=2000, seed=7)
+    model = _fit_lgb_binary(X_tr, y_tr, seed=7)
+
+    # Case A: Localized additive shift on 20% slice (base model intact on 80%)
+    online = OnlineMNMK(model, X_tr, task="binary", window_size=3000, seed=42)
+    X_st, _, logits_st = _make_synthetic_binary(n=2400, seed=77)
+    slice_mask = (X_st[:, 0] > 0.6) & (X_st[:, 1] < 0.5)
+    drifted_logits = np.where(slice_mask, logits_st - 4.5, logits_st)
+    y_st = rng.binomial(1, sigmoid(drifted_logits)).astype(np.float64)
+
+    preds_on, preds_base, preds_glob = [], [], []
+    bs = 150
+    for s in range(0, len(X_st), bs):
+        xb, yb = X_st[s : s + bs], y_st[s : s + bs]
+        p_on, diag = online.predict_with_diagnostics(xb)
+        preds_on.append(p_on)
+        preds_base.append(diag["base_pred"])
+        preds_glob.append(diag["expert_preds"][1])  # global_fast
+        online.update(xb, yb, expert_preds=diag["expert_preds"])
+
+    p_on = np.concatenate(preds_on)
+    p_base = np.concatenate(preds_base)
+    p_glob = np.concatenate(preds_glob)
+
+    sl = slice(600, len(y_st))
+    ll_base = binary_logloss(y_st[sl], p_base[sl])
+    ll_glob = binary_logloss(y_st[sl], p_glob[sl])
+    ll_on = binary_logloss(y_st[sl], p_on[sl])
+    assert ll_on < ll_base - 0.10, f"Failed to repair localized drift: online={ll_on:.4f} vs base={ll_base:.4f}"
+    assert ll_on < ll_glob - 0.03, f"Failed to beat global recal on localized drift: online={ll_on:.4f} vs glob={ll_glob:.4f}"
+
+    # Verify non-drifted 80% slice wasn't harmed (raw-anchored Pseudo-Huber protects intact region)
+    intact = (~slice_mask)[sl]
+    ll_base_intact = binary_logloss(y_st[sl][intact], p_base[sl][intact])
+    ll_on_intact = binary_logloss(y_st[sl][intact], p_on[sl][intact])
+    ll_glob_intact = binary_logloss(y_st[sl][intact], p_glob[sl][intact])
+    assert ll_on_intact <= ll_base_intact + 0.03, (
+        f"Intact 80% harmed: online={ll_on_intact:.4f} vs base={ll_base_intact:.4f} (global={ll_glob_intact:.4f})"
+    )
+    assert ll_on_intact < ll_glob_intact
+
+    # Verify multi-horizon SafeBayes BMA shifted mass onto local experts
+    w = online.report_weights()
+    local_mass = sum(val for name, val in w.items() if name.startswith("local_"))
+    assert local_mass > 0.60, f"Expected local experts to dominate under localized drift, got {w}"
+
+
+def test_delayed_feedback_eviction_and_rollback():
+    """Verify delayed labels, selective unlearning via evict(), and instant disable()/enable() rollback."""
+    rng = np.random.default_rng(19)
+    X_tr, y_tr, _ = _make_synthetic_binary(n=1200, seed=19)
+    model = _fit_lgb_binary(X_tr, y_tr, seed=19)
+    online = OnlineMNMK(model, X_tr, task="binary", window_size=1000, seed=42)
+
+    X_st, _, logits_st = _make_synthetic_binary(n=900, seed=29)
+    y_st = rng.binomial(1, sigmoid(-logits_st)).astype(np.float64)  # full inversion
+
+    # Delayed feedback by 1 batch + out-of-order timestamps
+    pending = []
+    bs = 150
+    all_ids = []
+    for bi, s in enumerate(range(0, len(X_st), bs)):
+        xb, yb = X_st[s : s + bs], y_st[s : s + bs]
+        t_q = np.arange(s, s + len(xb), dtype=np.float64)
+        p_on, diag = online.predict_with_diagnostics(xb, t=t_q)
+        assert np.all(np.isfinite(p_on))
+        pending.append((xb, yb, t_q, diag["expert_preds"]))
+        if len(pending) > 1:
+            px, py, pt, pep = pending.pop(0)
+            ids = online.update(px, py, t=pt, expert_preds=pep)
+            all_ids.append(ids)
+
+    assert online.n_stored == sum(len(a) for a in all_ids)
+    # Instant rollback must match frozen model to machine precision
+    X_probe = X_st[:50]
+    p_active = online.predict_proba(X_probe)[:, 1]
+    online.disable()
+    p_disabled = online.predict_proba(X_probe)[:, 1]
+    p_frozen = sigmoid(predict_base_value(model, X_probe, task="binary"))
+    assert np.allclose(p_disabled, p_frozen, atol=1e-12)
+    assert not np.allclose(p_active, p_frozen, atol=1e-2)
+    online.enable()
+
+    # Selective unlearning: evict all stored IDs -> predictions revert to frozen base
+    flat_ids = np.concatenate(all_ids)
+    n_removed = online.evict(flat_ids)
+    assert n_removed == len(flat_ids)
+    assert online.n_stored == 0
+    p_after_evict = online.predict_proba(X_probe)[:, 1]
+    assert np.allclose(p_after_evict, p_frozen, atol=1e-6)
+
+
+def test_catboost_and_xgboost_model_agnostic():
+    """OnlineMNMK must natively support frozen CatBoost and XGBoost models."""
+    X_tr, y_tr, _ = _make_synthetic_binary(n=1000, seed=55)
+    X_st, y_st, _ = _make_synthetic_binary(n=400, seed=56)
+
+    cb = CatBoostClassifier(
+        iterations=80, depth=5, learning_rate=0.08, random_seed=55,
+        verbose=False, allow_writing_files=False, thread_count=4,
+    )
+    cb.fit(X_tr, y_tr)
+
+    xm = xgb.XGBClassifier(
+        n_estimators=80, max_depth=5, learning_rate=0.08, random_state=55,
+        n_jobs=4, eval_metric="logloss",
+    )
+    xm.fit(X_tr, y_tr)
+
+    for base in (cb, xm):
+        om = OnlineMNMK(base, X_tr, task="binary", window_size=500, seed=42)
+        p1, d1 = om.predict_with_diagnostics(X_st[:200])
+        assert p1.shape == (200,) and np.all(np.isfinite(p1))
+        om.update(X_st[:200], 1.0 - y_st[:200], expert_preds=d1["expert_preds"])
+        p2 = om.predict_proba(X_st[200:])
+        assert p2.shape == (200, 2) and np.allclose(p2.sum(axis=1), 1.0)
+        assert np.all(np.isfinite(p2))
+
+
+def test_regression_localized_drift_recovery():
+    """OnlineMNMK with task='regression' must recover localized target drift."""
+    rng = np.random.default_rng(33)
+    X_tr = rng.normal(0.0, 1.0, (1500, 6)).astype(np.float32)
+    y_tr = 3.0 * X_tr[:, 0] - 2.0 * X_tr[:, 1] + 1.5 * np.sin(X_tr[:, 2]) + rng.normal(0, 0.3, 1500)
+    model = _fit_lgb_reg(X_tr, y_tr, seed=33)
+    online = OnlineMNMK(model, X_tr, task="regression", window_size=2000, seed=42)
+
+    X_st = rng.normal(0.0, 1.0, (1600, 6)).astype(np.float32)
+    y_base_true = 3.0 * X_st[:, 0] - 2.0 * X_st[:, 1] + 1.5 * np.sin(X_st[:, 2])
+    # Localized +5.0 shift on slice X[:, 0] > 0.5
+    drift = np.where(X_st[:, 0] > 0.5, 5.0, 0.0)
+    y_st = y_base_true + drift + rng.normal(0, 0.3, 1600)
+
+    preds_on, preds_base = [], []
+    bs = 100
+    for s in range(0, len(X_st), bs):
+        xb, yb = X_st[s : s + bs], y_st[s : s + bs]
+        p_on, diag = online.predict_with_diagnostics(xb)
+        preds_on.append(p_on)
+        preds_base.append(diag["base_pred"])
+        online.update(xb, yb, expert_preds=diag["expert_preds"])
+
+    p_on = np.concatenate(preds_on)[400:]
+    p_base = np.concatenate(preds_base)[400:]
+    y_eval = y_st[400:]
+    mse_base = float(np.mean((y_eval - p_base) ** 2))
+    mse_on = float(np.mean((y_eval - p_on) ** 2))
+    assert mse_on < mse_base * 0.55, f"Regression drift recovery weak: online MSE={mse_on:.3f} vs base={mse_base:.3f}"
+
+
+def test_core_tree_only_ood_decay():
+    """Fixed OOD decay in core.py must also damp residuals in tree_only mode on far OOD points."""
+    rng = np.random.default_rng(11)
+    X = rng.uniform(-2.0, 2.0, (1200, 3)).astype(np.float32)
+    r = np.sqrt(X[:, 0] ** 2 + X[:, 1] ** 2)
+    y = rng.binomial(1, sigmoid(3.5 * np.sin(3.0 * r))).astype(np.float64)
+
+    # Fit 4-fold LGB
+    idx0, idx1 = rng.permutation(np.where(y == 0)[0]), rng.permutation(np.where(y == 1)[0])
+    c0, c1 = np.array_split(idx0, 4), np.array_split(idx1, 4)
+    folds = [np.sort(np.concatenate([c0[k], c1[k]])) for k in range(4)]
+    oof_m0 = np.zeros(len(y), dtype=np.float64)
+    models = []
+    for k in range(4):
+        itr = np.concatenate([folds[j] for j in range(4) if j != k])
+        va = folds[k]
+        gm = _fit_lgb_binary(X[itr], y[itr], seed=42 + k)
+        oof_m0[va] = gm.predict(X[va], raw_score=True)
+        models.append(gm)
+
+    tkn = TreeKernelNewton(kernel_mode="tree_only", seed=42).fit(X, y, models, folds, oof_m0)
+    if tkn.active_:
+        X_ood = np.full((10, 3), 1e4, dtype=np.float32)
+        r_ood = tkn.predict_residual(X_ood)
+        assert np.max(np.abs(r_ood)) < 1e-3

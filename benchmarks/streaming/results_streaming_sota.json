@@ -1,0 +1,733 @@
+{
+  "suite_a_main_streams": {
+    "electricity": {
+      "meta": {
+        "n_eval": 36250,
+        "d": 8,
+        "regime": "Real market temporal + seasonal drift (NSW 30-min)"
+      },
+      "methods": {
+        "Frozen LGBM": {
+          "ll": 0.6375,
+          "auc": 0.7828,
+          "ms_per_row": 0.001
+        },
+        "Online Global Recal": {
+          "ll": 0.4994,
+          "auc": 0.8307,
+          "ms_per_row": 0.002
+        },
+        "LGBM.refit (every b)": {
+          "ll": 0.4911,
+          "auc": 0.8327,
+          "ms_per_row": 0.016
+        },
+        "Wt-Retrain (every 10b)": {
+          "ll": 0.7753,
+          "auc": 0.7467,
+          "ms_per_row": 0.011
+        },
+        "River ARF (SOTA stream)": {
+          "ll": 0.4841,
+          "auc": 0.8461,
+          "ms_per_row": 0.061
+        },
+        "OnlineMNMK (Frozen)": {
+          "ll": 0.4614,
+          "auc": 0.8597,
+          "ms_per_row": 0.369
+        },
+        "Wt-Retrain + OnlineMNMK": {
+          "ll": 0.4745,
+          "auc": 0.8515,
+          "ms_per_row": 0.162
+        }
+      }
+    },
+    "airlines": {
+      "meta": {
+        "n_eval": 32000,
+        "d": 7,
+        "regime": "Real flight delay chronological stream (40k)"
+      },
+      "methods": {
+        "Frozen LGBM": {
+          "ll": 0.6144,
+          "auc": 0.6915,
+          "ms_per_row": 0.001
+        },
+        "Online Global Recal": {
+          "ll": 0.5814,
+          "auc": 0.7117,
+          "ms_per_row": 0.002
+        },
+        "LGBM.refit (every b)": {
+          "ll": 0.5809,
+          "auc": 0.7093,
+          "ms_per_row": 0.018
+        },
+        "Wt-Retrain (every 10b)": {
+          "ll": 0.6025,
+          "auc": 0.6844,
+          "ms_per_row": 0.01
+        },
+        "River ARF (SOTA stream)": {
+          "ll": 0.5932,
+          "auc": 0.6958,
+          "ms_per_row": 0.059
+        },
+        "OnlineMNMK (Frozen)": {
+          "ll": 0.5738,
+          "auc": 0.7234,
+          "ms_per_row": 0.313
+        },
+        "Wt-Retrain + OnlineMNMK": {
+          "ll": 0.5737,
+          "auc": 0.7211,
+          "ms_per_row": 0.153
+        }
+      }
+    },
+    "bank_marketing": {
+      "meta": {
+        "n_eval": 36169,
+        "d": 16,
+        "regime": "Real macroeconomic crisis drift (2008-2010)"
+      },
+      "methods": {
+        "Frozen LGBM": {
+          "ll": 0.562,
+          "auc": 0.7283,
+          "ms_per_row": 0.001
+        },
+        "Online Global Recal": {
+          "ll": 0.2664,
+          "auc": 0.8891,
+          "ms_per_row": 0.002
+        },
+        "LGBM.refit (every b)": {
+          "ll": 0.2674,
+          "auc": 0.8891,
+          "ms_per_row": 0.02
+        },
+        "Wt-Retrain (every 10b)": {
+          "ll": 0.3088,
+          "auc": 0.8617,
+          "ms_per_row": 0.021
+        },
+        "River ARF (SOTA stream)": {
+          "ll": 0.2738,
+          "auc": 0.8772,
+          "ms_per_row": 0.076
+        },
+        "OnlineMNMK (Frozen)": {
+          "ll": 0.2521,
+          "auc": 0.9034,
+          "ms_per_row": 0.261
+        },
+        "Wt-Retrain + OnlineMNMK": {
+          "ll": 0.2447,
+          "auc": 0.9104,
+          "ms_per_row": 0.184
+        }
+      }
+    },
+    "insects_abrupt": {
+      "meta": {
+        "n_eval": 42279,
+        "d": 33,
+        "regime": "Real optical-sensor abrupt temperature drift (USP)"
+      },
+      "methods": {
+        "Frozen LGBM": {
+          "ll": 0.7141,
+          "auc": 0.7745,
+          "ms_per_row": 0.001
+        },
+        "Online Global Recal": {
+          "ll": 0.475,
+          "auc": 0.8559,
+          "ms_per_row": 0.002
+        },
+        "LGBM.refit (every b)": {
+          "ll": 0.4089,
+          "auc": 0.8973,
+          "ms_per_row": 0.028
+        },
+        "Wt-Retrain (every 10b)": {
+          "ll": 0.6479,
+          "auc": 0.7696,
+          "ms_per_row": 0.028
+        },
+        "River ARF (SOTA stream)": {
+          "ll": 0.3907,
+          "auc": 0.9068,
+          "ms_per_row": 0.087
+        },
+        "OnlineMNMK (Frozen)": {
+          "ll": 0.3959,
+          "auc": 0.9041,
+          "ms_per_row": 0.347
+        },
+        "Wt-Retrain + OnlineMNMK": {
+          "ll": 0.389,
+          "auc": 0.9066,
+          "ms_per_row": 0.203
+        }
+      }
+    },
+    "insects_gradual": {
+      "meta": {
+        "n_eval": 19320,
+        "d": 33,
+        "regime": "Real optical-sensor gradual temperature drift (USP)"
+      },
+      "methods": {
+        "Frozen LGBM": {
+          "ll": 0.8896,
+          "auc": 0.6482,
+          "ms_per_row": 0.001
+        },
+        "Online Global Recal": {
+          "ll": 0.5483,
+          "auc": 0.7565,
+          "ms_per_row": 0.002
+        },
+        "LGBM.refit (every b)": {
+          "ll": 0.4652,
+          "auc": 0.874,
+          "ms_per_row": 0.019
+        },
+        "Wt-Retrain (every 10b)": {
+          "ll": 0.5783,
+          "auc": 0.8005,
+          "ms_per_row": 0.027
+        },
+        "River ARF (SOTA stream)": {
+          "ll": 0.3818,
+          "auc": 0.9098,
+          "ms_per_row": 0.076
+        },
+        "OnlineMNMK (Frozen)": {
+          "ll": 0.4295,
+          "auc": 0.8953,
+          "ms_per_row": 0.356
+        },
+        "Wt-Retrain + OnlineMNMK": {
+          "ll": 0.3909,
+          "auc": 0.9041,
+          "ms_per_row": 0.221
+        }
+      }
+    },
+    "covertype": {
+      "meta": {
+        "n_eval": 32000,
+        "d": 54,
+        "regime": "Spatial/elevation forest transect drift (40k)"
+      },
+      "methods": {
+        "Frozen LGBM": {
+          "ll": 0.6276,
+          "auc": 0.8305,
+          "ms_per_row": 0.0
+        },
+        "Online Global Recal": {
+          "ll": 0.4247,
+          "auc": 0.8347,
+          "ms_per_row": 0.002
+        },
+        "LGBM.refit (every b)": {
+          "ll": 0.3997,
+          "auc": 0.9099,
+          "ms_per_row": 0.015
+        },
+        "Wt-Retrain (every 10b)": {
+          "ll": 0.3996,
+          "auc": 0.8793,
+          "ms_per_row": 0.022
+        },
+        "River ARF (SOTA stream)": {
+          "ll": 0.402,
+          "auc": 0.8982,
+          "ms_per_row": 0.085
+        },
+        "OnlineMNMK (Frozen)": {
+          "ll": 0.2753,
+          "auc": 0.9624,
+          "ms_per_row": 0.359
+        },
+        "Wt-Retrain + OnlineMNMK": {
+          "ll": 0.2495,
+          "auc": 0.9604,
+          "ms_per_row": 0.215
+        }
+      }
+    },
+    "churn_burst": {
+      "meta": {
+        "n_eval": 3750,
+        "d": 19,
+        "regime": "Localized 20%-slice abrupt burst drift"
+      },
+      "methods": {
+        "Frozen LGBM": {
+          "ll": 0.5761,
+          "auc": 0.7454,
+          "ms_per_row": 0.002
+        },
+        "Online Global Recal": {
+          "ll": 0.4446,
+          "auc": 0.7676,
+          "ms_per_row": 0.002
+        },
+        "LGBM.refit (every b)": {
+          "ll": 0.4318,
+          "auc": 0.7926,
+          "ms_per_row": 0.036
+        },
+        "Wt-Retrain (every 10b)": {
+          "ll": 0.5202,
+          "auc": 0.7325,
+          "ms_per_row": 0.018
+        },
+        "River ARF (SOTA stream)": {
+          "ll": 0.4225,
+          "auc": 0.8192,
+          "ms_per_row": 0.066
+        },
+        "OnlineMNMK (Frozen)": {
+          "ll": 0.4181,
+          "auc": 0.806,
+          "ms_per_row": 0.314
+        },
+        "Wt-Retrain + OnlineMNMK": {
+          "ll": 0.3897,
+          "auc": 0.8367,
+          "ms_per_row": 0.178
+        }
+      }
+    },
+    "house_16H_stationary": {
+      "meta": {
+        "n_eval": 18228,
+        "d": 16,
+        "regime": "Zero-drift stationary control (16 feats)"
+      },
+      "methods": {
+        "Frozen LGBM": {
+          "ll": 0.2547,
+          "auc": 0.951,
+          "ms_per_row": 0.001
+        },
+        "Online Global Recal": {
+          "ll": 0.2551,
+          "auc": 0.9507,
+          "ms_per_row": 0.002
+        },
+        "LGBM.refit (every b)": {
+          "ll": 0.281,
+          "auc": 0.9425,
+          "ms_per_row": 0.026
+        },
+        "Wt-Retrain (every 10b)": {
+          "ll": 0.2646,
+          "auc": 0.9467,
+          "ms_per_row": 0.032
+        },
+        "River ARF (SOTA stream)": {
+          "ll": 0.3433,
+          "auc": 0.9225,
+          "ms_per_row": 0.068
+        },
+        "OnlineMNMK (Frozen)": {
+          "ll": 0.2532,
+          "auc": 0.9514,
+          "ms_per_row": 0.384
+        },
+        "Wt-Retrain + OnlineMNMK": {
+          "ll": 0.261,
+          "auc": 0.9485,
+          "ms_per_row": 0.235
+        }
+      }
+    },
+    "nomao_stationary": {
+      "meta": {
+        "n_eval": 27572,
+        "d": 118,
+        "regime": "Zero-drift high-dim stationary control (118 feats)"
+      },
+      "methods": {
+        "Frozen LGBM": {
+          "ll": 0.0956,
+          "auc": 0.9932,
+          "ms_per_row": 0.002
+        },
+        "Online Global Recal": {
+          "ll": 0.0962,
+          "auc": 0.9931,
+          "ms_per_row": 0.002
+        },
+        "LGBM.refit (every b)": {
+          "ll": 0.1262,
+          "auc": 0.989,
+          "ms_per_row": 0.037
+        },
+        "Wt-Retrain (every 10b)": {
+          "ll": 0.1089,
+          "auc": 0.9908,
+          "ms_per_row": 0.087
+        },
+        "River ARF (SOTA stream)": {
+          "ll": 0.173,
+          "auc": 0.9833,
+          "ms_per_row": 0.122
+        },
+        "OnlineMNMK (Frozen)": {
+          "ll": 0.0941,
+          "auc": 0.9934,
+          "ms_per_row": 0.432
+        },
+        "Wt-Retrain + OnlineMNMK": {
+          "ll": 0.1055,
+          "auc": 0.9915,
+          "ms_per_row": 0.354
+        }
+      }
+    }
+  },
+  "suite_b_model_agnostic": {
+    "electricity": {
+      "LightGBM": {
+        "frozen_ll": 0.6375,
+        "frozen_auc": 0.7828,
+        "global_ll": 0.5019,
+        "global_auc": 0.8285,
+        "online_mnmk_ll": 0.4614,
+        "online_mnmk_auc": 0.8597,
+        "ms_per_row": 0.369
+      },
+      "CatBoost": {
+        "frozen_ll": 0.7008,
+        "frozen_auc": 0.7766,
+        "global_ll": 0.4969,
+        "global_auc": 0.8315,
+        "online_mnmk_ll": 0.4667,
+        "online_mnmk_auc": 0.8573,
+        "ms_per_row": 0.188
+      },
+      "XGBoost": {
+        "frozen_ll": 0.6227,
+        "frozen_auc": 0.7919,
+        "global_ll": 0.4946,
+        "global_auc": 0.8352,
+        "online_mnmk_ll": 0.4632,
+        "online_mnmk_auc": 0.8592,
+        "ms_per_row": 0.341
+      }
+    },
+    "bank_marketing": {
+      "LightGBM": {
+        "frozen_ll": 0.562,
+        "frozen_auc": 0.7283,
+        "global_ll": 0.2702,
+        "global_auc": 0.8858,
+        "online_mnmk_ll": 0.2521,
+        "online_mnmk_auc": 0.9034,
+        "ms_per_row": 0.376
+      },
+      "CatBoost": {
+        "frozen_ll": 0.5472,
+        "frozen_auc": 0.7712,
+        "global_ll": 0.2659,
+        "global_auc": 0.8911,
+        "online_mnmk_ll": 0.2503,
+        "online_mnmk_auc": 0.9063,
+        "ms_per_row": 0.198
+      },
+      "XGBoost": {
+        "frozen_ll": 0.5813,
+        "frozen_auc": 0.7438,
+        "global_ll": 0.2707,
+        "global_auc": 0.8854,
+        "online_mnmk_ll": 0.2518,
+        "online_mnmk_auc": 0.9046,
+        "ms_per_row": 0.338
+      }
+    },
+    "insects_abrupt": {
+      "LightGBM": {
+        "frozen_ll": 0.7141,
+        "frozen_auc": 0.7745,
+        "global_ll": 0.4878,
+        "global_auc": 0.8445,
+        "online_mnmk_ll": 0.3959,
+        "online_mnmk_auc": 0.9041,
+        "ms_per_row": 0.41
+      },
+      "CatBoost": {
+        "frozen_ll": 0.7031,
+        "frozen_auc": 0.774,
+        "global_ll": 0.4876,
+        "global_auc": 0.8458,
+        "online_mnmk_ll": 0.3955,
+        "online_mnmk_auc": 0.9045,
+        "ms_per_row": 0.294
+      },
+      "XGBoost": {
+        "frozen_ll": 0.722,
+        "frozen_auc": 0.7755,
+        "global_ll": 0.4874,
+        "global_auc": 0.845,
+        "online_mnmk_ll": 0.3934,
+        "online_mnmk_auc": 0.9055,
+        "ms_per_row": 0.381
+      }
+    },
+    "house_16H_stationary": {
+      "LightGBM": {
+        "frozen_ll": 0.2547,
+        "frozen_auc": 0.951,
+        "global_ll": 0.2549,
+        "global_auc": 0.9508,
+        "online_mnmk_ll": 0.2532,
+        "online_mnmk_auc": 0.9514,
+        "ms_per_row": 0.385
+      },
+      "CatBoost": {
+        "frozen_ll": 0.258,
+        "frozen_auc": 0.9495,
+        "global_ll": 0.2577,
+        "global_auc": 0.9492,
+        "online_mnmk_ll": 0.2561,
+        "online_mnmk_auc": 0.9499,
+        "ms_per_row": 0.274
+      },
+      "XGBoost": {
+        "frozen_ll": 0.2566,
+        "frozen_auc": 0.9502,
+        "global_ll": 0.2568,
+        "global_auc": 0.95,
+        "online_mnmk_ll": 0.2551,
+        "online_mnmk_auc": 0.9507,
+        "ms_per_row": 0.339
+      }
+    }
+  },
+  "suite_c_delayed_feedback": {
+    "electricity": {
+      "0": {
+        "frozen_ll": 0.6375,
+        "global_ll": 0.4925,
+        "refit_ll": 0.5016,
+        "online_mnmk_ll": 0.438
+      },
+      "50": {
+        "frozen_ll": 0.6375,
+        "global_ll": 0.5015,
+        "refit_ll": 0.5259,
+        "online_mnmk_ll": 0.4622
+      },
+      "250": {
+        "frozen_ll": 0.6375,
+        "global_ll": 0.5076,
+        "refit_ll": 0.5196,
+        "online_mnmk_ll": 0.477
+      },
+      "1000": {
+        "frozen_ll": 0.6375,
+        "global_ll": 0.5442,
+        "refit_ll": 0.5585,
+        "online_mnmk_ll": 0.5248
+      },
+      "2500": {
+        "frozen_ll": 0.6375,
+        "global_ll": 0.5916,
+        "refit_ll": 0.5662,
+        "online_mnmk_ll": 0.5621
+      }
+    },
+    "bank_marketing": {
+      "0": {
+        "frozen_ll": 0.562,
+        "global_ll": 0.2635,
+        "refit_ll": 0.2759,
+        "online_mnmk_ll": 0.2423
+      },
+      "50": {
+        "frozen_ll": 0.562,
+        "global_ll": 0.2677,
+        "refit_ll": 0.2798,
+        "online_mnmk_ll": 0.2498
+      },
+      "250": {
+        "frozen_ll": 0.562,
+        "global_ll": 0.2778,
+        "refit_ll": 0.2892,
+        "online_mnmk_ll": 0.2638
+      },
+      "1000": {
+        "frozen_ll": 0.562,
+        "global_ll": 0.2981,
+        "refit_ll": 0.3063,
+        "online_mnmk_ll": 0.2961
+      },
+      "2500": {
+        "frozen_ll": 0.562,
+        "global_ll": 0.3365,
+        "refit_ll": 0.3135,
+        "online_mnmk_ll": 0.3478
+      }
+    }
+  },
+  "suite_d_ablation": {
+    "electricity": {
+      "1. Frozen Base": {
+        "ll": 0.6375,
+        "auc": 0.7828
+      },
+      "2. Global Recal Only": {
+        "ll": 0.5004,
+        "auc": 0.8273
+      },
+      "3. 1-Step Local Newton (naive)": {
+        "ll": 0.4852,
+        "auc": 0.8457
+      },
+      "4. L2 Exact IRLS + Untempered BMA": {
+        "ll": 0.4854,
+        "auc": 0.8466
+      },
+      "5. Full OnlineMNMK (Huber+Dual+SafeBayes)": {
+        "ll": 0.4622,
+        "auc": 0.8595
+      }
+    },
+    "bank_marketing": {
+      "1. Frozen Base": {
+        "ll": 0.562,
+        "auc": 0.7283
+      },
+      "2. Global Recal Only": {
+        "ll": 0.2624,
+        "auc": 0.8934
+      },
+      "3. 1-Step Local Newton (naive)": {
+        "ll": 0.252,
+        "auc": 0.9032
+      },
+      "4. L2 Exact IRLS + Untempered BMA": {
+        "ll": 0.2521,
+        "auc": 0.9032
+      },
+      "5. Full OnlineMNMK (Huber+Dual+SafeBayes)": {
+        "ll": 0.2521,
+        "auc": 0.9034
+      }
+    },
+    "insects_abrupt": {
+      "1. Frozen Base": {
+        "ll": 0.7141,
+        "auc": 0.7745
+      },
+      "2. Global Recal Only": {
+        "ll": 0.4587,
+        "auc": 0.8634
+      },
+      "3. 1-Step Local Newton (naive)": {
+        "ll": 0.401,
+        "auc": 0.9015
+      },
+      "4. L2 Exact IRLS + Untempered BMA": {
+        "ll": 0.4013,
+        "auc": 0.9011
+      },
+      "5. Full OnlineMNMK (Huber+Dual+SafeBayes)": {
+        "ll": 0.3959,
+        "auc": 0.9041
+      }
+    },
+    "churn_burst": {
+      "1. Frozen Base": {
+        "ll": 0.5761,
+        "auc": 0.7454
+      },
+      "2. Global Recal Only": {
+        "ll": 0.4369,
+        "auc": 0.7829
+      },
+      "3. 1-Step Local Newton (naive)": {
+        "ll": 0.4153,
+        "auc": 0.8099
+      },
+      "4. L2 Exact IRLS + Untempered BMA": {
+        "ll": 0.4155,
+        "auc": 0.8096
+      },
+      "5. Full OnlineMNMK (Huber+Dual+SafeBayes)": {
+        "ll": 0.4181,
+        "auc": 0.806
+      }
+    },
+    "house_16H_stationary": {
+      "1. Frozen Base": {
+        "ll": 0.2547,
+        "auc": 0.951
+      },
+      "2. Global Recal Only": {
+        "ll": 0.2549,
+        "auc": 0.9508
+      },
+      "3. 1-Step Local Newton (naive)": {
+        "ll": 0.2534,
+        "auc": 0.9513
+      },
+      "4. L2 Exact IRLS + Untempered BMA": {
+        "ll": 0.2534,
+        "auc": 0.9513
+      },
+      "5. Full OnlineMNMK (Huber+Dual+SafeBayes)": {
+        "ll": 0.2532,
+        "auc": 0.9514
+      }
+    }
+  },
+  "suite_e_regression_drift": {
+    "meta": {
+      "name": "bike_sharing_demand",
+      "regime": "Real hourly demand growth + seasonal drift (2011 -> 2012)",
+      "n_total": 17379,
+      "n_features": 12,
+      "y_std": 181.38,
+      "n_eval": 13035
+    },
+    "methods": {
+      "Frozen LGBM-Reg": {
+        "rmse": 116.374,
+        "mae": 77.397,
+        "ms_per_row": 0.0
+      },
+      "Global Linear Recal": {
+        "rmse": 66.271,
+        "mae": 43.015,
+        "ms_per_row": 0.0
+      },
+      "Wt-Retrain (every 10b)": {
+        "rmse": 85.459,
+        "mae": 53.683,
+        "ms_per_row": 0.038
+      },
+      "River ARF-Reg": {
+        "rmse": 128.264,
+        "mae": 88.035,
+        "ms_per_row": 1.1049
+      },
+      "OnlineMNMK-Reg (Frozen)": {
+        "rmse": 58.288,
+        "mae": 35.929,
+        "ms_per_row": 0.2025
+      }
+    }
+  }
+}

@@ -130,7 +130,7 @@ def extract_feature_gain(model: Any, p: int) -> np.ndarray:
 
 
 def predict_raw_margin(model: Any, X: np.ndarray, cat_features: list[int] | None = None) -> np.ndarray:
-    """Predict raw log-odds margin from LightGBM, CatBoost, or XGBoost."""
+    """Predict raw log-odds margin from LightGBM, CatBoost, XGBoost, or sklearn ensembles."""
     mod_name = type(model).__module__
     if "lightgbm" in mod_name:
         booster = model.booster_ if hasattr(model, "booster_") else model
@@ -138,48 +138,122 @@ def predict_raw_margin(model: Any, X: np.ndarray, cat_features: list[int] | None
     if "catboost" in mod_name:
         import pandas as pd
 
+        X_in: Any = X
         if cat_features:
             Xdf = pd.DataFrame(X)
             for c in cat_features:
                 Xdf[c] = Xdf[c].astype(int)
-            p = np.clip(model.predict_proba(Xdf)[:, 1], 1e-6, 1.0 - 1e-6)
-        else:
-            p = np.clip(model.predict_proba(X)[:, 1], 1e-6, 1.0 - 1e-6)
-        return np.log(p / (1.0 - p))
+            X_in = Xdf
+        try:
+            raw = np.asarray(model.predict(X_in, prediction_type="RawFormulaVal"), dtype=np.float64)
+            return raw.ravel()
+        except Exception:
+            p = np.clip(model.predict_proba(X_in)[:, 1], 1e-6, 1.0 - 1e-6)
+            return np.log(p / (1.0 - p))
     if "xgboost" in mod_name:
         import xgboost as xgb
 
-        if hasattr(model, "predict_proba"):
-            p = np.clip(model.predict_proba(X)[:, 1], 1e-6, 1.0 - 1e-6)
-            return np.log(p / (1.0 - p))
-        return np.asarray(model.predict(xgb.DMatrix(X), output_margin=True), dtype=np.float64)
+        if hasattr(model, "get_booster"):
+            try:
+                return np.asarray(model.predict(X, output_margin=True), dtype=np.float64).ravel()
+            except TypeError:
+                return np.asarray(model.get_booster().predict(xgb.DMatrix(X), output_margin=True), dtype=np.float64).ravel()
+        return np.asarray(model.predict(xgb.DMatrix(X), output_margin=True), dtype=np.float64).ravel()
+    if hasattr(model, "decision_function"):
+        try:
+            return np.asarray(model.decision_function(X), dtype=np.float64).ravel()
+        except Exception:
+            pass
     p = np.clip(model.predict_proba(X)[:, 1], 1e-6, 1.0 - 1e-6)
     return np.log(p / (1.0 - p))
 
 
+def predict_base_value(
+    model: Any,
+    X: np.ndarray,
+    cat_features: list[int] | None = None,
+    task: str = "binary",
+) -> np.ndarray:
+    """Predict raw base output: log-odds margin for `task='binary'`, or scalar prediction for `task='regression'`."""
+    if task == "binary":
+        return predict_raw_margin(model, X, cat_features=cat_features)
+    mod_name = type(model).__module__
+    if "lightgbm" in mod_name:
+        booster = model.booster_ if hasattr(model, "booster_") else model
+        return np.asarray(booster.predict(X), dtype=np.float64).ravel()
+    if "catboost" in mod_name:
+        import pandas as pd
+
+        if cat_features:
+            Xdf = pd.DataFrame(X)
+            for c in cat_features:
+                Xdf[c] = Xdf[c].astype(int)
+            return np.asarray(model.predict(Xdf), dtype=np.float64).ravel()
+        return np.asarray(model.predict(X), dtype=np.float64).ravel()
+    if "xgboost" in mod_name:
+        import xgboost as xgb
+
+        if hasattr(model, "get_booster"):
+            return np.asarray(model.predict(X), dtype=np.float64).ravel()
+        return np.asarray(model.predict(xgb.DMatrix(X)), dtype=np.float64).ravel()
+    return np.asarray(model.predict(X), dtype=np.float64).ravel()
+
+
+class CachedLeafEmbedder:
+    """Reusable Johnson-Lindenstrauss Rademacher leaf embedder with cached projection matrix R.
+
+    Eliminates redundant reference re-embedding at inference time and supports optional
+    inverse-sqrt leaf-size weighting (RF-GAP / TREX style) and unseen leaf headroom.
+    """
+
+    def __init__(
+        self,
+        lf_init: np.ndarray,
+        n_proj: int = 96,
+        seed: int = 42,
+        headroom: int = 0,
+        use_inv_leaf_size: bool = False,
+    ):
+        rng = np.random.default_rng(seed)
+        _, T = lf_init.shape
+        self.T = T
+        self.n_proj = n_proj
+        self.use_inv_leaf_size = use_inv_leaf_size
+
+        max_per_t = [max(int(lf_init[:, t].max()) + 1 + headroom, 2) for t in range(T)]
+        self.max_per_t = np.array(max_per_t, dtype=np.int32)
+        self.offs = np.cumsum([0] + max_per_t[:-1]).astype(np.int32)
+        self.total_leaves = int(sum(max_per_t))
+
+        R = rng.choice(np.array([-1.0, 1.0], dtype=np.float32), size=(self.total_leaves, n_proj))
+        R *= np.float32(1.0 / math.sqrt(max(n_proj * T, 1)))
+        self.R = R
+
+        if use_inv_leaf_size:
+            flat_ids = (np.clip(lf_init, 0, self.max_per_t[None, :] - 1) + self.offs[None, :]).ravel()
+            counts = np.bincount(flat_ids, minlength=self.total_leaves).astype(np.float32)
+            w = 1.0 / np.sqrt(np.maximum(counts, 1.0))
+            pos = counts > 0
+            w = w / (float(np.mean(w[pos])) + 1e-8) if np.any(pos) else w
+            self.leaf_w: np.ndarray | None = w
+        else:
+            self.leaf_w = None
+
+    def embed(self, lf: np.ndarray) -> np.ndarray:
+        n = lf.shape[0]
+        lf_c = np.clip(lf, 0, self.max_per_t[None, :] - 1)
+        cols = (lf_c + self.offs[None, :]).ravel()
+        rows = np.repeat(np.arange(n, dtype=np.int32), self.T)
+        vals = self.leaf_w[cols] if self.leaf_w is not None else np.ones(len(rows), dtype=np.float32)
+        L_csr = sparse.csr_matrix((vals, (rows, cols)), shape=(n, self.total_leaves))
+        return (L_csr @ self.R).astype(np.float32)
+
+
 def _jl_leaf_embed(leaves_list: list[np.ndarray], n_proj: int = 96, seed: int = 42) -> list[np.ndarray]:
     """Johnson-Lindenstrauss Rademacher projection of sparse leaf indicators into R^{n_proj}."""
-    rng = np.random.default_rng(seed)
     all_lf = np.vstack(leaves_list)
-    _, T = all_lf.shape
-    max_per_t = [int(all_lf[:, t].max()) + 1 for t in range(T)]
-    offs = np.cumsum([0] + max_per_t[:-1])
-    total_leaves = int(sum(max_per_t))
-
-    R = rng.choice(np.array([-1.0, 1.0], dtype=np.float32), size=(total_leaves, n_proj))
-    R *= np.float32(1.0 / math.sqrt(max(n_proj * T, 1)))
-
-    out = []
-    for lf in leaves_list:
-        n = lf.shape[0]
-        cols = (lf + offs[None, :]).ravel()
-        rows = np.repeat(np.arange(n, dtype=np.int32), T)
-        L_csr = sparse.csr_matrix(
-            (np.ones(len(rows), dtype=np.float32), (rows, cols)),
-            shape=(n, total_leaves),
-        )
-        out.append((L_csr @ R).astype(np.float32))
-    return out
+    emb = CachedLeafEmbedder(all_lf, n_proj=n_proj, seed=seed, headroom=0)
+    return [emb.embed(lf) for lf in leaves_list]
 
 
 def _fit_aniso_scaler(X: np.ndarray, num_cols: list[int], gain: np.ndarray):
@@ -309,10 +383,13 @@ def _local_newton_step(
     num = np.sum(W * g_nb, axis=1, dtype=np.float64)
     den = np.sum(W * h_nb, axis=1, dtype=np.float64)
     r = np.clip(num / (den + lam), -3.5, 3.5)
+    d2_min = np.min(np.where(valid, d2, np.float32(1e9)), axis=1).astype(np.float64)
     if isig > 0.0:
         # Smooth OOD safety envelope: identical to 1.0 inside support (min D2 <= 4), decays to 0 far OOD
-        d2_min = np.min(np.where(valid, d2, np.float32(1e9)), axis=1).astype(np.float64)
         r = r * np.exp(-np.maximum(d2_min - 4.0, 0.0))
+    else:
+        # Far-OOD safeguard even in tree_only mode (isig == 0): 1.0 inside/near support (min D2 <= 16), decays on extreme OOD
+        r = r * np.exp(-np.maximum(d2_min - 16.0, 0.0) / 4.0)
     return r
 
 
@@ -515,8 +592,14 @@ class TreeKernelNewton:
         self.Za_ref_ = _apply_aniso_scaler(X, self.full_scaler_)
         if self.active_:
             self.lf_ref_all_ = np.hstack([extract_leaves(m, X, self.cat_features_) for m in base_models])
+            self.leaf_embedder_ = CachedLeafEmbedder(
+                self.lf_ref_all_, n_proj=self.n_proj, seed=self.seed + 99, headroom=4
+            )
+            self.P_ref_ = self.leaf_embedder_.embed(self.lf_ref_all_)
         else:
             self.lf_ref_all_ = None
+            self.leaf_embedder_ = None
+            self.P_ref_ = None
 
         self.report_ = {
             "active": self.active_,
@@ -535,9 +618,9 @@ class TreeKernelNewton:
             return np.zeros(X.shape[0], dtype=np.float64)
         Za_te = _apply_aniso_scaler(X, self.full_scaler_)
         lf_te = np.hstack([extract_leaves(m, X, self.cat_features_) for m in self.base_models_])
-        P_ref, P_te = _jl_leaf_embed([self.lf_ref_all_, lf_te], n_proj=self.n_proj, seed=self.seed + 99)
+        P_te = self.leaf_embedder_.embed(lf_te)
         idx_te, d2_te, kt_te = _exact_topk_candidates(
-            Za_te, self.Za_ref_, P_te, P_ref, lf_te, self.lf_ref_all_,
+            Za_te, self.Za_ref_, P_te, self.P_ref_, lf_te, self.lf_ref_all_,
             k_tree=self.k_tree, k_cont=self.k_cont,
         )
         isig, kap, lam = self.best_cfg_

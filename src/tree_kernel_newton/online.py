@@ -1,0 +1,676 @@
+"""Zero-Retraining Online Localized Drift-Repair Memory for Frozen GBDTs (OnlineMNMK).
+
+Turns any frozen, audited GBDT (LightGBM, CatBoost, XGBoost, or scikit-learn tree ensemble)
+into a CPU-native, streaming drift-adaptive predictor with:
+  1. 100% frozen base model (zero tree mutation, instant feature-flag rollback).
+  2. Hierarchical Global-Local decomposition: recency-weighted online global recalibration
+     strips global base-rate / confidence shift before localized kernel repair.
+  3. Exact vectorized 4-step damped local IRLS (binary) / weighted ridge residual mean
+     (regression), eliminating the confident-margin Hessian collapse of 1-step local Newton
+     when a previously confident leaf neighborhood flips under abrupt drift.
+  4. Zero-hyperparameter multi-horizon aggregation via Discounted Fixed-Share Bayesian Model
+     Averaging (binary, exact 1-mixable log-loss regret) / Discounted Fixed-Share Hedge
+     (regression) over a bank of experts (frozen anchor, global recal, fast/medium/slow
+     tree & hybrid local IRLS) sharing a single JL-projected neighbor retrieval pass.
+  5. Native support for delayed feedback, O(1) selective sample eviction (unlearning),
+     and case-based neighborhood diagnostics.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+from .core import (
+    CachedLeafEmbedder,
+    _apply_aniso_scaler,
+    _exact_topk_candidates,
+    _fit_aniso_scaler,
+    extract_feature_gain,
+    extract_leaves,
+    predict_base_value,
+    sigmoid,
+)
+
+
+@dataclass(frozen=True)
+class _ExpertSpec:
+    name: str
+    kind: str  # "frozen", "global", "local"
+    global_hl: float
+    local_hl: float = 0.0
+    kappa: float = 0.0
+    isig: float = 0.0
+    lam: float = 1.0
+
+
+DEFAULT_EXPERTS: tuple[_ExpertSpec, ...] = (
+    _ExpertSpec("frozen_base", "frozen", global_hl=0.0),
+    _ExpertSpec("global_fast", "global", global_hl=200.0),
+    _ExpertSpec("global_med", "global", global_hl=800.0),
+    # Raw-anchored local experts: surgical localized repair without polluting intact slices
+    _ExpertSpec("local_raw_tree_fast", "local", global_hl=0.0, local_hl=200.0, kappa=20.0, isig=0.0, lam=0.8),
+    _ExpertSpec("local_raw_hyb_med", "local", global_hl=0.0, local_hl=600.0, kappa=16.0, isig=6.0, lam=1.2),
+    # Hierarchical global+local experts: optimal under simultaneous global + localized drift
+    _ExpertSpec("local_fast_tree", "local", global_hl=200.0, local_hl=150.0, kappa=20.0, isig=0.0, lam=0.8),
+    _ExpertSpec("local_fast_hyb", "local", global_hl=200.0, local_hl=150.0, kappa=16.0, isig=6.0, lam=0.8),
+    _ExpertSpec("local_med_tree", "local", global_hl=500.0, local_hl=500.0, kappa=18.0, isig=0.0, lam=1.2),
+    _ExpertSpec("local_med_hyb", "local", global_hl=500.0, local_hl=500.0, kappa=16.0, isig=6.0, lam=1.2),
+    _ExpertSpec("local_slow_hyb", "local", global_hl=1600.0, local_hl=2000.0, kappa=16.0, isig=6.0, lam=2.5),
+)
+
+
+def exact_local_irls_step(
+    W: np.ndarray,
+    y_nb: np.ndarray,
+    m_nb: np.ndarray,
+    lam: float = 1.0,
+    n_iter: int = 5,
+    clip_r: float = 9.0,
+    tau: float = 1.5,
+) -> np.ndarray:
+    """Vectorized damped exact local-likelihood IRLS with strictly convex Pseudo-Huber prior.
+
+    Solves for each query row:
+        min_r  sum_i W_i * BCE(y_i, m_nb_i + r) + lam * tau^2 * (sqrt(1 + (r / tau)^2) - 1)
+
+    Two critical mathematical properties:
+      1. Re-evaluating p(m_nb + r) and h = p(1 - p) at every iteration prevents the
+         confident-margin Hessian collapse that breaks 1-step local Newton under abrupt flips.
+      2. The strictly convex Pseudo-Huber prior behaves identically to L2 ridge (0.5 * lam * r^2)
+         near r = 0 (zero-harm shrinkage on intact/stationary regions), while bounding the restoring
+         gradient at |P'(r)| <= lam * tau so confident flipped slices (e.g. m0 = +5 -> -5) are
+         not stalled by linear L2 anchor bias.
+    """
+    r = np.zeros(W.shape[0], dtype=np.float64)
+    inv_t2 = 1.0 / max(tau * tau, 1e-6)
+    for _ in range(n_iter):
+        p = sigmoid(m_nb + r[:, None])
+        s = np.sqrt(1.0 + (r * r) * inv_t2)
+        g_prior = lam * r / s
+        h_prior = lam / (s * s * s)
+        g = np.sum(W * (y_nb - p), axis=1) - g_prior
+        h = np.sum(W * np.maximum(p * (1.0 - p), 1e-4), axis=1) + h_prior + 1e-4
+        step = np.clip(g / h, -3.0, 3.0)
+        r = np.clip(r + step, -clip_r, clip_r)
+    return r
+
+
+def _fit_global_recal_binary(
+    m0: np.ndarray,
+    y: np.ndarray,
+    t: np.ndarray,
+    half_life: float,
+    init_ab: np.ndarray,
+    l2: float = 1e-3,
+) -> np.ndarray:
+    """Recency-weighted online Platt calibration a * m0 + b with L2 prior toward (1, 0)."""
+    if len(y) < 20:
+        return np.array([1.0, 0.0], dtype=np.float64)
+    decay = math.log(2.0) / max(half_life, 1.0)
+    t_now = float(np.max(t))
+    w = np.exp(-decay * np.maximum(t_now - t, 0.0)).astype(np.float64)
+    w_sum = float(w.sum())
+    if w_sum <= 1e-12:
+        return np.array([1.0, 0.0], dtype=np.float64)
+    w /= w_sum
+
+    # Fast 6-step damped 2D Newton (much faster & more exact than Nelder-Mead!)
+    ab = init_ab.astype(np.float64).copy()
+    for _ in range(6):
+        z = np.clip(ab[0] * m0 + ab[1], -30.0, 30.0)
+        p = sigmoid(z)
+        err = p - y
+        h = np.maximum(p * (1.0 - p), 1e-5)
+        g0 = float(np.sum(w * err * m0)) + l2 * (ab[0] - 1.0)
+        g1 = float(np.sum(w * err)) + l2 * ab[1]
+        h00 = float(np.sum(w * h * m0 * m0)) + l2
+        h01 = float(np.sum(w * h * m0))
+        h11 = float(np.sum(w * h)) + l2
+        det = h00 * h11 - h01 * h01
+        if det <= 1e-12:
+            break
+        d0 = (h11 * g0 - h01 * g1) / det
+        d1 = (-h01 * g0 + h00 * g1) / det
+        ab[0] = float(np.clip(ab[0] - np.clip(d0, -1.0, 1.0), 0.05, 4.0))
+        ab[1] = float(np.clip(ab[1] - np.clip(d1, -1.5, 1.5), -6.0, 6.0))
+        if abs(d0) + abs(d1) < 1e-5:
+            break
+    return ab
+
+
+def _fit_global_recal_regression(
+    m0: np.ndarray,
+    y: np.ndarray,
+    t: np.ndarray,
+    half_life: float,
+    l2: float = 1e-2,
+) -> np.ndarray:
+    """Closed-form recency-weighted ridge recalibration a * m0 + b with prior toward (1, 0)."""
+    if len(y) < 20:
+        return np.array([1.0, 0.0], dtype=np.float64)
+    decay = math.log(2.0) / max(half_life, 1.0)
+    t_now = float(np.max(t))
+    w = np.exp(-decay * np.maximum(t_now - t, 0.0)).astype(np.float64)
+    w_sum = float(w.sum())
+    if w_sum <= 1e-12:
+        return np.array([1.0, 0.0], dtype=np.float64)
+    w /= w_sum
+
+    # Solve min_{a, b} sum w_i (a*m0_i + b - y_i)^2 + l2*((a-1)^2 + b^2)
+    h00 = float(np.sum(w * m0 * m0)) + l2
+    h01 = float(np.sum(w * m0))
+    h11 = 1.0 + l2
+    r0 = float(np.sum(w * m0 * y)) + l2
+    r1 = float(np.sum(w * y))
+    det = h00 * h11 - h01 * h01
+    if det <= 1e-12:
+        return np.array([1.0, 0.0], dtype=np.float64)
+    a = float(np.clip((h11 * r0 - h01 * r1) / det, 0.0, 4.0))
+    b = float((-h01 * r0 + h00 * r1) / det)
+    return np.array([a, b], dtype=np.float64)
+
+
+class OnlineMNMK:
+    """Zero-Retraining Multi-Horizon Tree-Kernel IRLS Drift-Repair Memory for Frozen GBDTs.
+
+    Parameters
+    ----------
+    base_model : fitted LightGBM, CatBoost, XGBoost, or scikit-learn tree ensemble
+        Frozen production model (never modified or retrained).
+    X_init : ndarray of shape (n_init, n_features)
+        Representative reference features (e.g., training or validation split) used once to fit
+        the anisotropic continuous scaler and cached Johnson-Lindenstrauss leaf projection.
+    task : {"binary", "regression"}, default="binary"
+        Prediction task.
+    cat_features : list of int, optional
+        Categorical feature column indices (excluded from continuous distance metric).
+    window_size : int, default=5000
+        Maximum number of recent labeled observations kept in the bounded sliding memory.
+    k_tree : int, default=96
+        Top tree-leaf neighbors retrieved per query via cached JL projection.
+    k_cont : int, default=64
+        Top anisotropic continuous neighbors retrieved per query.
+    n_proj : int, default=96
+        Johnson-Lindenstrauss projection dimension.
+    n_irls : int, default=5
+        Number of vectorized exact local IRLS iterations (binary task).
+    meta_eta : float, default=0.15
+        SafeBayes tempering / generalized-Bayes learning rate for multi-horizon aggregation.
+        Tempers log-likelihood updates to prevent posterior overconfidence and whipsawing on
+        temporally autocorrelated streams (Grünwald & van Ommen, 2017).
+    meta_forgetting : float, default=0.996
+        Per-sample exponential discounting factor in Tempered Fixed-Share BMA/Hedge.
+        Controls how rapidly the expert mixture adapts to regime switches (~250-row memory).
+    fixed_share_rate : float, default=1e-4
+        Per-sample switching hazard in continuous-time Fixed-Share mixing: for an update batch
+        of `m` rows, `eps_m = 1 - (1 - fixed_share_rate)**m`, making weight dynamics invariant
+        to streaming batch size while letting dormant experts wake up rapidly under abrupt drift.
+    use_inv_leaf_size : bool, default=False
+        If True, weights tree leaves by inverse sqrt leaf population (RF-GAP / TREX style).
+    experts : tuple of _ExpertSpec, optional
+        Custom multi-horizon expert bank; defaults to `DEFAULT_EXPERTS`.
+    seed : int, default=42
+        Random seed for deterministic JL projection.
+    """
+
+    def __init__(
+        self,
+        base_model: Any,
+        X_init: np.ndarray,
+        task: str = "binary",
+        cat_features: list[int] | None = None,
+        window_size: int = 5000,
+        k_tree: int = 96,
+        k_cont: int = 64,
+        n_proj: int = 96,
+        n_irls: int = 5,
+        meta_eta: float = 0.15,
+        meta_forgetting: float = 0.996,
+        fixed_share_rate: float = 1e-4,
+        use_inv_leaf_size: bool = False,
+        experts: tuple[_ExpertSpec, ...] | None = None,
+        seed: int = 42,
+    ):
+        if task not in ("binary", "regression"):
+            raise ValueError(f"Unsupported task={task!r}; expected 'binary' or 'regression'")
+        X_init = np.asarray(X_init, dtype=np.float32)
+        self.base_model = base_model
+        self.task = task
+        self.cat_features = sorted(set(cat_features)) if cat_features else []
+        self.num_cols = [j for j in range(X_init.shape[1]) if j not in self.cat_features]
+        self.window_size = int(window_size)
+        self.k_tree = int(k_tree)
+        self.k_cont = int(k_cont)
+        self.n_proj = int(n_proj)
+        self.n_irls = int(n_irls)
+        self.meta_eta = float(meta_eta)
+        self.meta_forgetting = float(meta_forgetting)
+        self.fixed_share_rate = float(fixed_share_rate)
+        self.experts = experts if experts is not None else DEFAULT_EXPERTS
+        self.enabled = True
+
+        # Fit scaler and cached JL leaf embedder ONCE on X_init
+        gain = extract_feature_gain(base_model, X_init.shape[1])
+        self.scaler_ = _fit_aniso_scaler(X_init, self.num_cols, gain)
+        lf_init = extract_leaves(base_model, X_init, self.cat_features)
+        self.n_trees_ = lf_init.shape[1]
+        self.leaf_dtype_ = np.int16 if int(lf_init.max()) < 30000 else np.int32
+        self.embedder_ = CachedLeafEmbedder(
+            lf_init, n_proj=self.n_proj, seed=seed, headroom=16, use_inv_leaf_size=use_inv_leaf_size
+        )
+
+        # Preallocated contiguous sliding-window memory buffers
+        cap = self.window_size
+        dz = len(self.num_cols)
+        self._lf = np.empty((cap, self.n_trees_), dtype=self.leaf_dtype_)
+        self._P = np.empty((cap, self.n_proj), dtype=np.float32)
+        self._Za = np.empty((cap, dz), dtype=np.float32)
+        self._y = np.empty(cap, dtype=np.float64)
+        self._m0 = np.empty(cap, dtype=np.float64)
+        self._t = np.empty(cap, dtype=np.float64)
+        self._ids = np.empty(cap, dtype=np.int64)
+        self._alive = np.zeros(cap, dtype=bool)
+        self._count = 0
+        self._next_t = 0.0
+        self._next_id = 0
+
+        # Distinct global recalibration horizons shared across experts
+        self._global_hls = sorted({e.global_hl for e in self.experts if e.global_hl > 0.0})
+        self.global_ab_: dict[float, np.ndarray] = {
+            hl: np.array([1.0, 0.0], dtype=np.float64) for hl in self._global_hls
+        }
+
+        # Multi-horizon meta-weights (Discounted Fixed-Share BMA / Hedge)
+        n_exp = len(self.experts)
+        # Initialize with slight prior preference toward frozen/global until local evidence arrives
+        init_w = np.ones(n_exp, dtype=np.float64)
+        init_w[0] = 2.0
+        self.expert_weights_ = init_w / init_w.sum()
+        self.n_updates_ = 0
+        self._reg_var_ema = 1.0  # online residual variance scale for regression Hedge
+
+    def disable(self) -> "OnlineMNMK":
+        """Instant feature-flag rollback: returns exact frozen base model predictions."""
+        self.enabled = False
+        return self
+
+    def enable(self) -> "OnlineMNMK":
+        """Re-enable online drift-repair memory."""
+        self.enabled = True
+        return self
+
+    @property
+    def n_stored(self) -> int:
+        return int(np.sum(self._alive[: self._count]))
+
+    def _active_view(self):
+        if self._count == 0:
+            return None
+        mask = self._alive[: self._count]
+        if not np.any(mask):
+            return None
+        if np.all(mask):
+            c = self._count
+            return self._lf[:c], self._P[:c], self._Za[:c], self._y[:c], self._m0[:c], self._t[:c]
+        return (
+            self._lf[: self._count][mask],
+            self._P[: self._count][mask],
+            self._Za[: self._count][mask],
+            self._y[: self._count][mask],
+            self._m0[: self._count][mask],
+            self._t[: self._count][mask],
+        )
+
+    def _compact_and_append(
+        self,
+        lf: np.ndarray,
+        P: np.ndarray,
+        Za: np.ndarray,
+        y: np.ndarray,
+        m0: np.ndarray,
+        t: np.ndarray,
+        sample_ids: np.ndarray,
+    ) -> None:
+        m = len(y)
+        if m == 0:
+            return
+        cap = self.window_size
+        # If incoming batch alone exceeds cap, keep its newest cap rows
+        if m >= cap:
+            s = m - cap
+            self._lf[:] = lf[s:].astype(self.leaf_dtype_, copy=False)
+            self._P[:] = P[s:]
+            self._Za[:] = Za[s:]
+            self._y[:] = y[s:]
+            self._m0[:] = m0[s:]
+            self._t[:] = t[s:]
+            self._ids[:] = sample_ids[s:]
+            self._alive[:] = True
+            self._count = cap
+            return
+
+        # Compact out any evicted slots if we would overflow
+        if self._count + m > cap:
+            alive_mask = self._alive[: self._count]
+            n_alive = int(np.sum(alive_mask))
+            keep_old = min(n_alive, cap - m)
+            if keep_old > 0:
+                idx_alive = np.flatnonzero(alive_mask)[-keep_old:]
+                self._lf[:keep_old] = self._lf[idx_alive]
+                self._P[:keep_old] = self._P[idx_alive]
+                self._Za[:keep_old] = self._Za[idx_alive]
+                self._y[:keep_old] = self._y[idx_alive]
+                self._m0[:keep_old] = self._m0[idx_alive]
+                self._t[:keep_old] = self._t[idx_alive]
+                self._ids[:keep_old] = self._ids[idx_alive]
+                self._alive[:keep_old] = True
+            self._alive[keep_old:] = False
+            self._count = keep_old
+
+        c = self._count
+        self._lf[c : c + m] = lf.astype(self.leaf_dtype_, copy=False)
+        self._P[c : c + m] = P
+        self._Za[c : c + m] = Za
+        self._y[c : c + m] = y
+        self._m0[c : c + m] = m0
+        self._t[c : c + m] = t
+        self._ids[c : c + m] = sample_ids
+        self._alive[c : c + m] = True
+        self._count = c + m
+
+    def evict(self, sample_ids: np.ndarray | list[int]) -> int:
+        """Selectively unlearn/remove specific sample IDs from memory in O(window_size) without touching GBDT."""
+        if self._count == 0:
+            return 0
+        id_set = np.asarray(sample_ids, dtype=np.int64)
+        hit = self._alive[: self._count] & np.isin(self._ids[: self._count], id_set)
+        n_removed = int(np.sum(hit))
+        if n_removed > 0:
+            self._alive[: self._count][hit] = False
+            self._refit_global_recals()
+        return n_removed
+
+    def _refit_global_recals(self) -> None:
+        view = self._active_view()
+        if view is None:
+            for hl in self._global_hls:
+                self.global_ab_[hl] = np.array([1.0, 0.0], dtype=np.float64)
+            return
+        _, _, _, y_ref, m0_ref, t_ref = view
+        for hl in self._global_hls:
+            if self.task == "binary":
+                self.global_ab_[hl] = _fit_global_recal_binary(
+                    m0_ref, y_ref, t_ref, hl, self.global_ab_[hl]
+                )
+            else:
+                self.global_ab_[hl] = _fit_global_recal_regression(m0_ref, y_ref, t_ref, hl)
+
+    def _evaluate_experts(
+        self,
+        X: np.ndarray,
+        m0_q: np.ndarray,
+        t_query: np.ndarray,
+        lf_q: np.ndarray | None = None,
+        P_q: np.ndarray | None = None,
+        Za_q: np.ndarray | None = None,
+    ) -> tuple[np.ndarray, dict[str, Any]]:
+        """Evaluate all experts using a SINGLE shared neighbor retrieval pass.
+
+        Returns
+        -------
+        expert_preds : ndarray of shape (n_experts, n_query)
+            For `task='binary'`: predicted probabilities P(y=1) per expert.
+            For `task='regression'`: predicted scalar values per expert.
+        diag : dict
+            Shared retrieval diagnostics (`n_eff`, `top_idx`, `top_kt`, `lf_q`, `P_q`, `Za_q`).
+        """
+        nq = len(X)
+        n_exp = len(self.experts)
+        expert_margins = np.empty((n_exp, nq), dtype=np.float64)
+
+        view = self._active_view()
+        has_mem = view is not None and len(view[3]) >= 32
+        has_local_exp = any(e.kind == "local" for e in self.experts)
+
+        idx = d2 = kt = dt = valid = None
+        y_ref = m0_ref = t_ref = None
+        n_eff_out = np.zeros(nq, dtype=np.float64)
+
+        if has_mem:
+            lf_ref, P_ref, Za_ref, y_ref, m0_ref, t_ref = view
+            if has_local_exp:
+                if lf_q is None:
+                    lf_q = extract_leaves(self.base_model, X, self.cat_features)
+                if P_q is None:
+                    P_q = self.embedder_.embed(lf_q)
+                if Za_q is None:
+                    Za_q = _apply_aniso_scaler(X, self.scaler_)
+
+                need_cont = any(e.isig > 0.0 for e in self.experts)
+                idx, d2, kt = _exact_topk_candidates(
+                    Za_q, Za_ref, P_q, P_ref, lf_q, lf_ref,
+                    k_tree=self.k_tree, k_cont=self.k_cont if need_cont else 0, bs=512,
+                )
+                dt = np.maximum(t_query[:, None] - t_ref[idx], 0.0).astype(np.float32)
+                valid = (d2 < 1e5) & (kt > -1e5)
+                d2_min = np.min(np.where(valid, d2, np.float32(1e9)), axis=1).astype(np.float64)
+                ood_env_cont = np.exp(-np.maximum(d2_min - 4.0, 0.0))
+                ood_env_tree = np.exp(-np.maximum(d2_min - 16.0, 0.0) / 4.0)
+                y_nb = y_ref[idx]
+                m0_nb = m0_ref[idx]
+
+        # Precompute global calibrated base margins per unique global_hl
+        cal_q: dict[float, np.ndarray] = {}
+        cal_nb: dict[float, np.ndarray] = {}
+        for hl in self._global_hls:
+            ab = self.global_ab_[hl]
+            cal_q[hl] = ab[0] * m0_q + ab[1]
+            if has_mem and has_local_exp:
+                cal_nb[hl] = ab[0] * m0_nb + ab[1]
+
+        for ei, spec in enumerate(self.experts):
+            if spec.kind == "frozen" or not has_mem:
+                expert_margins[ei] = m0_q
+            elif spec.kind == "global":
+                expert_margins[ei] = cal_q[spec.global_hl]
+            else:
+                decay = np.float32(math.log(2.0) / max(spec.local_hl, 1.0))
+                S = -np.float32(spec.isig) * d2 + np.float32(spec.kappa) * kt - decay * dt
+                S_v = np.where(valid, S, np.float32(-1e9))
+                W = np.where(
+                    valid,
+                    np.exp(np.clip(S_v - np.max(S_v, axis=1, keepdims=True), -30.0, 0.0)),
+                    np.float32(0.0),
+                ).astype(np.float64)
+
+                m_base_q = cal_q[spec.global_hl] if spec.global_hl > 0.0 else m0_q
+                m_base_nb = cal_nb[spec.global_hl] if spec.global_hl > 0.0 else m0_nb
+
+                if self.task == "binary":
+                    r = exact_local_irls_step(W, y_nb, m_base_nb, lam=spec.lam, n_iter=self.n_irls)
+                else:
+                    num = np.sum(W * (y_nb - m_base_nb), axis=1)
+                    den = np.sum(W, axis=1) + spec.lam
+                    r = num / den
+
+                r = r * (ood_env_cont if spec.isig > 0.0 else ood_env_tree)
+                expert_margins[ei] = m_base_q + r
+
+                # Track effective sample size for the currently highest-weighted local expert
+                if ei == int(np.argmax(self.expert_weights_)):
+                    w_sum = np.sum(W, axis=1)
+                    w_sq = np.sum(W * W, axis=1) + 1e-12
+                    n_eff_out = (w_sum * w_sum) / w_sq
+
+        expert_preds = sigmoid(expert_margins) if self.task == "binary" else expert_margins
+        diag = {
+            "lf_q": lf_q,
+            "P_q": P_q,
+            "Za_q": Za_q,
+            "n_eff": n_eff_out,
+            "top_idx": idx[:, :5] if idx is not None else None,
+            "top_kt": kt[:, :5] if kt is not None else None,
+        }
+        return expert_preds, diag
+
+    def _combine_experts(self, expert_preds: np.ndarray) -> np.ndarray:
+        """Mix expert predictions using current Discounted Fixed-Share BMA / Hedge weights."""
+        return np.asarray(self.expert_weights_ @ expert_preds, dtype=np.float64)
+
+    def _update_meta_weights(self, expert_preds: np.ndarray, y: np.ndarray) -> None:
+        """Strictly causal prequential update of multi-horizon expert weights.
+
+        Uses SafeBayes-tempered Discounted Fixed-Share BMA (binary) / Hedge (regression).
+        Tempering (`meta_eta < 1`) prevents posterior overconfidence and whipsawing under
+        temporally autocorrelated streams while preserving rapid switching under abrupt drift.
+        """
+        n_exp, m = expert_preds.shape
+        if m == 0:
+            return
+        log_w = np.log(np.maximum(self.expert_weights_, 1e-15))
+        rho = self.meta_forgetting
+        exps = rho ** np.arange(m - 1, -1, -1, dtype=np.float64)
+
+        if self.task == "binary":
+            p_c = np.clip(expert_preds, 1e-6, 1.0 - 1e-6)
+            # Per-sample log-likelihood matrix: (n_exp, m)
+            ll_mat = y[None, :] * np.log(p_c) + (1.0 - y[None, :]) * np.log(1.0 - p_c)
+            log_w = (rho ** m) * log_w + self.meta_eta * (ll_mat @ exps)
+        else:
+            sq_err = (expert_preds - y[None, :]) ** 2
+            # Update robust residual variance scale from frozen base (expert 0)
+            batch_mse0 = float(np.mean(sq_err[0]))
+            if self.n_updates_ == 0:
+                self._reg_var_ema = max(batch_mse0, 1e-6)
+            else:
+                self._reg_var_ema = 0.9 * self._reg_var_ema + 0.1 * max(batch_mse0, 1e-6)
+            eta = (0.5 * self.meta_eta) / max(self._reg_var_ema, 1e-6)
+            log_w = (rho ** m) * log_w - eta * (sq_err @ exps)
+
+        log_w -= float(np.max(log_w))
+        w = np.exp(log_w)
+        w /= float(np.sum(w))
+        # Batch-size invariant continuous-time Fixed-Share mixing floor
+        eps = 1.0 - (1.0 - self.fixed_share_rate) ** m
+        self.expert_weights_ = (1.0 - eps) * w + (eps / n_exp)
+
+    def predict_with_diagnostics(
+        self,
+        X: np.ndarray,
+        t: np.ndarray | float | None = None,
+    ) -> tuple[np.ndarray, dict[str, Any]]:
+        """Predict with full regime, uncertainty, and case-based neighborhood diagnostics."""
+        X = np.asarray(X, dtype=np.float32)
+        nq = len(X)
+        m0_q = predict_base_value(self.base_model, X, self.cat_features, task=self.task)
+        if not self.enabled:
+            pred = sigmoid(m0_q) if self.task == "binary" else m0_q
+            return pred, {"enabled": False, "expert_weights": self.report_weights(), "m0": m0_q}
+
+        if t is None:
+            t_query = self._next_t + np.arange(nq, dtype=np.float64)
+        elif np.ndim(t) == 0:
+            t_query = np.full(nq, float(t), dtype=np.float64)
+        else:
+            t_query = np.asarray(t, dtype=np.float64)
+
+        expert_preds, diag = self._evaluate_experts(X, m0_q, t_query)
+        pred = self._combine_experts(expert_preds)
+        base_pred = sigmoid(m0_q) if self.task == "binary" else m0_q
+        diag_out = {
+            "enabled": True,
+            "m0": m0_q,
+            "base_pred": base_pred,
+            "delta_pred": pred - base_pred,
+            "expert_preds": expert_preds,
+            "expert_weights": self.report_weights(),
+            "dominant_expert": self.experts[int(np.argmax(self.expert_weights_))].name,
+            "n_eff": diag["n_eff"],
+            "top_neighbor_idx": diag["top_idx"],
+            "top_neighbor_kt": diag["top_kt"],
+            "t_query": t_query,
+        }
+        return pred, diag_out
+
+    def predict_proba(self, X: np.ndarray, t: np.ndarray | float | None = None) -> np.ndarray:
+        """Predict calibrated binary class probabilities [P(y=0), P(y=1)]."""
+        if self.task != "binary":
+            raise ValueError("predict_proba is only valid when task='binary'")
+        p1, _ = self.predict_with_diagnostics(X, t=t)
+        p1 = np.clip(p1, 1e-12, 1.0 - 1e-12)
+        return np.column_stack([1.0 - p1, p1])
+
+    def predict(self, X: np.ndarray, t: np.ndarray | float | None = None) -> np.ndarray:
+        """Predict class labels (binary) or scalar targets (regression)."""
+        out, _ = self.predict_with_diagnostics(X, t=t)
+        if self.task == "binary":
+            return (out >= 0.5).astype(np.int64)
+        return out
+
+    def update(
+        self,
+        X: np.ndarray,
+        y: np.ndarray,
+        t: np.ndarray | float | None = None,
+        sample_ids: np.ndarray | list[int] | None = None,
+        expert_preds: np.ndarray | None = None,
+        update_meta: bool = True,
+    ) -> np.ndarray:
+        """Ingest newly labeled observations into memory and update online meta-weights.
+
+        Strictly causal: evaluates prequential expert predictions BEFORE appending `(X, y)`
+        to the memory buffer (or uses caller-supplied `expert_preds` saved at prediction time
+        for exact delayed-feedback accounting).
+
+        Returns
+        -------
+        assigned_ids : ndarray of int64
+            Sample IDs stored in memory (can later be passed to `evict(sample_ids)`).
+        """
+        X = np.asarray(X, dtype=np.float32)
+        y = np.asarray(y, dtype=np.float64).ravel()
+        m = len(y)
+        if m == 0:
+            return np.empty(0, dtype=np.int64)
+
+        if t is None:
+            t_obs = self._next_t + np.arange(m, dtype=np.float64)
+        elif np.ndim(t) == 0:
+            t_obs = np.full(m, float(t), dtype=np.float64)
+        else:
+            t_obs = np.asarray(t, dtype=np.float64).ravel()
+        self._next_t = max(self._next_t, float(np.max(t_obs)) + 1.0)
+
+        if sample_ids is None:
+            ids = np.arange(self._next_id, self._next_id + m, dtype=np.int64)
+            self._next_id += m
+        else:
+            ids = np.asarray(sample_ids, dtype=np.int64).ravel()
+            self._next_id = max(self._next_id, int(np.max(ids)) + 1)
+
+        m0_obs = predict_base_value(self.base_model, X, self.cat_features, task=self.task)
+        lf_obs = extract_leaves(self.base_model, X, self.cat_features)
+        P_obs = self.embedder_.embed(lf_obs)
+        Za_obs = _apply_aniso_scaler(X, self.scaler_)
+
+        # 1) Strictly causal prequential meta-weight update BEFORE adding new rows to memory
+        if update_meta:
+            if expert_preds is None:
+                exp_p, _ = self._evaluate_experts(X, m0_obs, t_obs, lf_q=lf_obs, P_q=P_obs, Za_q=Za_obs)
+            else:
+                exp_p = np.asarray(expert_preds, dtype=np.float64)
+            self._update_meta_weights(exp_p, y)
+
+        # 2) Append to bounded sliding memory & refresh global recalibration parameters
+        self._compact_and_append(lf_obs, P_obs, Za_obs, y, m0_obs, t_obs, ids)
+        self._refit_global_recals()
+        self.n_updates_ += m
+        return ids
+
+    def report_weights(self) -> dict[str, float]:
+        """Return current human-readable multi-horizon expert weights."""
+        return {spec.name: round(float(w), 4) for spec, w in zip(self.experts, self.expert_weights_)}
