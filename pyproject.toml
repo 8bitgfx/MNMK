@@ -3,9 +3,9 @@ requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "tree-kernel-newton"
+name = "mnmk"
 version = "0.1.0"
-description = "Closed-form Supervised Tree-Kernel Local-Newton residual post-processing for GBDTs (LightGBM, CatBoost, XGBoost)"
+description = "MNMK (Make No Mistakes Kernel) — Closed-form Supervised Tree-Kernel Local-Newton post-processing for LightGBM, CatBoost & XGBoost"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
@@ -13,7 +13,7 @@ authors = [
     {name = "8bitgfx"},
     {name = "aviadr1"},
 ]
-keywords = ["machine-learning", "tabular", "gbdt", "lightgbm", "catboost", "xgboost", "kernel-methods", "newton-raphson"]
+keywords = ["machine-learning", "tabular", "gbdt", "lightgbm", "catboost", "xgboost", "kernel-methods", "newton-raphson", "mnmk"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
@@ -33,8 +33,8 @@ xgboost = ["xgboost>=2.0"]
 dev = ["pytest>=7.0", "scikit-learn>=1.3", "lightgbm>=4.0", "catboost>=1.2", "pandas>=2.0"]
 
 [project.urls]
-Homepage = "https://github.com/8bitgfx/MNM-ML"
-Repository = "https://github.com/8bitgfx/MNM-ML"
+Homepage = "https://github.com/8bitgfx/MNMK"
+Repository = "https://github.com/8bitgfx/MNMK"
 
 [tool.setuptools.packages.find]
 where = ["src"]

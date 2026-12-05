@@ -1,8 +1,8 @@
-# Supervised Tree-Kernel Local-Newton Post-Processing for Gradient Boosted Decision Trees
+# MNMK (Make No Mistakes Kernel): Supervised Tree-Kernel Local-Newton Post-Processing for GBDTs
 
 **Authors:** 8bitgfx, aviadr1  
 **Status:** Working draft for arXiv submission (mirror of [`paper/main.tex`](./main.tex))  
-**Repository:** https://github.com/8bitgfx/MNM-ML
+**Repository:** https://github.com/8bitgfx/MNMK
 
 ---
 
