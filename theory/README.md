@@ -71,8 +71,13 @@ A second simulation uses 25 equal weights, noise standard deviation 10 and pairw
 Install elan, enter this directory and run the same checks as CI.
 
 ```sh
-lake build
-lake env lean Audit.lean
+lake build --wfail              # any warning fails, including "declaration uses `sorry`"
+lake env lean CheckAxioms.lean  # every theorem in RMA, found automatically
+lake env lean Audit.lean        # pinned axiom output for each public theorem
 ```
 
-The toolchain is pinned and the package uses Lean's standard library. The audit checks the transitive axioms of every public theorem against the expected standard Lean axioms.
+The toolchain is pinned and the package uses only Lean's standard library.
+
+`CheckAxioms.lean` walks every theorem in the `RMA` module, including private and compiler-generated ones. It fails if the module declares an `axiom` or if any theorem depends on anything other than `propext`, `Classical.choice` and `Quot.sound`. An unfinished proof (`sorry`) depends on `sorryAx`, so it fails too. New theorems are covered without editing the check.
+
+`Audit.lean` pins the exact `#print axioms` output for each public theorem, so a change to any of them shows up in review.
