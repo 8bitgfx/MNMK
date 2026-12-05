@@ -47,12 +47,12 @@ def boost(X, y, init, task, cats, seed, rounds=300):
                      callbacks=[lgb.early_stopping(25, verbose=False)])
 
 
-def run(name, task, seed=42):
+def run(name, task, seed=42, init_frac=None, window=None, k=None):
     sys.path.insert(0, str(Path(__file__).parent))
     if task == "regression":
         from run_regression_drift_suite import fit_lgb_reg, load_regression_dataset
         X, y, cats, meta = load_regression_dataset(name)
-        n_init, batch, window = len(y) // 4, int(meta["batch_size"]), 4000
+        n_init, batch, window = int(len(y) * (init_frac or 0.25)), int(meta["batch_size"]), window or 4000
         base, es, _ = fit_lgb_reg(X[:n_init], y[:n_init], cats, seed=seed, n_jobs=1)
         margin = lambda Xq: base.predict(Xq)
         out = lambda m: m
@@ -60,14 +60,15 @@ def run(name, task, seed=42):
     else:
         from run_streaming_benchmark import fit_lgb_binary, load_binary_stream
         X, y, cats, meta = load_binary_stream(name)
-        n_init, batch, window = int(len(y) * 0.20), 250, 5000
+        n_init, batch, window = int(len(y) * (init_frac or 0.20)), 250, window or 5000
         base, es = fit_lgb_binary(X[:n_init], y[:n_init], cats, seed=seed)
         margin = lambda Xq: base.predict(Xq, raw_score=True)
         out = lambda m: 1 / (1 + np.exp(-m))
         loss = logloss_rows
 
     m0_all = margin(X)
-    rma = ResidualMemoryAdapter(base, X[:n_init], task=task, cat_features=cats, window_size=window, seed=seed)
+    kw = dict(k_tree=k, k_cont=k, k_iso=k) if k else {}
+    rma = ResidualMemoryAdapter(base, X[:n_init], task=task, cat_features=cats, window_size=window, seed=seed, **kw)
     rma.update(X[es:n_init], y[es:n_init], t=np.arange(es, n_init, dtype=float), update_meta=False)
     names = [e.name for e in rma.experts]
 
@@ -148,7 +149,7 @@ def run(name, task, seed=42):
     res["per_batch_rma_loss"] = rma_batch.round(6).tolist()
     res["expert_names"] = names
     res["best_expert_name"] = names[int(np.argmin(E.sum(axis=1)))]
-    res.update(dataset=name, task=task, metric="RMSE" if task == "regression" else "LogLoss",
+    res.update(dataset=name, task=task, seed=seed, init_frac=n_init / len(y), window=window, k=k, metric="RMSE" if task == "regression" else "LogLoss",
                n_eval=n_eval, seconds=round(time.time() - t0, 1))
     return res
 
@@ -157,6 +158,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("streams", nargs="+", help="name:task, e.g. bike_sharing_demand:regression electricity:binary")
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--init-frac", type=float)
+    ap.add_argument("--window", type=int)
+    ap.add_argument("--k", type=int, help="neighbors per retrieval (k_tree, k_cont, k_iso)")
     args = ap.parse_args()
     results = json.loads(args.out.read_text()) if args.out.exists() else []
     done = {r["dataset"] for r in results}
@@ -165,7 +170,7 @@ if __name__ == "__main__":
             name, task = spec.split(":")
             if name in done:
                 continue
-            r = run(name, task)
+            r = run(name, task, seed=args.seed, init_frac=args.init_frac, window=args.window, k=args.k)
             results.append(r)
             print(json.dumps(r), flush=True)
             args.out.write_text(json.dumps(results, indent=2) + "\n")
