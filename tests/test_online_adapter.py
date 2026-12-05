@@ -341,6 +341,19 @@ def test_mackay_lag_tempering_invariants():
     assert d_stale["dt_stale"] > 1500.0
     assert 0.2 < d_stale["lag_temper_scale"] < 0.99, f"Expected active lag tempering, got {d_stale['lag_temper_scale']}"
 
+    # Only the incremental correction should be tempered with a frozen anchor.
+    anchored = ResidualMemoryAdapter(model, X_tr, lag_anchor="frozen", window_size=2000)
+    for s in range(0,1000,100):
+        tb = np.arange(s,s+100)
+        _, diag = anchored.predict_with_diagnostics(X_dr[s:s+100],t=tb)
+        anchored.update(X_dr[s:s+100],y_dr[s:s+100],t=tb,expert_preds=diag["expert_preds"])
+    p, diag = anchored.predict_with_diagnostics(X_q,t=t_stale)
+    scale = diag["lag_temper_scale"]
+    assert 0 < scale < 1
+    mix = np.clip(anchored.expert_weights_ @ diag["expert_preds"],1e-6,1-1e-6)
+    expected = sigmoid((1-scale)*diag["m0"] + scale*(np.log(mix)-np.log1p(-mix)))
+    np.testing.assert_allclose(p,expected)
+
 
 
 def test_gram_learns_complementary_errors_and_discounts_by_row():

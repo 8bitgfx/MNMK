@@ -15,6 +15,7 @@ Main classes:
 """
 
 from .budget import BinaryLossBudget
+from .evidence import SettledEvidenceMixer
 from .core import (
     CachedLeafEmbedder,
     StaticResidualAdapter,
@@ -32,6 +33,7 @@ MNMKernel = StaticResidualAdapter
 TreeKernelNewton = StaticResidualAdapter
 
 __all__ = [
+    "SettledEvidenceMixer",
     "ResidualMemoryAdapter",
     "StaticResidualAdapter",
     "FrozenAdaptiveMixture",

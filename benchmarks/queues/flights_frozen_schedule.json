@@ -1,0 +1,102 @@
+{
+  "methods": {
+    "plain": {
+      "hits": 9729,
+      "logloss": 0.5023853432130192,
+      "slots": 40658,
+      "jfk_hits": 2432,
+      "routine_hits": 4976,
+      "disrupted_hits": 4753
+    },
+    "frozen": {
+      "hits": 9781,
+      "logloss": 0.4620525828581167,
+      "slots": 40658,
+      "jfk_hits": 2227,
+      "routine_hits": 4933,
+      "disrupted_hits": 4848
+    },
+    "rolling": {
+      "hits": 8815,
+      "logloss": 0.5142877556438235,
+      "slots": 40658,
+      "jfk_hits": 2320,
+      "routine_hits": 4298,
+      "disrupted_hits": 4517
+    },
+    "global": {
+      "hits": 9781,
+      "logloss": 0.46809365149343224,
+      "slots": 40658,
+      "jfk_hits": 2227,
+      "routine_hits": 4933,
+      "disrupted_hits": 4848
+    },
+    "rma": {
+      "hits": 10135,
+      "logloss": 0.456549296393202,
+      "slots": 40658,
+      "jfk_hits": 2556,
+      "routine_hits": 5250,
+      "disrupted_hits": 4885
+    },
+    "evidence": {
+      "hits": 10130,
+      "logloss": 0.45893807338107634,
+      "slots": 40658,
+      "jfk_hits": 2436,
+      "routine_hits": 5246,
+      "disrupted_hits": 4884
+    },
+    "refit": {
+      "hits": 9706,
+      "logloss": 0.47389731595917306,
+      "slots": 40658,
+      "jfk_hits": 1983,
+      "routine_hits": 4932,
+      "disrupted_hits": 4774
+    },
+    "refit_rma": {
+      "hits": 10195,
+      "logloss": 0.4583205193160939,
+      "slots": 40658,
+      "jfk_hits": 2376,
+      "routine_hits": 5264,
+      "disrupted_hits": 4931
+    },
+    "challenge": {
+      "hits": 10164,
+      "logloss": 0.45894013350713875,
+      "slots": 40658,
+      "jfk_hits": 2436,
+      "routine_hits": 5263,
+      "disrupted_hits": 4901
+    },
+    "protected": {
+      "hits": 9813,
+      "logloss": 0.4600861201921965,
+      "slots": 40658,
+      "jfk_hits": 2242,
+      "routine_hits": 4981,
+      "disrupted_hits": 4832
+    }
+  },
+  "training": 144090,
+  "issued": 111866,
+  "observed": 109619,
+  "positives": 22677,
+  "hours": 2318,
+  "promoted_hours": 586,
+  "reference": "global",
+  "challenge_gain": 0.03915755035272461,
+  "protected_gain": 0.00327164911563238,
+  "observed_prefix_excess": 0.3000535789724246,
+  "challenge_day_interval": [
+    0.022610274997819896,
+    0.05739231667455918
+  ],
+  "protected_day_interval": [
+    -0.00020577511353594424,
+    0.007060148986526172
+  ]
+}

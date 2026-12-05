@@ -290,6 +290,9 @@ class ResidualMemoryAdapter:
         Gram fits nonnegative weights summing to one using paired forecast
         errors, discounted per observed label with half-life window_size / 4.
         Hedge uses meta_eta, meta_forgetting and fixed_share_rate.
+    lag_anchor : {"neutral", "frozen"}, default="neutral"
+        Under delayed binary feedback, shrink the combined log odds toward
+        zero (neutral) or toward the current row's frozen log odds.
     use_inv_leaf_size : bool, default=False
         If True, weights tree leaves by inverse sqrt leaf population (RF-GAP / TREX style).
     experts : tuple of _ExpertSpec, optional
@@ -318,9 +321,13 @@ class ResidualMemoryAdapter:
         experts: tuple[_ExpertSpec, ...] | None = None,
         seed: int = 42,
         regression_mixture: str = "hedge",
+        lag_anchor: str = "neutral",
     ):
         if task not in ("binary", "regression"):
             raise ValueError(f"Unsupported task={task!r}; expected 'binary' or 'regression'")
+        if lag_anchor not in ("neutral", "frozen") or (task != "binary" and lag_anchor != "neutral"):
+            raise ValueError("lag_anchor='frozen' is an opt-in binary setting; default is 'neutral'")
+        self.lag_anchor = lag_anchor
         # Settings reused by rebase() when the base model is replaced.
         self._init_kwargs = dict(
             task=task, cat_features=cat_features, window_size=window_size, k_tree=k_tree,
@@ -328,7 +335,7 @@ class ResidualMemoryAdapter:
             meta_forgetting=meta_forgetting, fixed_share_rate=fixed_share_rate,
             use_inv_leaf_size=use_inv_leaf_size, k_iso=k_iso,
             enable_lag_tempering=enable_lag_tempering, experts=experts, seed=seed,
-            regression_mixture=regression_mixture,
+            regression_mixture=regression_mixture, lag_anchor=lag_anchor,
         )
         X_init = np.asarray(X_init, dtype=np.float32)
         if regression_mixture not in ("hedge", "gram"):
@@ -818,7 +825,9 @@ class ResidualMemoryAdapter:
         lag_scale = self._lag_temper_scale(diag["dt_stale"])
         if lag_scale < 0.999999:
             p_c = np.clip(pred, 1e-6, 1.0 - 1e-6)
-            pred = sigmoid(np.log(p_c / (1.0 - p_c)) * lag_scale)
+            logit = np.log(p_c / (1.0 - p_c))
+            anchor = m0_q if getattr(self, "lag_anchor", "neutral") == "frozen" else 0.0
+            pred = sigmoid(lag_scale * logit + (1.0 - lag_scale) * anchor)
 
         base_pred = sigmoid(m0_q) if self.task == "binary" else m0_q
         diag_out = {

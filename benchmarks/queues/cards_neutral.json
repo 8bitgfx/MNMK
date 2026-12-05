@@ -1,0 +1,64 @@
+{
+  "methods": {
+    "plain": {
+      "hits": 157,
+      "logloss": 0.008485790774207988,
+      "slots": 480
+    },
+    "frozen": {
+      "hits": 155,
+      "logloss": 0.008543863480456465,
+      "slots": 480
+    },
+    "rolling": {
+      "hits": 0,
+      "logloss": 0.014328888293483284,
+      "slots": 480
+    },
+    "global": {
+      "hits": 155,
+      "logloss": 0.008733722438193212,
+      "slots": 480
+    },
+    "rma": {
+      "hits": 153,
+      "logloss": 0.14405568272068425,
+      "slots": 480
+    },
+    "evidence": {
+      "hits": 155,
+      "logloss": 0.010910536143533992,
+      "slots": 480
+    },
+    "refit": {
+      "hits": 141,
+      "logloss": 0.017987410228170183,
+      "slots": 480
+    },
+    "refit_rma": {
+      "hits": 141,
+      "logloss": 0.18709794879849329,
+      "slots": 480
+    },
+    "challenge": {
+      "hits": 155,
+      "logloss": 0.010910536143533992,
+      "slots": 480
+    },
+    "protected": {
+      "hits": 155,
+      "logloss": 0.008548813789199868,
+      "slots": 480
+    }
+  },
+  "training": 94252,
+  "issued": 140021,
+  "observed": 140021,
+  "positives": 211,
+  "hours": 24,
+  "promoted_hours": 0,
+  "reference": "global",
+  "challenge_gain": 0.0,
+  "protected_gain": 0.0,
+  "observed_prefix_excess": 0.693147180559754
+}
