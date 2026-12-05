@@ -90,8 +90,10 @@ lake env lean Audit.lean                   # pinned axiom output for each public
 
 The toolchain is pinned and the package uses only Lean's standard library.
 
-- `CheckAxioms.lean` walks every theorem defined in the `RMA` library, the root module and every `RMA.*` module, including private and compiler-generated ones. It fails if a module declares an `axiom` or if any theorem depends on anything other than `propext`, `Classical.choice` and `Quot.sound`. An unfinished proof (`sorry`) depends on `sorryAx`, so it fails too. Currently: 160 theorems in 4 modules, 29 of them public.
+- `CheckAxioms.lean` walks every theorem defined in the `RMA` library, the root module and every `RMA.*` module, including private and compiler-generated ones. It fails if a module declares an `axiom` or if any theorem depends on anything other than `propext`, `Classical.choice` and `Quot.sound`. An unfinished proof (`sorry`) depends on `sorryAx`, so it fails too. Currently: 220 theorems in 6 modules, 44 classified as public (including six generated constructor theorems).
 - `check_wiring.py` fails if a `.lean` file under `RMA/` is not imported from `RMA.lean` (such a file is never built, so a `sorry` in it would pass), if `Audit.lean` does not pin exactly the public theorems, or if a document cites a theorem that does not exist in the file it links to.
 - `Audit.lean` pins the exact `#print axioms` output for each public theorem, so a change to any of them shows up in review.
 
 The Python side is checked by `tests/test_theory_reproductions.py` and `tests/test_frozen_adaptive_mixture.py` in the main CI workflow.
+
+[Forecast disagreement and memory length](forecast-disagreement.md) derives the attainable gain from blending two policies and the optimal label-age weights for a directional confidence bound.

@@ -117,3 +117,63 @@ import RMA
 /-- info: 'RMA.Trend.trend_bias' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms RMA.Trend.trend_bias
+
+/-- info: 'RMA.Disagreement.gain_identity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Disagreement.gain_identity
+
+/-- info: 'RMA.Disagreement.energy_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Disagreement.energy_nonneg
+
+/-- info: 'RMA.Disagreement.opportunity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Disagreement.opportunity
+
+/-- info: 'RMA.Disagreement.certified_gain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Disagreement.certified_gain
+
+/-- info: 'RMA.Disagreement.line_search_error' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Disagreement.line_search_error
+
+/-- info: 'RMA.Disagreement.interior_gain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Disagreement.interior_gain
+
+/-- info: 'RMA.Disagreement.same_forecasts_opposite_gain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Disagreement.same_forecasts_opposite_gain
+
+/-- info: 'RMA.Recency.cutoff_lower_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Recency.cutoff_lower_bound
+
+/-- info: 'RMA.Recency.cutoff_attained' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Recency.cutoff_attained
+
+/-- info: 'RMA.Disagreement.Atom.mk.inj' does not depend on any axioms -/
+#guard_msgs in
+#print axioms RMA.Disagreement.Atom.mk.inj
+
+/-- info: 'RMA.Disagreement.Atom.mk.injEq' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms RMA.Disagreement.Atom.mk.injEq
+
+/-- info: 'RMA.Disagreement.Atom.mk.sizeOf_spec' does not depend on any axioms -/
+#guard_msgs in
+#print axioms RMA.Disagreement.Atom.mk.sizeOf_spec
+
+/-- info: 'RMA.Recency.Row.mk.inj' does not depend on any axioms -/
+#guard_msgs in
+#print axioms RMA.Recency.Row.mk.inj
+
+/-- info: 'RMA.Recency.Row.mk.injEq' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms RMA.Recency.Row.mk.injEq
+
+/-- info: 'RMA.Recency.Row.mk.sizeOf_spec' does not depend on any axioms -/
+#guard_msgs in
+#print axioms RMA.Recency.Row.mk.sizeOf_spec

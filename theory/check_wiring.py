@@ -54,7 +54,7 @@ for name in sorted(audited - found):
 #    capitalized link text such as [Proofs](RMA/Weights.lean) is ordinary prose.
 short_names = {n.rsplit(".", 1)[-1] for n in found}
 theorem_re = re.compile(r"^\s*(?:private\s+)?theorem\s+(\w+)", re.M)
-for doc in [HERE / "README.md", HERE / "design-bounds.md", HERE.parent / "README.md"]:
+for doc in [HERE / "README.md", HERE / "design-bounds.md", HERE / "forecast-disagreement.md", HERE.parent / "README.md"]:
     text = doc.read_text(encoding="utf-8")
     for target in re.findall(r"\]\(([^)#\s]+\.lean)\)", text):
         if not (doc.parent / target).exists():
