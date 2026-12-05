@@ -1,7 +1,7 @@
 """Multi-Scale Tree-Kernel Newton + Periodic-SwiGLU Residual Classifier (TKRClassifier).
 
 Combines two orthogonal representations with a K-fold LightGBM base ensemble:
-1. Local Supervised Tree-Kernel Newton (`TreeKernelNewton`) for local leaf-manifold staircase error.
+1. Local Supervised Tree-Kernel Newton (`StaticResidualAdapter`) for local leaf-manifold staircase error.
 2. Global Periodic-Embedding SwiGLU (`PLR-SwiGLU`, pure NumPy) on a GBDT-gain-aligned, modality-separated
    feature pipeline for smooth oblique and periodic global manifolds.
 Combined via strictly nested cross-fitted affine log-odds fusion gated by a paired Diebold-Mariano test.
@@ -16,7 +16,7 @@ import numpy as np
 from scipy.optimize import minimize
 from scipy.stats import skew
 
-from .core import TreeKernelNewton, binary_logloss, block_dm_pval, sigmoid
+from .core import StaticResidualAdapter, binary_logloss, block_dm_pval, sigmoid
 
 
 def default_lgb_params(seed: int = 42, n_jobs: int = -1) -> dict:
@@ -338,7 +338,7 @@ def fit_convex_fusion(m0: np.ndarray, R: np.ndarray, y: np.ndarray, l2: float = 
 
 
 class TKRClassifier:
-    """Multi-Scale LightGBM + TreeKernelNewton + Periodic-SwiGLU Binary Classifier."""
+    """Multi-Scale LightGBM + StaticResidualAdapter + Periodic-SwiGLU Binary Classifier."""
 
     def __init__(
         self,
@@ -395,7 +395,7 @@ class TKRClassifier:
         oof_cols = []
         self.tkn_ = None
         if self.use_tkn:
-            self.tkn_ = TreeKernelNewton(seed=self.random_state).fit(X, y, base_models, folds, oof_m0, self.cat_features_)
+            self.tkn_ = StaticResidualAdapter(seed=self.random_state).fit(X, y, base_models, folds, oof_m0, self.cat_features_)
             oof_cols.append(self.tkn_.oof_r_ if self.tkn_.active_ else np.zeros(n, dtype=np.float64))
 
         self.plr_bundles_ = []

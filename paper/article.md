@@ -1,15 +1,15 @@
-# MNMK (Make No Mistake Kernel): Supervised Tree-Kernel Local-Newton Post-Processing for GBDTs
+# RMA (Residual Memory Adapter): Supervised Tree-Kernel Local-Newton Post-Processing for GBDTs
 
 **Authors:** 8bitgfx, aviadr1  
 **Created with:** [MnM (`8bitgfx/mnm`)](https://github.com/8bitgfx/mnm)  
 **Status:** Working draft for arXiv submission (mirror of [`paper/main.tex`](./main.tex))  
-**Repository:** https://github.com/8bitgfx/MNMK
+**Repository:** https://github.com/aviadr1/residual-memory-adapter
 
 ---
 
 ## Abstract
 
-Gradient Boosted Decision Trees (GBDTs) such as LightGBM and CatBoost remain strong defaults on tabular data, yet their piecewise-constant axis-aligned partitions incur local staircase error on curved manifolds and noisy-subspace tasks. Recent retrieval-augmented tabular neural architectures (TabR, ModernNCA) reduce this error via GPU-trained supervised neighborhood metrics. We propose **Tree-Kernel Local-Newton Post-Processing (`TreeKernelNewton`, TKN)** — a closed-form, zero-training, model-agnostic post-processor that extracts a supervised product kernel directly from any fitted $K$-fold GBDT ensemble using its leaf co-occurrence kernel and gain-weighted anisotropic continuous metric, accelerated on CPU via Johnson–Lindenstrauss leaf projection.
+Gradient Boosted Decision Trees (GBDTs) such as LightGBM and CatBoost remain strong defaults on tabular data, yet their piecewise-constant axis-aligned partitions incur local staircase error on curved manifolds and noisy-subspace tasks. Recent retrieval-augmented tabular neural architectures (TabR, ModernNCA) reduce this error via GPU-trained supervised neighborhood metrics. We propose **Tree-Kernel Local-Newton Post-Processing (`StaticResidualAdapter`, TKN)** — a closed-form, zero-training, model-agnostic post-processor that extracts a supervised product kernel directly from any fitted $K$-fold GBDT ensemble using its leaf co-occurrence kernel and gain-weighted anisotropic continuous metric, accelerated on CPU via Johnson–Lindenstrauss leaf projection.
 
 On top of out-of-fold base log-odds $m_0^{\text{oof}}(x)$, TKN applies a single damped local Newton–Raphson residual step gated by a nested out-of-fold paired Diebold–Mariano test. Across a frozen, zero-peeking 5-fold CV benchmark of **8 unseen OpenML-CC18 / Grinsztajn datasets** (all `0.00%` exact duplicates) plus `Phoneme`, TKN incurs **zero losses** on both LightGBM and CatBoost, reducing CatBoost log-loss by **−10.0%** on `sylvine` (`0.1502 → 0.1351`), **−6.3%** on `kin8nm` (`0.2586 → 0.2424`), and **−5.0%** on `Phoneme` (`0.2520 → 0.2394`). Ablations separate tree-leaf kernels (`isig=0`) from Gaussian kNN residual smoothing (`κ=0`) and affine logistic stacking (`LogStack`), and we transparently document all negative results and limitations.
 

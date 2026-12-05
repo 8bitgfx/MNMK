@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from tree_kernel_newton.core import _exact_topk_candidates
+from residual_memory_adapter.core import _exact_topk_candidates
 
 
 def run():

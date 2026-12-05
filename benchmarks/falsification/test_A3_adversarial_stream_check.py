@@ -1,14 +1,14 @@
 """Test A3: Ruthless Adversarial Falsification of Option 1 (Online Localized Drift-Repair Memory).
 
-Tries hard to BREAK the Test A2 win by pitting Frozen-GBDT + Online Global-Local Exact-IRLS MNMK
+Tries hard to BREAK the Test A2 win by pitting Frozen-GBDT + Online Global-Local Exact-IRLS RMA
 against MUCH stronger, realistic production baselines:
   1. Frozen LGBM
   2. Online Global Recal (time-weighted Platt a*m0 + b, updated every batch)
   3. LGBM refit EVERY batch (leaf-value refresh every single batch, decay=0.7)
   4. Incremental LGBM (warm-start init_model adding +5 trees every 5 batches on recent window)
   5. Recency-Weighted Full Retrain EVERY 5 batches + Global Recal (expensive production upper bound!)
-  6. Frozen LGBM + Global + Exact-IRLS MNMK (ZERO model mutation, instant rollback!)
-  7. Recency-Weighted Full Retrain + Global + Exact-IRLS MNMK (does MNMK ALSO boost a continuously retrained GBDT?!)
+  6. Frozen LGBM + Global + Exact-IRLS RMA (ZERO model mutation, instant rollback!)
+  7. Recency-Weighted Full Retrain + Global + Exact-IRLS RMA (does RMA ALSO boost a continuously retrained GBDT?!)
 
 Tested across:
   - electricity (OpenML 151): delay=0 (30-min), delay=48 rows (24-hour realistic settlement lag!), delay=1000 rows (3 weeks)
@@ -28,9 +28,9 @@ from scipy.optimize import minimize
 from sklearn.metrics import roc_auc_score
 
 from falsification_showdown import load_openml_clean
-from test_A2_exact_local_likelihood import OnlineGlobalLocalMNMK
-from tree_kernel_newton.core import binary_logloss, sigmoid
-from tree_kernel_newton.multiscale import default_lgb_params
+from test_A2_exact_local_likelihood import OnlineGlobalLocalRMA
+from residual_memory_adapter.core import binary_logloss, sigmoid
+from residual_memory_adapter.multiscale import default_lgb_params
 
 
 def fit_global_recal(all_m0, all_y, all_t, half_life, init_ab):
@@ -57,7 +57,7 @@ def run_adversarial_stream(name, X, y, cats, init_frac=0.20, batch_size=250, del
         callbacks=[lgb.early_stopping(40, verbose=False)],
     )
 
-    mnmk = OnlineGlobalLocalMNMK(
+    rma = OnlineGlobalLocalRMA(
         frozen_lgb, X_init, cats, window_size=window_size, half_life=half_life,
         kappa=18.0, isig=6.0, lam=1.0, use_irls=True,
     )
@@ -65,7 +65,7 @@ def run_adversarial_stream(name, X, y, cats, init_frac=0.20, batch_size=250, del
     val_X, val_y = X_init[es:], y_init[es:]
     val_m0 = frozen_lgb.predict(val_X, raw_score=True)
     val_t = np.arange(es, n_init, dtype=np.float32)
-    mnmk.update(val_X, val_y, val_m0, val_m0, np.zeros(len(val_y)), val_t)
+    rma.update(val_X, val_y, val_m0, val_m0, np.zeros(len(val_y)), val_t)
 
     hist_X, hist_y, hist_m0, hist_t = [val_X], [val_y], [val_m0], [val_t]
     ab_global = np.array([1.0, 0.0], dtype=np.float64)
@@ -82,7 +82,7 @@ def run_adversarial_stream(name, X, y, cats, init_frac=0.20, batch_size=250, del
         "3. LGBM.refit (EVERY batch)",
         "4. Inc-Boost (+8 trees / 5b)",
         "5. Wt-Retrain (every 5b)+Recal",
-        "6. Frozen + MNMK-IRLS (ours)",
+        "6. Frozen + RMA-IRLS (ours)",
     ]}
     timings = {k: 0.0 for k in preds}
     ys_all = []
@@ -97,8 +97,8 @@ def run_adversarial_stream(name, X, y, cats, init_frac=0.20, batch_size=250, del
         while pending and pending[0][0] <= batch_idx:
             _, pX, py, pm0, pmc, pr_h, pm_ret, pt = pending.pop(0)
             t0 = time.perf_counter()
-            mnmk.update(pX, py, pm0, pmc, pr_h, pt)
-            timings["6. Frozen + MNMK-IRLS (ours)"] += time.perf_counter() - t0
+            rma.update(pX, py, pm0, pmc, pr_h, pt)
+            timings["6. Frozen + RMA-IRLS (ours)"] += time.perf_counter() - t0
 
             hist_X.append(pX); hist_y.append(py); hist_m0.append(pm0); hist_t.append(pt); hist_m_ret.append(pm_ret)
             all_y = np.concatenate(hist_y)
@@ -158,9 +158,9 @@ def run_adversarial_stream(name, X, y, cats, init_frac=0.20, batch_size=250, del
 
         m0_b = frozen_lgb.predict(Xb, raw_score=True)
         t0 = time.perf_counter()
-        mc_b, rh_raw, mh_fin = mnmk.predict(Xb, m0_b, ab_global, tb)
-        timings["6. Frozen + MNMK-IRLS (ours)"] += time.perf_counter() - t0
-        alphas_used.append(mnmk.alpha_gate)
+        mc_b, rh_raw, mh_fin = rma.predict(Xb, m0_b, ab_global, tb)
+        timings["6. Frozen + RMA-IRLS (ours)"] += time.perf_counter() - t0
+        alphas_used.append(rma.alpha_gate)
 
         m_ret_b = retrain_model.predict(Xb, raw_score=True)
 
@@ -169,7 +169,7 @@ def run_adversarial_stream(name, X, y, cats, init_frac=0.20, batch_size=250, del
         preds["3. LGBM.refit (EVERY batch)"].append(sigmoid(refit_model.predict(Xb, raw_score=True)))
         preds["4. Inc-Boost (+8 trees / 5b)"].append(sigmoid(inc_model.predict(Xb, raw_score=True)))
         preds["5. Wt-Retrain (every 5b)+Recal"].append(sigmoid(retrain_ab[0] * m_ret_b + retrain_ab[1]))
-        preds["6. Frozen + MNMK-IRLS (ours)"].append(sigmoid(mh_fin))
+        preds["6. Frozen + RMA-IRLS (ours)"].append(sigmoid(mh_fin))
 
         ys_all.append(yb)
         pending.append((batch_idx + 1 + delay_batches, Xb, yb, m0_b, mc_b, rh_raw, m_ret_b, tb))

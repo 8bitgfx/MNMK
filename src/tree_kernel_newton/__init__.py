@@ -1,30 +1,14 @@
-"""tree-kernel-newton / MNMK: Closed-form Supervised Tree-Kernel Local-Newton Post-Processing for GBDTs."""
+"""Compatibility alias: ``tree_kernel_newton`` is now ``residual_memory_adapter``.
 
-from .core import (
-    CachedLeafEmbedder,
-    TreeKernelNewton,
-    binary_logloss,
-    block_dm_pval,
-    sigmoid,
-)
-from .multiscale import TKRClassifier
-from .online import DEFAULT_EXPERTS, OnlineMNMK, exact_local_irls_step
+``import tree_kernel_newton.online`` and the other submodules keep working.
+"""
 
-from .mixture import FrozenAdaptiveMixture
+import sys as _sys
 
-MNMKernel = TreeKernelNewton
+import residual_memory_adapter as _rma
+from residual_memory_adapter import *  # noqa: F401,F403
+from residual_memory_adapter import __all__, __version__  # noqa: F401
+from residual_memory_adapter import core, mixture, multiscale, online
 
-__all__ = [
-    "CachedLeafEmbedder",
-    "DEFAULT_EXPERTS",
-    "FrozenAdaptiveMixture",
-    "MNMKernel",
-    "OnlineMNMK",
-    "TreeKernelNewton",
-    "TKRClassifier",
-    "binary_logloss",
-    "block_dm_pval",
-    "exact_local_irls_step",
-    "sigmoid",
-]
-__version__ = "0.3.0"
+for _name in ("core", "mixture", "multiscale", "online"):
+    _sys.modules[f"{__name__}.{_name}"] = getattr(_rma, _name)

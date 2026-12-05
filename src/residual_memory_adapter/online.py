@@ -1,4 +1,4 @@
-"""Zero-Retraining Online Localized Drift-Repair Memory for Frozen GBDTs (OnlineMNMK).
+"""Zero-Retraining Online Localized Drift-Repair Memory for Frozen GBDTs (ResidualMemoryAdapter).
 
 Turns any frozen, audited GBDT (LightGBM, CatBoost, XGBoost, or scikit-learn tree ensemble)
 into a CPU-native, streaming drift-adaptive predictor with:
@@ -222,7 +222,7 @@ def _fit_global_recal_regression(
     return np.array([a, b], dtype=np.float64)
 
 
-class OnlineMNMK:
+class ResidualMemoryAdapter:
     """Zero-Retraining Multi-Horizon Tree-Kernel IRLS Drift-Repair Memory for Frozen GBDTs.
 
     Parameters
@@ -349,12 +349,12 @@ class OnlineMNMK:
         self.n_updates_ = 0
         self._reg_var_ema = 1.0  # online residual variance scale for regression Hedge
 
-    def disable(self) -> "OnlineMNMK":
+    def disable(self) -> "ResidualMemoryAdapter":
         """Instant feature-flag rollback: returns exact frozen base model predictions."""
         self.enabled = False
         return self
 
-    def enable(self) -> "OnlineMNMK":
+    def enable(self) -> "ResidualMemoryAdapter":
         """Re-enable online drift-repair memory."""
         self.enabled = True
         return self
@@ -815,3 +815,7 @@ class OnlineMNMK:
     def report_weights(self) -> dict[str, float]:
         """Return current human-readable multi-horizon expert weights."""
         return {spec.name: round(float(w), 4) for spec, w in zip(self.experts, self.expert_weights_)}
+
+
+# Name from before the rename, kept for existing imports.
+OnlineMNMK = ResidualMemoryAdapter

@@ -1,30 +1,8 @@
-"""MNMK (Make No Mistake Kernel) — Supervised Tree-Kernel Local-Newton Post-Processing for GBDTs."""
+"""Compatibility alias: ``mnmk`` is now ``residual_memory_adapter``.
 
-from tree_kernel_newton.core import (
-    CachedLeafEmbedder,
-    TreeKernelNewton,
-    binary_logloss,
-    block_dm_pval,
-    sigmoid,
-)
-from tree_kernel_newton.multiscale import TKRClassifier
-from tree_kernel_newton.online import DEFAULT_EXPERTS, OnlineMNMK, exact_local_irls_step
+Existing code such as ``from mnmk import OnlineMNMK, MNMKernel`` keeps working.
+New code should use ``from residual_memory_adapter import ResidualMemoryAdapter``.
+"""
 
-from tree_kernel_newton.mixture import FrozenAdaptiveMixture
-
-MNMKernel = TreeKernelNewton
-
-__all__ = [
-    "CachedLeafEmbedder",
-    "DEFAULT_EXPERTS",
-    "FrozenAdaptiveMixture",
-    "MNMKernel",
-    "OnlineMNMK",
-    "TreeKernelNewton",
-    "TKRClassifier",
-    "binary_logloss",
-    "block_dm_pval",
-    "exact_local_irls_step",
-    "sigmoid",
-]
-__version__ = "0.2.0"
+from residual_memory_adapter import *  # noqa: F401,F403
+from residual_memory_adapter import __all__, __version__  # noqa: F401

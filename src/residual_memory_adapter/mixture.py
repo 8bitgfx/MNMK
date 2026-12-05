@@ -8,7 +8,7 @@ import math
 import numpy as np
 from scipy.special import expit
 
-from .online import OnlineMNMK
+from .online import ResidualMemoryAdapter
 
 
 @dataclass(frozen=True)
@@ -21,14 +21,14 @@ class BinaryForecast:
 
 
 class FrozenAdaptiveMixture:
-    """Wrap an OnlineMNMK classifier for immediate, single-row feedback.
+    """Wrap an ResidualMemoryAdapter classifier for immediate, single-row feedback.
 
     Alternate predict_one and observe. Give this object sole ownership of updates
     to the underlying model during a stream. The budget applies to the clipped
     component probabilities in BinaryForecast, starting at wrapper creation.
     """
 
-    def __init__(self, model: OnlineMNMK):
+    def __init__(self, model: ResidualMemoryAdapter):
         if model.task != "binary":
             raise ValueError("FrozenAdaptiveMixture requires a binary model")
         self.model = model

@@ -1,7 +1,7 @@
 {
   "metadata": {
     "date": "2026-12-05",
-    "mnmk_version": "0.1.0",
+    "rma_version": "0.1.0",
     "hardware": "Intel Core i9-12900KS (CPU only, no GPU)",
     "pytest_status": "4 passed in 8.17s"
   },
@@ -10,23 +10,23 @@
       "Frozen LGBM": {"ll": 0.6375, "auc": 0.7828},
       "Online Global Recal": {"ll": 0.4988, "auc": 0.8301},
       "LGBM refit (leaf refresh)": {"ll": 0.5337, "auc": 0.8097},
-      "Online MNMK (Tree)": {"ll": 0.5512, "auc": 0.8181},
-      "Online MNMK (Hybrid)": {"ll": 0.5301, "auc": 0.8296},
-      "Online MNMK (InvLeaf)": {"ll": 0.5437, "auc": 0.8221},
+      "Online RMA (Tree)": {"ll": 0.5512, "auc": 0.8181},
+      "Online RMA (Hybrid)": {"ll": 0.5301, "auc": 0.8296},
+      "Online RMA (InvLeaf)": {"ll": 0.5437, "auc": 0.8221},
       "Periodic Full Retrain": {"ll": 0.5523, "auc": 0.7927}
     },
     "airlines_40k": {
       "Frozen LGBM": {"ll": 0.6144, "auc": 0.6915},
       "Online Global Recal": {"ll": 0.5818, "auc": 0.7114},
       "LGBM refit (leaf refresh)": {"ll": 0.5911, "auc": 0.7023},
-      "Online MNMK (Hybrid)": {"ll": 0.6025, "auc": 0.7034},
+      "Online RMA (Hybrid)": {"ll": 0.6025, "auc": 0.7034},
       "Periodic Full Retrain": {"ll": 0.6101, "auc": 0.6829}
     },
     "churn_localized_drift": {
       "Frozen LGBM": {"ll": 0.5747, "auc": 0.7427},
       "Online Global Recal": {"ll": 0.4450, "auc": 0.7643},
       "LGBM refit (leaf refresh)": {"ll": 0.4492, "auc": 0.7934},
-      "Online MNMK (Tree)": {"ll": 0.5461, "auc": 0.7574},
+      "Online RMA (Tree)": {"ll": 0.5461, "auc": 0.7574},
       "Periodic Full Retrain": {"ll": 0.3882, "auc": 0.8583}
     }
   },
@@ -35,32 +35,32 @@
       "Frozen LGBM": {"ll": 0.6375, "auc": 0.7828},
       "Online Global Recal": {"ll": 0.4982, "auc": 0.8310},
       "LGBM refit (leaf refresh)": {"ll": 0.5337, "auc": 0.8097},
-      "Global + 1-Step MNMK": {"ll": 0.4690, "auc": 0.8573},
-      "Global + Exact-IRLS MNMK (Tree)": {"ll": 0.4783, "auc": 0.8496},
-      "Global + Exact-IRLS MNMK (Hyb)": {"ll": 0.4684, "auc": 0.8579},
+      "Global + 1-Step RMA": {"ll": 0.4690, "auc": 0.8573},
+      "Global + Exact-IRLS RMA (Tree)": {"ll": 0.4783, "auc": 0.8496},
+      "Global + Exact-IRLS RMA (Hyb)": {"ll": 0.4684, "auc": 0.8579},
       "Periodic Full Retrain": {"ll": 0.5523, "auc": 0.7927}
     },
     "electricity_delay1000": {
       "Frozen LGBM": {"ll": 0.6375, "auc": 0.7828},
       "Online Global Recal": {"ll": 0.5467, "auc": 0.8057},
       "LGBM refit (leaf refresh)": {"ll": 0.5552, "auc": 0.7990},
-      "Global + 1-Step MNMK": {"ll": 0.5335, "auc": 0.8191},
-      "Global + Exact-IRLS MNMK (Hyb)": {"ll": 0.5344, "auc": 0.8190},
+      "Global + 1-Step RMA": {"ll": 0.5335, "auc": 0.8191},
+      "Global + Exact-IRLS RMA (Hyb)": {"ll": 0.5344, "auc": 0.8190},
       "Periodic Full Retrain": {"ll": 0.6004, "auc": 0.7755}
     },
     "airlines_40k": {
       "Frozen LGBM": {"ll": 0.6144, "auc": 0.6915},
       "Online Global Recal": {"ll": 0.5817, "auc": 0.7116},
       "LGBM refit (leaf refresh)": {"ll": 0.5911, "auc": 0.7023},
-      "Global + Exact-IRLS MNMK (Tree)": {"ll": 0.5746, "auc": 0.7216},
+      "Global + Exact-IRLS RMA (Tree)": {"ll": 0.5746, "auc": 0.7216},
       "Periodic Full Retrain": {"ll": 0.6101, "auc": 0.6829}
     },
     "churn_localized_drift": {
       "Frozen LGBM": {"ll": 0.5747, "auc": 0.7427},
       "Online Global Recal": {"ll": 0.4443, "auc": 0.7646},
       "LGBM refit (leaf refresh)": {"ll": 0.4492, "auc": 0.7934},
-      "Global + 1-Step MNMK": {"ll": 0.4107, "auc": 0.8035},
-      "Global + Exact-IRLS MNMK (Tree)": {"ll": 0.4047, "auc": 0.8088},
+      "Global + 1-Step RMA": {"ll": 0.4107, "auc": 0.8035},
+      "Global + Exact-IRLS RMA (Tree)": {"ll": 0.4047, "auc": 0.8088},
       "Periodic Full Retrain": {"ll": 0.3882, "auc": 0.8583}
     }
   },
@@ -72,7 +72,7 @@
       "LGBM.refit (EVERY batch)": {"ll": 0.4911, "auc": 0.8327},
       "Inc-Boost (+8 trees / 5b)": {"ll": 0.5601, "auc": 0.8166},
       "Wt-Retrain (every 5b)+Recal": {"ll": 0.6277, "auc": 0.7768},
-      "Frozen + MNMK-IRLS (ours)": {"ll": 0.4684, "auc": 0.8579}
+      "Frozen + RMA-IRLS (ours)": {"ll": 0.4684, "auc": 0.8579}
     },
     "electricity_24h_delay": {
       "mean_alpha": 0.82,
@@ -81,7 +81,7 @@
       "LGBM.refit (EVERY batch)": {"ll": 0.5259, "auc": 0.8054},
       "Inc-Boost (+8 trees / 5b)": {"ll": 0.5386, "auc": 0.8450},
       "Wt-Retrain (every 5b)+Recal": {"ll": 0.5515, "auc": 0.7951},
-      "Frozen + MNMK-IRLS (ours)": {"ll": 0.4665, "auc": 0.8596}
+      "Frozen + RMA-IRLS (ours)": {"ll": 0.4665, "auc": 0.8596}
     },
     "airlines_40k": {
       "mean_alpha": 0.65,
@@ -90,7 +90,7 @@
       "LGBM.refit (EVERY batch)": {"ll": 0.5824, "auc": 0.7065},
       "Inc-Boost (+8 trees / 5b)": {"ll": 0.5770, "auc": 0.7276},
       "Wt-Retrain (every 5b)+Recal": {"ll": 0.5881, "auc": 0.7014},
-      "Frozen + MNMK-IRLS (ours)": {"ll": 0.5748, "auc": 0.7213}
+      "Frozen + RMA-IRLS (ours)": {"ll": 0.5748, "auc": 0.7213}
     },
     "house_16H_shuffled_zero_drift_control": {
       "mean_alpha": 0.59,
@@ -99,7 +99,7 @@
       "LGBM.refit (EVERY batch)": {"ll": 0.2777, "auc": 0.9432},
       "Inc-Boost (+8 trees / 5b)": {"ll": 0.2495, "auc": 0.9529},
       "Wt-Retrain (every 5b)+Recal": {"ll": 0.2643, "auc": 0.9473},
-      "Frozen + MNMK-IRLS (ours)": {"ll": 0.2537, "auc": 0.9512}
+      "Frozen + RMA-IRLS (ours)": {"ll": 0.2537, "auc": 0.9512}
     }
   },
   "test_B_local_linear_and_tuned_lgbm_3fold": {
@@ -147,27 +147,27 @@
   "test_C_local_multicalibration_after_platt_3fold": {
     "sylvine": {
       "LGBM + Global Platt": {"ll": 0.1585, "auc": 0.9807, "global_ece": 0.0116, "local_ce": 0.0169, "worst_slice_bias": 0.0648},
-      "LGBM + Platt + MNMK-Repair": {"ll": 0.1585, "auc": 0.9807, "global_ece": 0.0116, "local_ce": 0.0169, "worst_slice_bias": 0.0648},
+      "LGBM + Platt + RMA-Repair": {"ll": 0.1585, "auc": 0.9807, "global_ece": 0.0116, "local_ce": 0.0169, "worst_slice_bias": 0.0648},
       "MLP + Global Platt": {"ll": 0.1929, "auc": 0.9734, "global_ece": 0.0176, "local_ce": 0.0197, "worst_slice_bias": 0.0603},
-      "MLP + Platt + AuxTree-MNMK": {"ll": 0.1706, "auc": 0.9785, "global_ece": 0.0182, "local_ce": 0.0189, "worst_slice_bias": 0.0565}
+      "MLP + Platt + AuxTree-RMA": {"ll": 0.1706, "auc": 0.9785, "global_ece": 0.0182, "local_ce": 0.0189, "worst_slice_bias": 0.0565}
     },
     "kin8nm": {
       "LGBM + Global Platt": {"ll": 0.2962, "auc": 0.9467, "global_ece": 0.0164, "local_ce": 0.0253, "worst_slice_bias": 0.0748},
-      "LGBM + Platt + MNMK-Repair": {"ll": 0.2648, "auc": 0.9585, "global_ece": 0.0190, "local_ce": 0.0205, "worst_slice_bias": 0.0632},
+      "LGBM + Platt + RMA-Repair": {"ll": 0.2648, "auc": 0.9585, "global_ece": 0.0190, "local_ce": 0.0205, "worst_slice_bias": 0.0632},
       "MLP + Global Platt": {"ll": 0.2201, "auc": 0.9709, "global_ece": 0.0108, "local_ce": 0.0198, "worst_slice_bias": 0.0595},
-      "MLP + Platt + AuxTree-MNMK": {"ll": 0.2201, "auc": 0.9709, "global_ece": 0.0108, "local_ce": 0.0198, "worst_slice_bias": 0.0595}
+      "MLP + Platt + AuxTree-RMA": {"ll": 0.2201, "auc": 0.9709, "global_ece": 0.0108, "local_ce": 0.0198, "worst_slice_bias": 0.0595}
     },
     "churn": {
       "LGBM + Global Platt": {"ll": 0.1649, "auc": 0.9173, "global_ece": 0.0302, "local_ce": 0.0220, "worst_slice_bias": 0.0634},
-      "LGBM + Platt + MNMK-Repair": {"ll": 0.1649, "auc": 0.9173, "global_ece": 0.0302, "local_ce": 0.0220, "worst_slice_bias": 0.0634},
+      "LGBM + Platt + RMA-Repair": {"ll": 0.1649, "auc": 0.9173, "global_ece": 0.0302, "local_ce": 0.0220, "worst_slice_bias": 0.0634},
       "MLP + Global Platt": {"ll": 0.2251, "auc": 0.9016, "global_ece": 0.0313, "local_ce": 0.0272, "worst_slice_bias": 0.0733},
-      "MLP + Platt + AuxTree-MNMK": {"ll": 0.2034, "auc": 0.9104, "global_ece": 0.0327, "local_ce": 0.0261, "worst_slice_bias": 0.0765}
+      "MLP + Platt + AuxTree-RMA": {"ll": 0.2034, "auc": 0.9104, "global_ece": 0.0327, "local_ce": 0.0261, "worst_slice_bias": 0.0765}
     },
     "elevators": {
       "LGBM + Global Platt": {"ll": 0.2575, "auc": 0.9442, "global_ece": 0.0137, "local_ce": 0.0176, "worst_slice_bias": 0.0822},
-      "LGBM + Platt + MNMK-Repair": {"ll": 0.2575, "auc": 0.9442, "global_ece": 0.0137, "local_ce": 0.0176, "worst_slice_bias": 0.0822},
+      "LGBM + Platt + RMA-Repair": {"ll": 0.2575, "auc": 0.9442, "global_ece": 0.0137, "local_ce": 0.0176, "worst_slice_bias": 0.0822},
       "MLP + Global Platt": {"ll": 0.2389, "auc": 0.9495, "global_ece": 0.0105, "local_ce": 0.0133, "worst_slice_bias": 0.0502},
-      "MLP + Platt + AuxTree-MNMK": {"ll": 0.2389, "auc": 0.9495, "global_ece": 0.0105, "local_ce": 0.0133, "worst_slice_bias": 0.0502}
+      "MLP + Platt + AuxTree-RMA": {"ll": 0.2389, "auc": 0.9495, "global_ece": 0.0105, "local_ce": 0.0133, "worst_slice_bias": 0.0502}
     }
   }
 }

@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pytest
 
-from mnmk import FrozenAdaptiveMixture
+from residual_memory_adapter import FrozenAdaptiveMixture
 
 
 class RecordedExperts:
@@ -59,9 +59,9 @@ def test_protocol_preserves_pending_row_and_forecast():
         wrapper.predict_one([float("nan"), 0.1])
 
 
-def test_online_mnmk_enabled_and_disabled_forecasts():
+def test_rma_enabled_and_disabled_forecasts():
     import lightgbm as lgb
-    from mnmk import OnlineMNMK
+    from residual_memory_adapter import ResidualMemoryAdapter
 
     rng = np.random.default_rng(42)
     features = rng.normal(size=(128, 2))
@@ -70,7 +70,7 @@ def test_online_mnmk_enabled_and_disabled_forecasts():
         lgb.Dataset(features, label=features[:, 0] > 0),
         num_boost_round=4,
     )
-    online = OnlineMNMK(base, features, task="binary", window_size=128)
+    online = ResidualMemoryAdapter(base, features, task="binary", window_size=128)
     wrapper = FrozenAdaptiveMixture(online)
     for t, row in enumerate(features[:12]):
         if t == 3:

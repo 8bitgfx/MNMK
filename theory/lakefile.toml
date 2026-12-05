@@ -1,6 +1,6 @@
-name = "mnmk-theory"
+name = "rma-theory"
 version = "0.1.0"
-defaultTargets = ["MNMK"]
+defaultTargets = ["RMA"]
 
 [[lean_lib]]
-name = "MNMK"
+name = "RMA"

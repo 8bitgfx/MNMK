@@ -1,4 +1,4 @@
-"""CapyMOA Streaming GBDT SOTA Showdown (SGBT, SGBR, SOKNL) vs. OnlineMNMK v0.3.0.
+"""CapyMOA Streaming GBDT SOTA Showdown (SGBT, SGBR, SOKNL) vs. RMA v0.3.0.
 
 Designed to run in Google Colab (where Java JDK 11+ is pre-installed) or any machine
 with Java + `pip install capymoa`. Evaluates strictly prequentially with identical
@@ -7,13 +7,13 @@ train/stream splits and warm-starting as `run_streaming_benchmark.py` and
 
   Classification (LogLoss ↓, ROC-AUC ↑, ms/row):
     - CapyMOA StreamingGradientBoostedTrees (SGBT, Gunasekara et al. 2024)
-    - OnlineMNMK v0.3.0 (100% Frozen LightGBM Base)
+    - RMA v0.3.0 (100% Frozen LightGBM Base)
     Streams: electricity, bank_marketing, insects_gradual, covertype, house_16H_stationary
 
   Regression (RMSE ↓, MAE ↓, R² ↑, ms/row):
     - CapyMOA StreamingGradientBoostedRegression (SGBR, Gunasekara et al. 2025)
     - CapyMOA SOKNL (Self-Optimising K-Nearest Leaves, Sun et al. DMKD 2022)
-    - OnlineMNMK-Reg v0.3.0 (100% Frozen LightGBM Base)
+    - RMA-Reg v0.3.0 (100% Frozen LightGBM Base)
     Streams: bike_sharing_demand, king_county_house_sales, elevators_stationary
 """
 
@@ -35,8 +35,8 @@ from capymoa.regressor import SOKNL, StreamingGradientBoostedRegression
 from capymoa.stream import NumpyStream
 from river import datasets as river_datasets
 
-from mnmk import OnlineMNMK, binary_logloss, sigmoid
-from tree_kernel_newton.multiscale import default_lgb_params
+from residual_memory_adapter import ResidualMemoryAdapter, binary_logloss, sigmoid
+from residual_memory_adapter.multiscale import default_lgb_params
 
 
 def _df_to_numpy(df: pd.DataFrame) -> tuple[np.ndarray, list[int]]:
@@ -174,7 +174,7 @@ def main():
         n_init = int(len(y) * 0.20)
         res_sgbt = eval_capymoa_clf(X, y, n_init)
 
-        # Also run OnlineMNMK v0.3.0 on the exact same machine for direct latency parity
+        # Also run RMA v0.3.0 on the exact same machine for direct latency parity
         es = int(0.85 * n_init)
         cf = cats if cats else "auto"
         dtr = lgb.Dataset(X[:es], label=y[:es], categorical_feature=cf, free_raw_data=False)
@@ -183,7 +183,7 @@ def main():
             default_lgb_params(seed=42, n_jobs=4), dtr, num_boost_round=800,
             valid_sets=[des], callbacks=[lgb.early_stopping(40, verbose=False)],
         )
-        om = OnlineMNMK(model, X[:n_init], task="binary", cat_features=cats, window_size=5000, seed=42)
+        om = ResidualMemoryAdapter(model, X[:n_init], task="binary", cat_features=cats, window_size=5000, seed=42)
         om.update(X[es:n_init], y[es:n_init].astype(np.float64), t=np.arange(es, n_init, dtype=np.float64), update_meta=False)
         bs = 200 if name in ("electricity", "insects_gradual", "covertype") else 250
         po = []
@@ -202,8 +202,8 @@ def main():
             "auc": round(float(roc_auc_score(ye, pe)), 5),
             "ms_per_row": round(1000.0 * dt_om / len(ye), 4),
         }
-        out["classification"][name] = {"CapyMOA SGBT": res_sgbt, "OnlineMNMK (Frozen)": res_om}
-        print(f"  {name:22s} | SGBT={res_sgbt['ll']:.4f}/{res_sgbt['auc']:.4f} ({res_sgbt['ms_per_row']:.2f}ms) | OnlineMNMK={res_om['ll']:.4f}/{res_om['auc']:.4f} ({res_om['ms_per_row']:.2f}ms)")
+        out["classification"][name] = {"CapyMOA SGBT": res_sgbt, "RMA (Frozen)": res_om}
+        print(f"  {name:22s} | SGBT={res_sgbt['ll']:.4f}/{res_sgbt['auc']:.4f} ({res_sgbt['ms_per_row']:.2f}ms) | ResidualMemoryAdapter={res_om['ll']:.4f}/{res_om['auc']:.4f} ({res_om['ms_per_row']:.2f}ms)")
 
     print("\n=== CAPYMOA SGBR & SOKNL REGRESSION SHOWDOWN ===")
     for name in ["bike_sharing_demand", "king_county_house_sales", "elevators_stationary"]:
@@ -218,7 +218,7 @@ def main():
         dtr = lgb.Dataset(X[:es], label=y[:es], categorical_feature=cf, free_raw_data=False)
         des = lgb.Dataset(X[es:n_init], label=y[es:n_init], reference=dtr, categorical_feature=cf, free_raw_data=False)
         model = lgb.train(params, dtr, num_boost_round=600, valid_sets=[des], callbacks=[lgb.early_stopping(35, verbose=False)])
-        om = OnlineMNMK(model, X[:n_init], task="regression", cat_features=cats, window_size=4000, seed=42)
+        om = ResidualMemoryAdapter(model, X[:n_init], task="regression", cat_features=cats, window_size=4000, seed=42)
         om.update(X[es:n_init], y[es:n_init], t=np.arange(es, n_init, dtype=np.float64), update_meta=False)
         po = []
         t0 = time.perf_counter()
@@ -237,11 +237,11 @@ def main():
             "r2": round(float(r2_score(ye, pe)), 4),
             "ms_per_row": round(1000.0 * dt_om / len(ye), 4),
         }
-        out["regression"][name] = {"CapyMOA SGBR": res_sgbr, "CapyMOA SOKNL": res_soknl, "OnlineMNMK-Reg (Frozen)": res_om}
+        out["regression"][name] = {"CapyMOA SGBR": res_sgbr, "CapyMOA SOKNL": res_soknl, "RMA-Reg (Frozen)": res_om}
         print(
             f"  {name:24s} | SGBR={res_sgbr['rmse']:.2f} ({res_sgbr['ms_per_row']:.2f}ms) | "
             f"SOKNL={res_soknl['rmse']:.2f} ({res_soknl['ms_per_row']:.2f}ms) | "
-            f"OnlineMNMK={res_om['rmse']:.2f} ({res_om['ms_per_row']:.2f}ms)"
+            f"ResidualMemoryAdapter={res_om['rmse']:.2f} ({res_om['ms_per_row']:.2f}ms)"
         )
 
     out_path = Path("results_capymoa_sgbt.json")

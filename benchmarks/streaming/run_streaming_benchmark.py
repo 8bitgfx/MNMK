@@ -1,12 +1,12 @@
-"""Phase 2: Comprehensive Real Streaming SOTA Benchmark for OnlineMNMK.
+"""Phase 2: Comprehensive Real Streaming SOTA Benchmark for ResidualMemoryAdapter.
 
-Evaluates zero-tuning OnlineMNMK (single fixed default config across ALL datasets) across:
+Evaluates zero-tuning ResidualMemoryAdapter (single fixed default config across ALL datasets) across:
   - Suite A: 9 Real Benchmarks (7 real drifting streams + 2 stationary zero-drift controls)
              vs. Frozen LGBM, Online Global Recal, LGBM.refit, Wt-Retrain (every 10b),
-             River ARFClassifier (ADWIN streaming SOTA), and Wt-Retrain + OnlineMNMK hybrid.
+             River ARFClassifier (ADWIN streaming SOTA), and Wt-Retrain + RMA hybrid.
   - Suite B: Model-Agnostic Proof across LightGBM, CatBoost, and XGBoost frozen bases.
   - Suite C: Delayed Feedback Robustness Sweep (D in {0, 50, 250, 1000, 2500} rows).
-  - Suite D: Component Ablation (Frozen -> Global -> 1-Step Newton -> Untempered L2 IRLS -> Full OnlineMNMK).
+  - Suite D: Component Ablation (Frozen -> Global -> 1-Step Newton -> Untempered L2 IRLS -> Full RMA).
   - Suite E: Real Temporal Regression Drift (Bike_Sharing_Demand hourly stream, 2011 -> 2012).
 
 Outputs structured JSON to `benchmarks/streaming/results_streaming_sota.json`.
@@ -30,16 +30,16 @@ from river.forest import ARFClassifier, ARFRegressor
 from sklearn.datasets import fetch_covtype, fetch_openml
 from sklearn.metrics import mean_absolute_error, roc_auc_score, root_mean_squared_error
 
-from mnmk import OnlineMNMK, binary_logloss, sigmoid
-from tree_kernel_newton.multiscale import default_lgb_params
-from tree_kernel_newton.online import (
+from residual_memory_adapter import ResidualMemoryAdapter, binary_logloss, sigmoid
+from residual_memory_adapter.multiscale import default_lgb_params
+from residual_memory_adapter.online import (
     DEFAULT_EXPERTS,
     _ExpertSpec,
     _fit_global_recal_binary,
     _fit_global_recal_regression,
     exact_local_irls_step,
 )
-import tree_kernel_newton.online as online_mod
+import residual_memory_adapter.online as online_mod
 
 OUT_PATH = Path(__file__).resolve().parent / "results_streaming_sota.json"
 
@@ -234,13 +234,13 @@ def run_suite_a_stream(
     val_m0 = frozen_lgb.predict(val_X, raw_score=True)
     val_t = np.arange(es, n_init, dtype=np.float64)
 
-    # OnlineMNMK (ZERO TUNING — identical default config across ALL datasets)
-    om_frozen = OnlineMNMK(frozen_lgb, X_init, task="binary", cat_features=cats, window_size=window_size, seed=42)
+    # ResidualMemoryAdapter (ZERO TUNING — identical default config across ALL datasets)
+    om_frozen = ResidualMemoryAdapter(frozen_lgb, X_init, task="binary", cat_features=cats, window_size=window_size, seed=42)
     om_frozen.update(val_X, val_y, t=val_t, update_meta=False)
 
-    # Periodic Retrain + OnlineMNMK hybrid
+    # Periodic Retrain + ResidualMemoryAdapter hybrid
     retrain_model = frozen_lgb
-    om_retrain = OnlineMNMK(retrain_model, X_init, task="binary", cat_features=cats, window_size=window_size, seed=42)
+    om_retrain = ResidualMemoryAdapter(retrain_model, X_init, task="binary", cat_features=cats, window_size=window_size, seed=42)
     om_retrain.update(val_X, val_y, t=val_t, update_meta=False)
 
     # Competitors
@@ -265,8 +265,8 @@ def run_suite_a_stream(
         "LGBM.refit (every b)",
         "Wt-Retrain (every 10b)",
         "River ARF (SOTA stream)",
-        "OnlineMNMK (Frozen)",
-        "Wt-Retrain + OnlineMNMK",
+        "RMA (Frozen)",
+        "Wt-Retrain + RMA",
     ]
     preds = {k: [] for k in methods}
     times = {k: 0.0 for k in methods}
@@ -307,13 +307,13 @@ def run_suite_a_stream(
 
         t0 = time.perf_counter()
         p_om, d_om = om_frozen.predict_with_diagnostics(Xb, t=tb)
-        times["OnlineMNMK (Frozen)"] += time.perf_counter() - t0
-        preds["OnlineMNMK (Frozen)"].append(p_om)
+        times["RMA (Frozen)"] += time.perf_counter() - t0
+        preds["RMA (Frozen)"].append(p_om)
 
         t0 = time.perf_counter()
         p_hyb, d_hyb = om_retrain.predict_with_diagnostics(Xb, t=tb)
-        times["Wt-Retrain + OnlineMNMK"] += time.perf_counter() - t0
-        preds["Wt-Retrain + OnlineMNMK"].append(p_hyb)
+        times["Wt-Retrain + RMA"] += time.perf_counter() - t0
+        preds["Wt-Retrain + RMA"].append(p_hyb)
 
         ys_eval.append(yb)
 
@@ -352,11 +352,11 @@ def run_suite_a_stream(
 
         t0 = time.perf_counter()
         om_frozen.update(Xb, yb, t=tb, expert_preds=d_om["expert_preds"])
-        times["OnlineMNMK (Frozen)"] += time.perf_counter() - t0
+        times["RMA (Frozen)"] += time.perf_counter() - t0
 
         t0 = time.perf_counter()
         om_retrain.update(Xb, yb, t=tb, expert_preds=d_hyb["expert_preds"])
-        times["Wt-Retrain + OnlineMNMK"] += time.perf_counter() - t0
+        times["Wt-Retrain + RMA"] += time.perf_counter() - t0
 
         if (bi + 1) % retrain_every == 0 and len(all_y) >= 500:
             t0 = time.perf_counter()
@@ -373,13 +373,13 @@ def run_suite_a_stream(
             ab_retrain = _fit_global_recal_binary(all_mret, all_y, all_t, half_life=500.0, init_ab=ab_retrain)
             dt_ret = time.perf_counter() - t0
             times["Wt-Retrain (every 10b)"] += dt_ret
-            times["Wt-Retrain + OnlineMNMK"] += dt_ret
+            times["Wt-Retrain + RMA"] += dt_ret
 
             t0 = time.perf_counter()
-            # Re-anchor OnlineMNMK onto the newly retrained base with recent validation slice
-            om_retrain = OnlineMNMK(retrain_model, all_X, task="binary", cat_features=cats, window_size=window_size, seed=42)
+            # Re-anchor ResidualMemoryAdapter onto the newly retrained base with recent validation slice
+            om_retrain = ResidualMemoryAdapter(retrain_model, all_X, task="binary", cat_features=cats, window_size=window_size, seed=42)
             om_retrain.update(all_X[cut:], all_y[cut:], t=all_t[cut:], update_meta=False)
-            times["Wt-Retrain + OnlineMNMK"] += time.perf_counter() - t0
+            times["Wt-Retrain + RMA"] += time.perf_counter() - t0
 
         bi += 1
 
@@ -395,7 +395,7 @@ def run_suite_a_stream(
         print(f"  {mname:26s} | LL={ll:.4f} | AUC={auc:.4f} | {ms_row:.3f} ms/row")
     top_w = sorted(om_frozen.report_weights().items(), key=lambda kv: -kv[1])[:3]
     res["top_experts_end"] = top_w
-    print(f"  OnlineMNMK top experts: {top_w}")
+    print(f"  ResidualMemoryAdapter top experts: {top_w}")
     return res
 
 
@@ -422,7 +422,7 @@ def run_suite_b(datasets_dict: dict[str, tuple[np.ndarray, np.ndarray, list[int]
                 model, es = fit_xgboost_binary(X_init, y_init, seed=42)
                 use_cats = []
 
-            om = OnlineMNMK(model, X_init, task="binary", cat_features=use_cats, window_size=5000, seed=42)
+            om = ResidualMemoryAdapter(model, X_init, task="binary", cat_features=use_cats, window_size=5000, seed=42)
             om.update(X_init[es:], y_init[es:], t=np.arange(es, n_init, dtype=np.float64), update_meta=False)
 
             p_frz, p_glob, p_om, ys = [], [], [], []
@@ -446,10 +446,10 @@ def run_suite_b(datasets_dict: dict[str, tuple[np.ndarray, np.ndarray, list[int]
             out[name][bname] = {
                 "frozen_ll": round(ll_f, 5), "frozen_auc": round(auc_f, 5),
                 "global_ll": round(ll_g, 5), "global_auc": round(auc_g, 5),
-                "online_mnmk_ll": round(ll_o, 5), "online_mnmk_auc": round(auc_o, 5),
+                "rma_ll": round(ll_o, 5), "rma_auc": round(auc_o, 5),
                 "ms_per_row": round(ms, 4),
             }
-            print(f"  {bname:10s} | Frozen={ll_f:.4f}/{auc_f:.4f} | Global={ll_g:.4f}/{auc_g:.4f} | OnlineMNMK={ll_o:.4f}/{auc_o:.4f} | {ms:.3f} ms/row")
+            print(f"  {bname:10s} | Frozen={ll_f:.4f}/{auc_f:.4f} | Global={ll_g:.4f}/{auc_g:.4f} | ResidualMemoryAdapter={ll_o:.4f}/{auc_o:.4f} | {ms:.3f} ms/row")
     return out
 
 
@@ -472,7 +472,7 @@ def run_suite_c(datasets_dict: dict[str, tuple[np.ndarray, np.ndarray, list[int]
         print(f"\n=== [SUITE C: DELAYED FEEDBACK SWEEP] {name} ===")
         for D in delays:
             delay_b = D // bs
-            om = OnlineMNMK(frozen_lgb, X_init, task="binary", cat_features=cats, window_size=5000, seed=42)
+            om = ResidualMemoryAdapter(frozen_lgb, X_init, task="binary", cat_features=cats, window_size=5000, seed=42)
             om.update(val_X, val_y, t=val_t, update_meta=False)
             refit_m = frozen_lgb
 
@@ -504,9 +504,9 @@ def run_suite_c(datasets_dict: dict[str, tuple[np.ndarray, np.ndarray, list[int]
             lo = binary_logloss(ye, np.concatenate(p_om))
             out[name][str(D)] = {
                 "frozen_ll": round(lf, 5), "global_ll": round(lg, 5),
-                "refit_ll": round(lr, 5), "online_mnmk_ll": round(lo, 5),
+                "refit_ll": round(lr, 5), "rma_ll": round(lo, 5),
             }
-            print(f"  D={D:4d} rows | Frozen={lf:.4f} | Global={lg:.4f} | LGBM.refit={lr:.4f} | OnlineMNMK={lo:.4f}")
+            print(f"  D={D:4d} rows | Frozen={lf:.4f} | Global={lg:.4f} | LGBM.refit={lr:.4f} | ResidualMemoryAdapter={lo:.4f}")
     return out
 
 
@@ -534,7 +534,7 @@ def run_suite_d(datasets_dict: dict[str, tuple[np.ndarray, np.ndarray, list[int]
         ("2. Global Recal Only", "global"),
         ("3. 1-Step Local Newton (naive)", "1step"),
         ("4. L2 Exact IRLS + Untempered BMA", "l2_untemp"),
-        ("5. Full OnlineMNMK (Huber+Dual+SafeBayes)", "full"),
+        ("5. Full RMA (Huber+Dual+SafeBayes)", "full"),
     ]
 
     for name in ["electricity", "bank_marketing", "insects_abrupt", "churn_burst", "house_16H_stationary"]:
@@ -557,16 +557,16 @@ def run_suite_d(datasets_dict: dict[str, tuple[np.ndarray, np.ndarray, list[int]
             else:
                 if mode == "global":
                     exps = DEFAULT_EXPERTS[:3]
-                    om = OnlineMNMK(frozen_lgb, X_init, task="binary", cat_features=cats, window_size=5000, experts=exps, seed=42)
+                    om = ResidualMemoryAdapter(frozen_lgb, X_init, task="binary", cat_features=cats, window_size=5000, experts=exps, seed=42)
                     online_mod.exact_local_irls_step = orig_fn
                 elif mode == "1step":
-                    om = OnlineMNMK(frozen_lgb, X_init, task="binary", cat_features=cats, window_size=5000, experts=v1_experts, n_irls=1, meta_eta=1.0, seed=42)
+                    om = ResidualMemoryAdapter(frozen_lgb, X_init, task="binary", cat_features=cats, window_size=5000, experts=v1_experts, n_irls=1, meta_eta=1.0, seed=42)
                     online_mod.exact_local_irls_step = _l2_irls_step
                 elif mode == "l2_untemp":
-                    om = OnlineMNMK(frozen_lgb, X_init, task="binary", cat_features=cats, window_size=5000, experts=v1_experts, n_irls=4, meta_eta=1.0, seed=42)
+                    om = ResidualMemoryAdapter(frozen_lgb, X_init, task="binary", cat_features=cats, window_size=5000, experts=v1_experts, n_irls=4, meta_eta=1.0, seed=42)
                     online_mod.exact_local_irls_step = _l2_irls_step
                 else:
-                    om = OnlineMNMK(frozen_lgb, X_init, task="binary", cat_features=cats, window_size=5000, seed=42)
+                    om = ResidualMemoryAdapter(frozen_lgb, X_init, task="binary", cat_features=cats, window_size=5000, seed=42)
                     online_mod.exact_local_irls_step = orig_fn
 
                 om.update(val_X, val_y, t=val_t, update_meta=False)
@@ -613,7 +613,7 @@ def run_suite_e() -> dict[str, Any]:
     val_m0 = frozen_reg.predict(val_X)
     val_t = np.arange(es, n_init, dtype=np.float64)
 
-    om = OnlineMNMK(frozen_reg, X_init, task="regression", cat_features=cats, window_size=4000, seed=42)
+    om = ResidualMemoryAdapter(frozen_reg, X_init, task="regression", cat_features=cats, window_size=4000, seed=42)
     om.update(val_X, val_y, t=val_t, update_meta=False)
 
     retrain_reg = frozen_reg
@@ -625,7 +625,7 @@ def run_suite_e() -> dict[str, Any]:
     for i in range(n_init):
         arf_r.learn_one(dict(zip(fnames, X[i].tolist())), float(y[i]))
 
-    methods = ["Frozen LGBM-Reg", "Global Linear Recal", "Wt-Retrain (every 10b)", "River ARF-Reg", "OnlineMNMK-Reg (Frozen)"]
+    methods = ["Frozen LGBM-Reg", "Global Linear Recal", "Wt-Retrain (every 10b)", "River ARF-Reg", "RMA-Reg (Frozen)"]
     preds = {k: [] for k in methods}
     times = {k: 0.0 for k in methods}
     ys = []
@@ -649,8 +649,8 @@ def run_suite_e() -> dict[str, Any]:
 
         t0 = time.perf_counter()
         p_om, d_om = om.predict_with_diagnostics(Xb, t=tb)
-        times["OnlineMNMK-Reg (Frozen)"] += time.perf_counter() - t0
-        preds["OnlineMNMK-Reg (Frozen)"].append(p_om)
+        times["RMA-Reg (Frozen)"] += time.perf_counter() - t0
+        preds["RMA-Reg (Frozen)"].append(p_om)
         ys.append(yb)
 
         # Updates
@@ -671,7 +671,7 @@ def run_suite_e() -> dict[str, Any]:
 
         t0 = time.perf_counter()
         om.update(Xb, yb, t=tb, expert_preds=d_om["expert_preds"])
-        times["OnlineMNMK-Reg (Frozen)"] += time.perf_counter() - t0
+        times["RMA-Reg (Frozen)"] += time.perf_counter() - t0
 
         if (bi + 1) % 10 == 0 and len(all_y) >= 500:
             t0 = time.perf_counter()
@@ -704,7 +704,7 @@ def _save_checkpoint(results: dict[str, Any]) -> None:
 def main():
     import argparse
 
-    parser = argparse.ArgumentParser(description="Phase 2 Streaming SOTA Benchmark for OnlineMNMK")
+    parser = argparse.ArgumentParser(description="Phase 2 Streaming SOTA Benchmark for ResidualMemoryAdapter")
     parser.add_argument(
         "--suites",
         type=str,
