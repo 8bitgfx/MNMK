@@ -153,3 +153,27 @@ import RMA
 /-- info: 'RMA.Recency.cutoff_attained' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms RMA.Recency.cutoff_attained
+
+/-- info: 'RMA.Disagreement.Atom.mk.inj' does not depend on any axioms -/
+#guard_msgs in
+#print axioms RMA.Disagreement.Atom.mk.inj
+
+/-- info: 'RMA.Disagreement.Atom.mk.injEq' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms RMA.Disagreement.Atom.mk.injEq
+
+/-- info: 'RMA.Disagreement.Atom.mk.sizeOf_spec' does not depend on any axioms -/
+#guard_msgs in
+#print axioms RMA.Disagreement.Atom.mk.sizeOf_spec
+
+/-- info: 'RMA.Recency.Row.mk.inj' does not depend on any axioms -/
+#guard_msgs in
+#print axioms RMA.Recency.Row.mk.inj
+
+/-- info: 'RMA.Recency.Row.mk.injEq' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms RMA.Recency.Row.mk.injEq
+
+/-- info: 'RMA.Recency.Row.mk.sizeOf_spec' does not depend on any axioms -/
+#guard_msgs in
+#print axioms RMA.Recency.Row.mk.sizeOf_spec
