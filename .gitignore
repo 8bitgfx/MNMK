@@ -14,3 +14,4 @@ catboost_info/
 *.fls
 *.fdb_latexmk
 .DS_Store
+.venv/
