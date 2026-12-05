@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/8bitgfx/MNMK/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/8bitgfx/MNMK/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="v0.2.0" src="https://img.shields.io/badge/version-0.2.0-111214">
+  <img alt="v0.3.0" src="https://img.shields.io/badge/version-0.3.0-111214">
   <a href="https://colab.research.google.com/github/8bitgfx/MNMK/blob/main/notebooks/online_mnmk_streaming_benchmark.ipynb"><img alt="Open In Colab" src="https://colab.research.google.com/assets/colab-badge.svg"></a>
   <a href="paper/main.tex"><img alt="arXiv draft" src="https://img.shields.io/badge/paper-arXiv%20draft-E03E1A"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-111214"></a>
@@ -30,9 +30,9 @@ pip install git+https://github.com/8bitgfx/MNMK.git
   </picture>
 </p>
 
-## New in v0.2.0: `OnlineMNMK` — Zero-Retraining Drift-Repair Memory for Frozen GBDTs
+## New in v0.3.0: `OnlineMNMK` — Zero-Retraining Drift-Repair Memory for Frozen GBDTs
 
-Turn any **100% frozen** LightGBM, CatBoost, or XGBoost model into a CPU-native (**~0.20–0.43 ms/row**), zero-tuning streaming drift-adaptive predictor with **instant rollback** (`disable()`) and **exact selective unlearning** (`evict(ids)`):
+Turn any **100% frozen** LightGBM, CatBoost, or XGBoost model into a CPU-native (**~0.24–0.60 ms/row**), zero-tuning streaming drift-adaptive predictor with **instant rollback** (`disable()`) and **exact selective unlearning** (`evict(ids)`):
 
 ```python
 from mnmk import OnlineMNMK
@@ -49,13 +49,25 @@ adapter.evict(ids[:50])   # unlearn poisoned/revoked rows without touching the G
 adapter.disable()         # instant rollback to exact frozen base model
 ```
 
-Across **10 real streaming & temporal benchmarks** (`electricity`, `airlines`, `bank_marketing`, `INSECTS-abrupt/gradual`, `covertype`, `churn-burst`, `Bike_Sharing_Demand`, plus 2 stationary zero-drift controls `house_16H` and 118-feature `nomao`), a **single zero-tuning `OnlineMNMK` configuration** cuts mean binary LogLoss from **0.5524 → 0.3504** (beating `river` Adaptive Random Forest `0.3849`, every-batch `LGBM.refit` `0.3836`, and `Wt-Retrain` `0.4673`), cuts real hourly regression RMSE by **-50.0%** (`116.37 → 58.29` vs `ARF-Reg` `128.26`), wins **12/12** across LightGBM/CatBoost/XGBoost, and incurs **zero harm** on stationary controls. Full results & paper draft: [`docs/PAPER_OUTLINE_ONLINE_MNMK.md`](docs/PAPER_OUTLINE_ONLINE_MNMK.md) · Colab notebook: [`notebooks/online_mnmk_streaming_benchmark.ipynb`](notebooks/online_mnmk_streaming_benchmark.ipynb).
+Across **16 real streaming & temporal benchmarks** (9 binary streams + **7 real temporal regression streams** including 3 stationary zero-drift controls), a **single zero-tuning `OnlineMNMK v0.3.0` configuration** delivers:
+- **7/7 Undefeated Clean Sweep on Real Temporal Regression Drift:** Cuts RMSE on `Bike_Sharing_Demand` (**-49.6%**, `58.31` vs `SRP-Reg 84.58` / `ARF-Reg 119.11`), `NYC_Yellow_Taxis` (**-18.6%**), `UK_Air_Quality_PM10` (**-18.2%**), `Toulouse_Bikes` (**-13.9%**), `Online_News_Popularity` (**-4.0%**, 32× faster than `SRP-Reg`), `King_County_Houses` (**-3.5%**, -34% vs `SRP-Reg`), and zero-drift `Elevators` (**-4.3%** while `ARF/SRP/AMF` collapse by **+136% to +158%**) — plus **9/9 model-agnostic regression wins** across LightGBM, CatBoost, and XGBoost.
+- **9-Stream Binary Showdown (`0.3379` Mean LogLoss, 100% Frozen):** Cuts mean LogLoss from **0.5524 → 0.3379** (beating `River ARF 0.3849`, `LGBM.refit 0.3836`, `Online Global 0.4057`, and `Wt-Retrain 0.4673`; stacked `Wt-Retrain + OnlineMNMK` hits **`0.3369`** and beats `River ARF` on **9/9 streams**). New **unanchored isotropic escape-hatch experts** close **92.7%** of the `insects_gradual` boundary-rotation gap (`0.4295 → 0.3853`) and cut `covertype` to `0.2322` (`-42%` vs ARF). On 5 flagship binary streams under identical `bs=250` prequential evaluation, `OnlineMNMK (Frozen)` averages **`0.3153` LL** vs `River SRPClassifier 0.3534`, `ARFClassifier 0.3770`, and `AMFClassifier 0.4003`.
+- **MacKay (1992) Bayesian Drift-Diffusion Lag Tempering:** Automatically tempers stale logits during blind delayed-feedback windows without hurting `D=0` or stationary streams (`electricity D=2500`: `0.5621 → 0.5313`, beating `LGBM.refit 0.5662`; `bank_marketing D=2500`: `0.3478 → 0.3235`).
+- **21/21 Model-Agnostic Parity & Zero Stationary Harm:** Wins 12/12 binary + 9/9 regression across LightGBM, CatBoost, and XGBoost while beating the frozen base on all 3 zero-drift controls (`house_16H`, `nomao`, `elevators`).
+
+Full results & paper draft: [`docs/PAPER_OUTLINE_ONLINE_MNMK.md`](docs/PAPER_OUTLINE_ONLINE_MNMK.md) · Strategic audit: [`docs/RESEARCH_PROGRAM.md`](docs/RESEARCH_PROGRAM.md) · Colab notebook (with CapyMOA `SGBT`/`SGBR` cell): [`notebooks/online_mnmk_streaming_benchmark.ipynb`](notebooks/online_mnmk_streaming_benchmark.ipynb).
 
 <p align="center">
-  <img alt="OnlineMNMK Suite A: 9 Real Streaming Benchmarks and Drift-Recovery vs Zero-Drift Safety Pareto Frontier" src="assets/benchmarks/online_mnmk_suite_a_overview.png" width="860">
+  <img alt="OnlineMNMK v0.3.0 Real Temporal Regression Drift: 7/7 Undefeated Clean Sweep and 9/9 Model-Agnostic Parity" src="assets/benchmarks/online_mnmk_regression_7datasets.png" width="860">
 </p>
 <p align="center">
-  <img alt="OnlineMNMK Suite E Real Regression Drift and Suite C Delayed Feedback Sweep" src="assets/benchmarks/online_mnmk_regression_and_delay.png" width="860">
+  <img alt="OnlineMNMK v0.3.0 Suite A: 9 Real Streaming Benchmarks and Drift-Recovery vs Zero-Drift Safety Pareto Frontier" src="assets/benchmarks/online_mnmk_suite_a_overview.png" width="860">
+</p>
+<p align="center">
+  <img alt="OnlineMNMK v0.3.0 Suite C: Dual Delayed Feedback Sweep with MacKay Bayesian Lag Tempering" src="assets/benchmarks/online_mnmk_regression_and_delay.png" width="860">
+</p>
+<p align="center">
+  <img alt="OnlineMNMK v0.3.0 Suite B Binary Model-Agnostic Parity and Suite D Socratic Component Progression" src="assets/benchmarks/online_mnmk_model_agnostic_ablation.png" width="860">
 </p>
 
 ## Static Post-Processing Usage

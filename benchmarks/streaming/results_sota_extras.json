@@ -1,0 +1,137 @@
+{
+  "electricity": {
+    "Frozen LGBM": {
+      "ll": 0.63746,
+      "auc": 0.78277,
+      "ms_per_row": 0.0009
+    },
+    "River ARF (SOTA stream)": {
+      "ll": 0.48406,
+      "auc": 0.84612,
+      "ms_per_row": 0.0725
+    },
+    "OnlineMNMK (Frozen)": {
+      "ll": 0.45581,
+      "auc": 0.86293,
+      "ms_per_row": 0.5178
+    },
+    "River SRPClassifier": {
+      "ll": 0.48731,
+      "auc": 0.84219,
+      "ms_per_row": 0.1087
+    },
+    "River AMFClassifier": {
+      "ll": 0.52177,
+      "auc": 0.81123,
+      "ms_per_row": 0.0386
+    }
+  },
+  "bank_marketing": {
+    "Frozen LGBM": {
+      "ll": 0.56203,
+      "auc": 0.72834,
+      "ms_per_row": 0.0007
+    },
+    "River ARF (SOTA stream)": {
+      "ll": 0.27383,
+      "auc": 0.87725,
+      "ms_per_row": 0.0685
+    },
+    "OnlineMNMK (Frozen)": {
+      "ll": 0.24981,
+      "auc": 0.90563,
+      "ms_per_row": 0.4695
+    },
+    "River SRPClassifier": {
+      "ll": 0.27729,
+      "auc": 0.8731,
+      "ms_per_row": 0.1121
+    },
+    "River AMFClassifier": {
+      "ll": 0.28575,
+      "auc": 0.87764,
+      "ms_per_row": 0.0686
+    }
+  },
+  "insects_gradual": {
+    "Frozen LGBM": {
+      "ll": 0.88959,
+      "auc": 0.6482,
+      "ms_per_row": 0.001
+    },
+    "River ARF (SOTA stream)": {
+      "ll": 0.38175,
+      "auc": 0.9098,
+      "ms_per_row": 0.0907
+    },
+    "OnlineMNMK (Frozen)": {
+      "ll": 0.3853,
+      "auc": 0.90968,
+      "ms_per_row": 0.4799
+    },
+    "River SRPClassifier": {
+      "ll": 0.3789,
+      "auc": 0.90633,
+      "ms_per_row": 0.165
+    },
+    "River AMFClassifier": {
+      "ll": 0.60846,
+      "auc": 0.74011,
+      "ms_per_row": 0.2836
+    }
+  },
+  "covertype": {
+    "Frozen LGBM": {
+      "ll": 0.62759,
+      "auc": 0.83049,
+      "ms_per_row": 0.0006
+    },
+    "River ARF (SOTA stream)": {
+      "ll": 0.40203,
+      "auc": 0.89819,
+      "ms_per_row": 0.0976
+    },
+    "OnlineMNMK (Frozen)": {
+      "ll": 0.23216,
+      "auc": 0.97148,
+      "ms_per_row": 0.5098
+    },
+    "River SRPClassifier": {
+      "ll": 0.27258,
+      "auc": 0.95663,
+      "ms_per_row": 0.1894
+    },
+    "River AMFClassifier": {
+      "ll": 0.22669,
+      "auc": 0.96955,
+      "ms_per_row": 0.0964
+    }
+  },
+  "house_16H_stationary": {
+    "Frozen LGBM": {
+      "ll": 0.25472,
+      "auc": 0.95097,
+      "ms_per_row": 0.0017
+    },
+    "River ARF (SOTA stream)": {
+      "ll": 0.34329,
+      "auc": 0.92245,
+      "ms_per_row": 0.0738
+    },
+    "OnlineMNMK (Frozen)": {
+      "ll": 0.25351,
+      "auc": 0.95129,
+      "ms_per_row": 0.5295
+    },
+    "River SRPClassifier": {
+      "ll": 0.35097,
+      "auc": 0.90668,
+      "ms_per_row": 0.124
+    },
+    "River AMFClassifier": {
+      "ll": 0.35848,
+      "auc": 0.90501,
+      "ms_per_row": 0.1396
+    }
+  }
+}

@@ -5,15 +5,19 @@ into a CPU-native, streaming drift-adaptive predictor with:
   1. 100% frozen base model (zero tree mutation, instant feature-flag rollback).
   2. Hierarchical Global-Local decomposition: recency-weighted online global recalibration
      strips global base-rate / confidence shift before localized kernel repair.
-  3. Exact vectorized 4-step damped local IRLS (binary) / weighted ridge residual mean
-     (regression), eliminating the confident-margin Hessian collapse of 1-step local Newton
-     when a previously confident leaf neighborhood flips under abrupt drift.
-  4. Zero-hyperparameter multi-horizon aggregation via Discounted Fixed-Share Bayesian Model
-     Averaging (binary, exact 1-mixable log-loss regret) / Discounted Fixed-Share Hedge
-     (regression) over a bank of experts (frozen anchor, global recal, fast/medium/slow
-     tree & hybrid local IRLS) sharing a single JL-projected neighbor retrieval pass.
-  5. Native support for delayed feedback, O(1) selective sample eviction (unlearning),
-     and case-based neighborhood diagnostics.
+  3. Strictly convex Pseudo-Huber exact vectorized 5-step local IRLS (binary) / weighted
+     ridge residual mean (regression), eliminating both confident-margin Hessian collapse
+     and L2 ridge-anchor bias on abruptly flipped slices.
+  4. Unanchored isotropic local-empirical escape-hatch experts (`escape_iso_*`): when
+     severe feature-space boundary rotation invalidates frozen GBDT split geometry, SafeBayes
+     smoothly routes mass to unanchored isotropic continuous neighborhoods without unfreezing
+     the base GBDT (and keeps them dormant at ~0 weight on stationary / tree-aligned streams).
+  5. MacKay Bayesian predictive drift-diffusion tempering under delayed feedback: tracks
+     causal drift velocity between fast and medium global recalibrators and marginalizes
+     blind-spot uncertainty when labels lag behind queries (exact no-op at 0 lag or 0 drift).
+  6. Zero-hyperparameter multi-horizon aggregation via SafeBayes-tempered Discounted
+     Fixed-Share BMA (binary) / Hedge (regression), native delayed feedback, O(W) selective
+     sample eviction (unlearning), and case-based neighborhood diagnostics.
 """
 
 from __future__ import annotations
@@ -39,7 +43,7 @@ from .core import (
 @dataclass(frozen=True)
 class _ExpertSpec:
     name: str
-    kind: str  # "frozen", "global", "local"
+    kind: str  # "frozen", "global", "local", "escape"
     global_hl: float
     local_hl: float = 0.0
     kappa: float = 0.0
@@ -60,7 +64,51 @@ DEFAULT_EXPERTS: tuple[_ExpertSpec, ...] = (
     _ExpertSpec("local_med_tree", "local", global_hl=500.0, local_hl=500.0, kappa=18.0, isig=0.0, lam=1.2),
     _ExpertSpec("local_med_hyb", "local", global_hl=500.0, local_hl=500.0, kappa=16.0, isig=6.0, lam=1.2),
     _ExpertSpec("local_slow_hyb", "local", global_hl=1600.0, local_hl=2000.0, kappa=16.0, isig=6.0, lam=2.5),
+    # Unanchored isotropic local-empirical escape-hatch experts: recover from severe boundary
+    # rotation where frozen tree splits & gain weights no longer align with drifting axes.
+    _ExpertSpec("escape_iso_fast", "escape", global_hl=0.0, local_hl=250.0, isig=12.0, lam=1.0),
+    _ExpertSpec("escape_iso_med", "escape", global_hl=0.0, local_hl=800.0, isig=8.0, lam=1.5),
 )
+
+
+def _apply_iso_scaler(X: np.ndarray, scaler) -> np.ndarray:
+    """Isotropic robust arcsinh standardization (no GBDT feature-gain weighting)."""
+    if scaler is None:
+        return np.zeros((X.shape[0], 0), dtype=np.float32)
+    num_cols, med, sc, _ = scaler
+    Xn = np.asarray(X[:, num_cols], dtype=np.float64)
+    Xi = np.where(np.isnan(Xn), med[None, :], Xn)
+    Z = 3.0 * np.arcsinh(((Xi - med[None, :]) / sc[None, :]) / 3.0)
+    return Z.astype(np.float32)
+
+
+def _exact_topk_iso(
+    Z_q: np.ndarray,
+    Z_ref: np.ndarray,
+    k_iso: int = 64,
+    bs: int = 512,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Fast batched exact top-k squared Euclidean retrieval in isotropic feature space."""
+    nq, nref = Z_q.shape[0], Z_ref.shape[0]
+    k = min(k_iso, nref)
+    dim = max(Z_q.shape[1], 1)
+    sq_ref = np.sum(Z_ref ** 2, axis=1)
+    idx_out = np.empty((nq, k), dtype=np.int32)
+    d2_out = np.empty((nq, k), dtype=np.float32)
+    for s in range(0, nq, bs):
+        e = min(s + bs, nq)
+        m = e - s
+        Zq = Z_q[s:e]
+        sq_q = np.sum(Zq ** 2, axis=1)
+        D2 = np.maximum(sq_q[:, None] + sq_ref[None, :] - 2.0 * (Zq @ Z_ref.T), 0.0) / dim
+        if k >= nref:
+            cands = np.broadcast_to(np.arange(nref, dtype=np.int32)[None, :], (m, nref))
+        else:
+            cands = np.argpartition(D2, k - 1, axis=1)[:, :k].astype(np.int32)
+        rows_ar = np.arange(m)[:, None]
+        idx_out[s:e] = cands
+        d2_out[s:e] = D2[rows_ar, cands].astype(np.float32)
+    return idx_out, d2_out
 
 
 def exact_local_irls_step(
@@ -232,6 +280,8 @@ class OnlineMNMK:
         meta_forgetting: float = 0.996,
         fixed_share_rate: float = 1e-4,
         use_inv_leaf_size: bool = False,
+        k_iso: int = 64,
+        enable_lag_tempering: bool = True,
         experts: tuple[_ExpertSpec, ...] | None = None,
         seed: int = 42,
     ):
@@ -245,12 +295,15 @@ class OnlineMNMK:
         self.window_size = int(window_size)
         self.k_tree = int(k_tree)
         self.k_cont = int(k_cont)
+        self.k_iso = int(k_iso)
         self.n_proj = int(n_proj)
         self.n_irls = int(n_irls)
         self.meta_eta = float(meta_eta)
         self.meta_forgetting = float(meta_forgetting)
         self.fixed_share_rate = float(fixed_share_rate)
+        self.enable_lag_tempering = bool(enable_lag_tempering)
         self.experts = experts if experts is not None else DEFAULT_EXPERTS
+        self._has_escape = any(e.kind == "escape" for e in self.experts) and (len(self.num_cols) > 0)
         self.enabled = True
 
         # Fit scaler and cached JL leaf embedder ONCE on X_init
@@ -269,6 +322,7 @@ class OnlineMNMK:
         self._lf = np.empty((cap, self.n_trees_), dtype=self.leaf_dtype_)
         self._P = np.empty((cap, self.n_proj), dtype=np.float32)
         self._Za = np.empty((cap, dz), dtype=np.float32)
+        self._Ziso = np.empty((cap, dz), dtype=np.float32) if self._has_escape else None
         self._y = np.empty(cap, dtype=np.float64)
         self._m0 = np.empty(cap, dtype=np.float64)
         self._t = np.empty(cap, dtype=np.float64)
@@ -283,6 +337,8 @@ class OnlineMNMK:
         self.global_ab_: dict[float, np.ndarray] = {
             hl: np.array([1.0, 0.0], dtype=np.float64) for hl in self._global_hls
         }
+        # Causal drift-rate variance EMA for MacKay Bayesian predictive lag tempering
+        self._drift_var_ema = 0.0
 
         # Multi-horizon meta-weights (Discounted Fixed-Share BMA / Hedge)
         n_exp = len(self.experts)
@@ -315,11 +371,14 @@ class OnlineMNMK:
             return None
         if np.all(mask):
             c = self._count
-            return self._lf[:c], self._P[:c], self._Za[:c], self._y[:c], self._m0[:c], self._t[:c]
+            ziso = self._Ziso[:c] if self._Ziso is not None else None
+            return self._lf[:c], self._P[:c], self._Za[:c], ziso, self._y[:c], self._m0[:c], self._t[:c]
+        ziso = self._Ziso[: self._count][mask] if self._Ziso is not None else None
         return (
             self._lf[: self._count][mask],
             self._P[: self._count][mask],
             self._Za[: self._count][mask],
+            ziso,
             self._y[: self._count][mask],
             self._m0[: self._count][mask],
             self._t[: self._count][mask],
@@ -330,6 +389,7 @@ class OnlineMNMK:
         lf: np.ndarray,
         P: np.ndarray,
         Za: np.ndarray,
+        Ziso: np.ndarray | None,
         y: np.ndarray,
         m0: np.ndarray,
         t: np.ndarray,
@@ -345,6 +405,8 @@ class OnlineMNMK:
             self._lf[:] = lf[s:].astype(self.leaf_dtype_, copy=False)
             self._P[:] = P[s:]
             self._Za[:] = Za[s:]
+            if self._Ziso is not None and Ziso is not None:
+                self._Ziso[:] = Ziso[s:]
             self._y[:] = y[s:]
             self._m0[:] = m0[s:]
             self._t[:] = t[s:]
@@ -363,6 +425,8 @@ class OnlineMNMK:
                 self._lf[:keep_old] = self._lf[idx_alive]
                 self._P[:keep_old] = self._P[idx_alive]
                 self._Za[:keep_old] = self._Za[idx_alive]
+                if self._Ziso is not None:
+                    self._Ziso[:keep_old] = self._Ziso[idx_alive]
                 self._y[:keep_old] = self._y[idx_alive]
                 self._m0[:keep_old] = self._m0[idx_alive]
                 self._t[:keep_old] = self._t[idx_alive]
@@ -375,6 +439,8 @@ class OnlineMNMK:
         self._lf[c : c + m] = lf.astype(self.leaf_dtype_, copy=False)
         self._P[c : c + m] = P
         self._Za[c : c + m] = Za
+        if self._Ziso is not None and Ziso is not None:
+            self._Ziso[c : c + m] = Ziso
         self._y[c : c + m] = y
         self._m0[c : c + m] = m0
         self._t[c : c + m] = t
@@ -399,8 +465,9 @@ class OnlineMNMK:
         if view is None:
             for hl in self._global_hls:
                 self.global_ab_[hl] = np.array([1.0, 0.0], dtype=np.float64)
+            self._drift_var_ema = 0.0
             return
-        _, _, _, y_ref, m0_ref, t_ref = view
+        _, _, _, _, y_ref, m0_ref, t_ref = view
         for hl in self._global_hls:
             if self.task == "binary":
                 self.global_ab_[hl] = _fit_global_recal_binary(
@@ -408,6 +475,13 @@ class OnlineMNMK:
                 )
             else:
                 self.global_ab_[hl] = _fit_global_recal_regression(m0_ref, y_ref, t_ref, hl)
+
+        # Track causal drift-rate variance between fastest & medium global recalibrators
+        if self.task == "binary" and len(self._global_hls) >= 2:
+            af, bf = self.global_ab_[self._global_hls[0]]
+            am, bm = self.global_ab_[self._global_hls[1]]
+            dv2 = float((bf - bm) ** 2 + 0.5 * (af - am) ** 2)
+            self._drift_var_ema = 0.9 * self._drift_var_ema + 0.1 * dv2
 
     def _evaluate_experts(
         self,
@@ -417,8 +491,9 @@ class OnlineMNMK:
         lf_q: np.ndarray | None = None,
         P_q: np.ndarray | None = None,
         Za_q: np.ndarray | None = None,
+        Ziso_q: np.ndarray | None = None,
     ) -> tuple[np.ndarray, dict[str, Any]]:
-        """Evaluate all experts using a SINGLE shared neighbor retrieval pass.
+        """Evaluate all experts using shared neighbor retrieval passes.
 
         Returns
         -------
@@ -426,22 +501,25 @@ class OnlineMNMK:
             For `task='binary'`: predicted probabilities P(y=1) per expert.
             For `task='regression'`: predicted scalar values per expert.
         diag : dict
-            Shared retrieval diagnostics (`n_eff`, `top_idx`, `top_kt`, `lf_q`, `P_q`, `Za_q`).
+            Shared retrieval diagnostics (`n_eff`, `top_idx`, `top_kt`, `dt_stale`, etc.).
         """
         nq = len(X)
         n_exp = len(self.experts)
-        expert_margins = np.empty((n_exp, nq), dtype=np.float64)
+        expert_preds = np.empty((n_exp, nq), dtype=np.float64)
 
         view = self._active_view()
-        has_mem = view is not None and len(view[3]) >= 32
+        has_mem = view is not None and len(view[4]) >= 32
         has_local_exp = any(e.kind == "local" for e in self.experts)
 
         idx = d2 = kt = dt = valid = None
         y_ref = m0_ref = t_ref = None
+        idx_iso = d2_iso = dt_iso = y_nb_iso = ood_env_iso = None
         n_eff_out = np.zeros(nq, dtype=np.float64)
+        dt_stale = 0.0
 
         if has_mem:
-            lf_ref, P_ref, Za_ref, y_ref, m0_ref, t_ref = view
+            lf_ref, P_ref, Za_ref, Ziso_ref, y_ref, m0_ref, t_ref = view
+            dt_stale = max(float(np.mean(t_query)) - float(np.max(t_ref)) - float(nq), 0.0)
             if has_local_exp:
                 if lf_q is None:
                     lf_q = extract_leaves(self.base_model, X, self.cat_features)
@@ -450,7 +528,7 @@ class OnlineMNMK:
                 if Za_q is None:
                     Za_q = _apply_aniso_scaler(X, self.scaler_)
 
-                need_cont = any(e.isig > 0.0 for e in self.experts)
+                need_cont = any(e.kind == "local" and e.isig > 0.0 for e in self.experts)
                 idx, d2, kt = _exact_topk_candidates(
                     Za_q, Za_ref, P_q, P_ref, lf_q, lf_ref,
                     k_tree=self.k_tree, k_cont=self.k_cont if need_cont else 0, bs=512,
@@ -463,6 +541,15 @@ class OnlineMNMK:
                 y_nb = y_ref[idx]
                 m0_nb = m0_ref[idx]
 
+            if self._has_escape and Ziso_ref is not None:
+                if Ziso_q is None:
+                    Ziso_q = _apply_iso_scaler(X, self.scaler_)
+                idx_iso, d2_iso = _exact_topk_iso(Ziso_q, Ziso_ref, k_iso=self.k_iso, bs=512)
+                dt_iso = np.maximum(t_query[:, None] - t_ref[idx_iso], 0.0).astype(np.float32)
+                y_nb_iso = y_ref[idx_iso]
+                d2_iso_min = np.min(d2_iso, axis=1).astype(np.float64)
+                ood_env_iso = np.exp(-np.maximum(d2_iso_min - 4.0, 0.0))
+
         # Precompute global calibrated base margins per unique global_hl
         cal_q: dict[float, np.ndarray] = {}
         cal_nb: dict[float, np.ndarray] = {}
@@ -472,11 +559,34 @@ class OnlineMNMK:
             if has_mem and has_local_exp:
                 cal_nb[hl] = ab[0] * m0_nb + ab[1]
 
+        base_pred = sigmoid(m0_q) if self.task == "binary" else m0_q
+        dom_idx = int(np.argmax(self.expert_weights_))
+
         for ei, spec in enumerate(self.experts):
             if spec.kind == "frozen" or not has_mem:
-                expert_margins[ei] = m0_q
+                expert_preds[ei] = base_pred
             elif spec.kind == "global":
-                expert_margins[ei] = cal_q[spec.global_hl]
+                z = cal_q[spec.global_hl]
+                expert_preds[ei] = sigmoid(z) if self.task == "binary" else z
+            elif spec.kind == "escape":
+                if not self._has_escape or idx_iso is None:
+                    expert_preds[ei] = base_pred
+                    continue
+                decay = np.float32(math.log(2.0) / max(spec.local_hl, 1.0))
+                S = -np.float32(spec.isig) * d2_iso - decay * dt_iso
+                W = np.exp(np.clip(S - np.max(S, axis=1, keepdims=True), -30.0, 0.0)).astype(np.float64)
+                w_sum = np.sum(W, axis=1)
+                if self.task == "binary":
+                    prior = 0.5
+                    pred_loc = (np.sum(W * y_nb_iso, axis=1) + spec.lam * prior) / (w_sum + spec.lam)
+                    expert_preds[ei] = ood_env_iso * pred_loc + (1.0 - ood_env_iso) * base_pred
+                else:
+                    prior_reg = cal_q[self._global_hls[-1]] if self._global_hls else m0_q
+                    pred_loc = (np.sum(W * y_nb_iso, axis=1) + spec.lam * prior_reg) / (w_sum + spec.lam)
+                    expert_preds[ei] = ood_env_iso * pred_loc + (1.0 - ood_env_iso) * prior_reg
+                if ei == dom_idx:
+                    w_sq = np.sum(W * W, axis=1) + 1e-12
+                    n_eff_out = (w_sum * w_sum) / w_sq
             else:
                 decay = np.float32(math.log(2.0) / max(spec.local_hl, 1.0))
                 S = -np.float32(spec.isig) * d2 + np.float32(spec.kappa) * kt - decay * dt
@@ -498,20 +608,22 @@ class OnlineMNMK:
                     r = num / den
 
                 r = r * (ood_env_cont if spec.isig > 0.0 else ood_env_tree)
-                expert_margins[ei] = m_base_q + r
+                z = m_base_q + r
+                expert_preds[ei] = sigmoid(z) if self.task == "binary" else z
 
                 # Track effective sample size for the currently highest-weighted local expert
-                if ei == int(np.argmax(self.expert_weights_)):
+                if ei == dom_idx:
                     w_sum = np.sum(W, axis=1)
                     w_sq = np.sum(W * W, axis=1) + 1e-12
                     n_eff_out = (w_sum * w_sum) / w_sq
 
-        expert_preds = sigmoid(expert_margins) if self.task == "binary" else expert_margins
         diag = {
             "lf_q": lf_q,
             "P_q": P_q,
             "Za_q": Za_q,
+            "Ziso_q": Ziso_q,
             "n_eff": n_eff_out,
+            "dt_stale": dt_stale,
             "top_idx": idx[:, :5] if idx is not None else None,
             "top_kt": kt[:, :5] if kt is not None else None,
         }
@@ -520,6 +632,25 @@ class OnlineMNMK:
     def _combine_experts(self, expert_preds: np.ndarray) -> np.ndarray:
         """Mix expert predictions using current Discounted Fixed-Share BMA / Hedge weights."""
         return np.asarray(self.expert_weights_ @ expert_preds, dtype=np.float64)
+
+    def _lag_temper_scale(self, dt_stale: float) -> float:
+        """MacKay (1992) Bayesian probit-logistic predictive tempering under delayed feedback.
+
+        Returns 1.0 identically when feedback is instant (`dt_stale == 0`) or the stream
+        is stationary (`_drift_var_ema ~ 0`). Under non-zero drift and stale labels, widens
+        predictive uncertainty according to Brownian blind-spot variance.
+        """
+        if (
+            not self.enable_lag_tempering
+            or self.task != "binary"
+            or dt_stale <= 0.0
+            or self._drift_var_ema <= 1e-8
+            or len(self._global_hls) < 2
+        ):
+            return 1.0
+        hl_gap = max(0.5 * (self._global_hls[1] - self._global_hls[0]), 1.0)
+        sig2_blind = self._drift_var_ema * (dt_stale / hl_gap)
+        return float(1.0 / math.sqrt(1.0 + (math.pi / 8.0) * sig2_blind))
 
     def _update_meta_weights(self, expert_preds: np.ndarray, y: np.ndarray) -> None:
         """Strictly causal prequential update of multi-horizon expert weights.
@@ -580,6 +711,11 @@ class OnlineMNMK:
 
         expert_preds, diag = self._evaluate_experts(X, m0_q, t_query)
         pred = self._combine_experts(expert_preds)
+        lag_scale = self._lag_temper_scale(diag["dt_stale"])
+        if lag_scale < 0.999999:
+            p_c = np.clip(pred, 1e-6, 1.0 - 1e-6)
+            pred = sigmoid(np.log(p_c / (1.0 - p_c)) * lag_scale)
+
         base_pred = sigmoid(m0_q) if self.task == "binary" else m0_q
         diag_out = {
             "enabled": True,
@@ -590,6 +726,8 @@ class OnlineMNMK:
             "expert_weights": self.report_weights(),
             "dominant_expert": self.experts[int(np.argmax(self.expert_weights_))].name,
             "n_eff": diag["n_eff"],
+            "dt_stale": diag["dt_stale"],
+            "lag_temper_scale": lag_scale,
             "top_neighbor_idx": diag["top_idx"],
             "top_neighbor_kt": diag["top_kt"],
             "t_query": t_query,
@@ -656,17 +794,20 @@ class OnlineMNMK:
         lf_obs = extract_leaves(self.base_model, X, self.cat_features)
         P_obs = self.embedder_.embed(lf_obs)
         Za_obs = _apply_aniso_scaler(X, self.scaler_)
+        Ziso_obs = _apply_iso_scaler(X, self.scaler_) if self._has_escape else None
 
         # 1) Strictly causal prequential meta-weight update BEFORE adding new rows to memory
         if update_meta:
             if expert_preds is None:
-                exp_p, _ = self._evaluate_experts(X, m0_obs, t_obs, lf_q=lf_obs, P_q=P_obs, Za_q=Za_obs)
+                exp_p, _ = self._evaluate_experts(
+                    X, m0_obs, t_obs, lf_q=lf_obs, P_q=P_obs, Za_q=Za_obs, Ziso_q=Ziso_obs
+                )
             else:
                 exp_p = np.asarray(expert_preds, dtype=np.float64)
             self._update_meta_weights(exp_p, y)
 
         # 2) Append to bounded sliding memory & refresh global recalibration parameters
-        self._compact_and_append(lf_obs, P_obs, Za_obs, y, m0_obs, t_obs, ids)
+        self._compact_and_append(lf_obs, P_obs, Za_obs, Ziso_obs, y, m0_obs, t_obs, ids)
         self._refit_global_recals()
         self.n_updates_ += m
         return ids

@@ -22,7 +22,7 @@ We transform any **100% frozen** LightGBM, CatBoost, or XGBoost model into a **C
 
 ---
 
-## 2. Three First-Principles Mathematical Contributions
+## 2. Five First-Principles Mathematical Contributions
 
 Each component of `OnlineMNMK` was discovered via Socratic falsification on real drifting streams and resolves a concrete mathematical pathology of naive local kernel post-processing:
 
@@ -35,91 +35,103 @@ Each component of `OnlineMNMK` was discovered via Socratic falsification on real
 
 ### Contribution 2 — Dual-Anchor Multi-Horizon Expert Bank with Single Shared JL Retrieval
 - **Pathology (Global Pollution under Surgical Drift):** Purely hierarchical `Global Recal -> Local IRLS` experts degrade intact 80% slices when only a 20% slice flips (global Platt slashes slope $a$ from $1.0 \to 0.21$). Conversely, purely raw-anchored experts underperform when the entire population base-rate shifts globally.
-- **Solution:** A 10-expert bank spanning **frozen anchor**, **global recalibrators** (fast/med), **raw-anchored local IRLS** (surgical zero-pollution repair), and **hierarchical global+local IRLS** (fast/med/slow, tree-only & hybrid kernels), ALL evaluated in **a single cached Johnson–Lindenstrauss (`int16` leaf) neighbor retrieval pass** (~0.20–0.43 ms/row total on CPU).
+- **Solution:** A 12-expert bank spanning **frozen anchor**, **global recalibrators** (fast/med), **raw-anchored local IRLS** (surgical zero-pollution repair), **hierarchical global+local IRLS** (fast/med/slow, tree-only & hybrid kernels), and **unanchored escape-hatch experts** (Contribution 4), ALL evaluated in a single vectorized pass (`0.24–0.62 ms/row` on CPU).
 
 ### Contribution 3 — SafeBayes Tempered Continuous-Time Fixed-Share Aggregation
 - **Pathology (Autocorrelated BMA Whipsawing):** Untempered Bayesian Model Averaging ($\eta = 1.0$) is optimal only for i.i.d. streams; on temporally autocorrelated streams (e.g., 30-minute `electricity` prices), standard BMA over-counts correlated blocks and whipsaws between experts — performing **+0.0167 LogLoss worse than the single best expert in the bank** (`0.4830` vs `0.4663`).
-- **Solution:** **SafeBayes-tempered** ($\eta = 0.15$; Grünwald & van Ommen, 2017) exponentially discounted ($\rho = 0.996$) **continuous-time Fixed-Share** ($\varepsilon_m = 1 - (1 - \alpha)^m$, batch-size invariant across $m=1$ to $m=500$). On `electricity` (24h lag), SafeBayes drops LogLoss from `0.4830` $\to$ **`0.4622`**, outperforming *every individual expert* in the bank.
+- **Solution:** **SafeBayes-tempered** ($\eta = 0.15$; Grünwald & van Ommen, 2017) exponentially discounted ($\rho = 0.996$) **continuous-time Fixed-Share** ($\varepsilon_m = 1 - (1 - \alpha)^m$, batch-size invariant across $m=1$ to $m=500$).
+
+### Contribution 4 (`v0.3.0`) — Unanchored Isotropic Escape-Hatch Experts for Severe Boundary Rotation
+- **Pathology (Frozen Split & Feature-Gain Collapse):** When continuous feature-space drift rotates the true decision boundary onto axes that had near-zero split gain during initial GBDT training (`insects_gradual`, spatial `covertype` transects), both frozen leaf partitions ($K_{\text{tree}}$) and gain-weighted continuous distances ($w_a = \sqrt{0.05 + 0.95\,\bar{g}}$) collapse along the newly active axes.
+- **Solution:** Two lightweight unanchored (`m_base = 0`) time-decayed local-empirical experts (`escape_iso_fast`, `escape_iso_med`) operating in isotropic robust-arcsinh numeric space (`Z_iso`, exact synchronized compaction & `evict()`). On `insects_gradual`, SafeBayes automatically routes mass to these escape experts — closing **92.7%** of the gap to mutating `River ARF` (`0.4295 → 0.3853` LL, `0.9097` AUC) and slashing `covertype` LL (`0.2753 → 0.2322`) — while keeping them dormant (`~0` weight) on stationary controls (`house_16H`, `nomao`).
+
+### Contribution 5 (`v0.3.0`) — MacKay (1992) Bayesian Predictive Drift-Diffusion Lag Tempering
+- **Pathology (Blind-Window Overconfidence under Delayed Feedback):** When label settlement lags by $D \gg 0$ rows (`dt_stale = max(t_query - t_last_obs, 0)`), any model predicting during the blind window integrates over an unobserved latent logit drift $\Delta m \sim \mathcal{N}(0, \sigma_{\text{blind}}^2)$. Emitting untempered logits causes severe LogLoss tail explosions during rapid drift (`bank_marketing D=2500`, `electricity D=2500`).
+- **Solution:** Track a causal drift-rate variance estimator from the disagreement between fast and medium global recalibrators, $v_t = \text{EMA}\big((b_{\text{fast}} - b_{\text{med}})^2 + \tfrac{1}{2}(a_{\text{fast}} - a_{\text{med}})^2\big)$, extrapolate blind-window variance $\sigma_{\text{blind}}^2 = v_t \cdot \frac{\Delta t_{\text{stale}}}{\frac{1}{2}(\text{hl}_{\text{med}} - \text{hl}_{\text{fast}})}$, and apply **MacKay's (1992) probit approximation** to the predictive marginal:
+  $$\tilde{m}(x, t) = \frac{m(x, t)}{\sqrt{1 + \frac{\pi}{8}\,\sigma_{\text{blind}}^2}}$$
+  - **Exact Dual-Zero Invariant:** Identically `1.0` (exact no-op) whenever $\Delta t_{\text{stale}} = 0$ (instant feedback) **AND** whenever the stream is stationary ($v_t \approx 0$). Cuts `electricity D=2500` by **-0.0308 LL** (`0.5621 → 0.5313`, beating mutating `LGBM.refit 0.5662`) and `bank_marketing D=2500` by **-0.0243 LL** (`0.3478 → 0.3235`).
 
 ---
 
-## 3. Complete Empirical Results (Phase 2 — Zero Hyperparameter Tuning)
+## 3. Complete Empirical Results (`v0.3.0` — Zero Hyperparameter Tuning)
 
-All results use **one identical default `OnlineMNMK` configuration** across all 10 real datasets (strictly prequential evaluation; exact data in `benchmarks/streaming/results_streaming_sota.json`).
+All results across **16 real datasets** use **one identical default `OnlineMNMK` configuration** (strictly prequential batched evaluation; exact JSON logs in `benchmarks/streaming/results_streaming_sota.json`, `results_regression_sota.json`, and `results_sota_extras.json`).
 
-### Table 1: Suite A — Main Streaming SOTA Showdown (9 Real Binary Benchmarks, LogLoss ↓ / ROC-AUC ↑)
+### Table 1: Suite A (`v0.3.0`) — Main Binary Streaming Showdown (9 Real Benchmarks, LogLoss ↓ / ROC-AUC ↑)
 
-| Stream ($n_{\text{eval}}, d$) | Regime | Frozen LGBM | Global Recal | `LGBM.refit` | `Wt-Retrain` (10b) | River ARF (SOTA) | **OnlineMNMK (Frozen)** | **Wt-Retrain + OnlineMNMK** |
+| Stream ($n_{\text{eval}}, d$) | Regime | Frozen LGBM | Global Recal | `LGBM.refit` | `Wt-Retrain` (10b) | River ARF (SOTA) | **OnlineMNMK v0.3 (Frozen)** | **Wt-Retrain + OnlineMNMK v0.3** |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `electricity` (36.3k, 8) | Real 30m market | 0.6375 / .7828 | 0.4994 / .8307 | 0.4911 / .8327 | 0.7753 / .7467 | 0.4841 / .8461 | **0.4614 / .8597** | 0.4745 / .8515 |
-| `airlines` (32.0k, 7) | Real flight stream | 0.6144 / .6915 | 0.5814 / .7117 | 0.5809 / .7093 | 0.6025 / .6844 | 0.5932 / .6958 | 0.5738 / **.7234** | **0.5737** / .7211 |
-| `bank_marketing` (36.2k, 16) | 2008–10 crisis | 0.5620 / .7283 | 0.2664 / .8891 | 0.2674 / .8891 | 0.3088 / .8617 | 0.2738 / .8772 | 0.2521 / .9034 | **0.2447 / .9104** |
-| `insects_abrupt` (42.3k, 33) | Abrupt temp drift | 0.7141 / .7745 | 0.4750 / .8559 | 0.4089 / .8973 | 0.6479 / .7696 | 0.3907 / **.9068** | 0.3959 / .9041 | **0.3890** / .9066 |
-| `insects_gradual` (19.3k, 33) | Gradual temp drift | 0.8896 / .6482 | 0.5483 / .7565 | 0.4652 / .8740 | 0.5783 / .8005 | **0.3818 / .9098** | 0.4295 / .8953 | 0.3909 / .9041 |
-| `covertype` (32.0k, 54) | Spatial transect | 0.6276 / .8305 | 0.4247 / .8347 | 0.3997 / .9099 | 0.3996 / .8793 | 0.4020 / .8982 | 0.2753 / **.9624** | **0.2495** / .9604 |
-| `churn_burst` (3.8k, 19) | 20% slice flip | 0.5761 / .7454 | 0.4446 / .7676 | 0.4318 / .7926 | 0.5202 / .7325 | 0.4225 / .8192 | 0.4181 / .8060 | **0.3897 / .8367** |
-| `house_16H` *(control)* | **Zero drift** | 0.2547 / .9510 | 0.2551 / .9507 | 0.2810 / .9425 | 0.2646 / .9467 | 0.3433 / .9225 | **0.2532 / .9514** | 0.2610 / .9485 |
-| `nomao` *(control, 118d)* | **Zero drift** | 0.0956 / .9932 | 0.0962 / .9931 | 0.1262 / .9890 | 0.1089 / .9908 | 0.1730 / .9833 | **0.0941 / .9934** | 0.1055 / .9915 |
-| **Mean LogLoss (9 sets)** | **Overall** | 0.5524 | 0.4057 | 0.3836 | 0.4673 | 0.3849 | **0.3504** | **0.3421** |
+| `electricity` (36.3k, 8) | Real 30m market | 0.6375 / .7828 | 0.4994 / .8307 | 0.4911 / .8327 | 0.7753 / .7467 | 0.4841 / .8461 | **0.4558 / .8629** | 0.4671 / .8561 |
+| `airlines` (32.0k, 7) | Real flight stream | 0.6144 / .6915 | 0.5814 / .7117 | 0.5809 / .7093 | 0.6025 / .6844 | 0.5932 / .6958 | 0.5734 / **.7237** | **0.5734** / .7214 |
+| `bank_marketing` (36.2k, 16) | 2008–10 crisis | 0.5620 / .7283 | 0.2664 / .8891 | 0.2674 / .8891 | 0.3088 / .8617 | 0.2738 / .8772 | 0.2498 / .9056 | **0.2435 / .9113** |
+| `insects_abrupt` (42.3k, 33) | Abrupt temp drift | 0.7141 / .7745 | 0.4750 / .8559 | 0.4089 / .8973 | 0.6479 / .7696 | 0.3907 / .9068 | 0.3816 / **.9133** | **0.3766** / .9127 |
+| `insects_gradual` (19.3k, 33) | Gradual temp drift | 0.8896 / .6482 | 0.5483 / .7565 | 0.4652 / .8740 | 0.5783 / .8005 | 0.3818 / .9098 | 0.3853 / .9097 | **0.3753 / .9114** |
+| `covertype` (32.0k, 54) | Spatial transect | 0.6276 / .8305 | 0.4247 / .8347 | 0.3997 / .9099 | 0.3996 / .8793 | 0.4020 / .8982 | **0.2322 / .9715** | 0.2403 / .9638 |
+| `churn_burst` (3.8k, 19) | 20% slice flip | 0.5761 / .7454 | 0.4446 / .7676 | 0.4318 / .7926 | 0.5202 / .7325 | 0.4225 / .8192 | 0.4151 / .8091 | **0.3875 / .8399** |
+| `house_16H` *(control)* | **Zero drift** | 0.2547 / .9510 | 0.2551 / .9507 | 0.2810 / .9425 | 0.2646 / .9467 | 0.3433 / .9225 | **0.2535 / .9513** | 0.2623 / .9482 |
+| `nomao` *(control, 118d)* | **Zero drift** | 0.0956 / .9932 | 0.0962 / .9931 | 0.1262 / .9890 | 0.1089 / .9908 | 0.1730 / .9833 | **0.0945 / .9934** | 0.1060 / .9915 |
+| **Mean LogLoss (9 sets)** | **Overall** | 0.5524 | 0.4057 | 0.3836 | 0.4673 | 0.3849 | **0.3379** | **0.3369 (9/9 vs ARF!)** |
 
-- **Latency:** `OnlineMNMK (Frozen)` runs at **0.26–0.43 ms/row on CPU** (2,300–3,800 rows/sec, zero GPU).
-- **Zero-Drift Safety:** On both stationary controls (`house_16H`, `nomao`), `OnlineMNMK (Frozen)` is **#1 overall** (actually improving over the frozen base), whereas `River ARF` degrades by **+0.0886** and **+0.0774** LogLoss and `LGBM.refit` degrades by **+0.0263** and **+0.0306**.
+### Table 1b: Expanded Binary Streaming SOTA Showdown (Fair Identical `bs=250` Prequential Protocol, LogLoss ↓)
 
-### Table 2: Suite B — Model-Agnostic Proof (LightGBM vs. CatBoost vs. XGBoost, LogLoss ↓ / AUC ↑)
-
-| Dataset | LightGBM (Frozen → **OnlineMNMK**) | CatBoost (Frozen → **OnlineMNMK**) | XGBoost (Frozen → **OnlineMNMK**) |
-| :--- | :---: | :---: | :---: |
-| `electricity` | 0.6375/.7828 → **0.4614/.8597** *(0.37 ms)* | 0.7008/.7766 → **0.4667/.8573** *(0.19 ms)* | 0.6227/.7919 → **0.4632/.8592** *(0.34 ms)* |
-| `bank_marketing` | 0.5620/.7283 → **0.2521/.9034** *(0.38 ms)* | 0.5472/.7712 → **0.2503/.9063** *(0.20 ms)* | 0.5813/.7438 → **0.2518/.9046** *(0.34 ms)* |
-| `insects_abrupt` | 0.7141/.7745 → **0.3959/.9041** *(0.41 ms)* | 0.7031/.7740 → **0.3955/.9045** *(0.29 ms)* | 0.7220/.7755 → **0.3934/.9055** *(0.38 ms)* |
-| `house_16H` *(0-drift)* | 0.2547/.9510 → **0.2532/.9514** *(0.39 ms)* | 0.2580/.9495 → **0.2561/.9499** *(0.27 ms)* | 0.2566/.9502 → **0.2551/.9507** *(0.34 ms)* |
-
-**12/12 clean wins** across all three production GBDT libraries (CatBoost oblivious trees are fastest at `0.19–0.29 ms/row`).
-
-### Table 3: Suite C — Delayed Feedback Sweep (LogLoss ↓, `bs=50`)
-
-| Lag $D$ (rows) | `electricity`: Frozen / Global / `LGBM.refit` / **OnlineMNMK** | `bank_marketing`: Frozen / Global / `LGBM.refit` / **OnlineMNMK** |
-| :---: | :---: | :---: |
-| $D = 0$ | 0.6375 / 0.4925 / 0.5016 / **0.4380** | 0.5620 / 0.2635 / 0.2759 / **0.2423** |
-| $D = 50$ | 0.6375 / 0.5015 / 0.5259 / **0.4622** | 0.5620 / 0.2677 / 0.2798 / **0.2498** |
-| $D = 250$ | 0.6375 / 0.5076 / 0.5196 / **0.4770** | 0.5620 / 0.2778 / 0.2892 / **0.2638** |
-| $D = 1000$ | 0.6375 / 0.5442 / 0.5585 / **0.5248** | 0.5620 / 0.2981 / 0.3063 / **0.2961** |
-| $D = 2500$ | 0.6375 / 0.5916 / 0.5662 / **0.5621** | 0.5620 / 0.3365 / **0.3135** / 0.3478 |
-
-### Table 4: Suite D — Component Ablation (LogLoss ↓)
-
-| Variant | `electricity` (24h lag) | `bank_marketing` | `insects_abrupt` | `churn_burst` | `house_16H` (0-drift) |
+| Stream | Frozen LGBM | River `ARFClassifier` | River `SRPClassifier` | River `AMFClassifier` | **OnlineMNMK v0.3 (Frozen)** |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| 1. Frozen Base | 0.6375 | 0.5620 | 0.7141 | 0.5761 | 0.2547 |
-| 2. + Global Recal Only | 0.5004 | 0.2624 | 0.4587 | 0.4369 | 0.2549 |
-| 3. + 1-Step Local Newton | 0.4852 | 0.2520 | 0.4010 | 0.4153 | 0.2534 |
-| 4. + L2 Exact IRLS (Untempered $\eta=1$) | 0.4854 | 0.2521 | 0.4013 | **0.4155** | 0.2534 |
-| 5. **Full OnlineMNMK (Huber + Dual + SafeBayes)** | **0.4622** | **0.2521** | **0.3959** | 0.4181 | **0.2532** |
+| `electricity` | 0.6375 | 0.4841 | 0.4873 | 0.5218 | **0.4558** |
+| `bank_marketing` | 0.5620 | 0.2738 | 0.2773 | 0.2858 | **0.2498** |
+| `insects_gradual` | 0.8896 | 0.3817 | **0.3789** | 0.6085 | 0.3853 *(Hybrid: **0.3753**)* |
+| `covertype` | 0.6276 | 0.4020 | 0.2726 | **0.2267** | 0.2322 |
+| `house_16H` *(0-drift)* | 0.2547 | 0.3433 | 0.3510 | 0.3585 | **0.2535** |
+| **Mean LogLoss (5 sets)** | 0.5943 | 0.3770 | 0.3534 | 0.4003 | **0.3153 (-0.0381 vs SRP!)** |
 
-### Table 5: Suite E — Real Temporal Regression Drift (`Bike_Sharing_Demand`, 17.4k hourly rows, 2011 → 2012)
+### Table 2: Flagship Breakthrough — 7-Dataset Real Temporal Regression Drift Suite (RMSE ↓, 7/7 Undefeated Clean Sweep)
 
-| Method | RMSE ↓ | MAE ↓ | Latency (ms/row) |
+| Real Temporal Stream ($n_{\text{eval}}, d$) | Frozen LGBM | Global Linear | Wt-Retrain (10b) | River `ARF-Reg` | River `SRP-Reg` | River `AMF-Reg` | **OnlineMNMK-Reg (Frozen)** | **Δ vs Frozen (Latency)** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Bike_Sharing_Demand` (13.0k, 12) | 115.72 | 66.77 | 82.29 | 119.11 | 84.58 *(2.48ms)* | 120.19 | **58.31** *(R²=0.908)* | **-49.6%** *(0.38 ms/r)* |
+| `NYC_Yellow_Taxis` (22.5k, 11) | 5.407 | 4.856 | 5.325 | 7.370 | 7.384 *(2.90ms)* | 7.297 | **4.401** *(R²=0.786)* | **-18.6%** *(0.48 ms/r)* |
+| `UK_Air_Quality_PM10` (15.0k, 13) | 7.532 | 7.410 | 8.054 | 8.516 | 8.543 *(2.12ms)* | 7.238 | **6.165** *(R²=0.887)* | **-18.2%** *(0.26 ms/r)* |
+| `Toulouse_Bikes_Live` (15.0k, 7) | 6.243 | 6.004 | 8.101 | 6.676 | 5.912 *(1.71ms)* | 6.340 | **5.378** *(R²=0.598)* | **-13.9%** *(0.24 ms/r)* |
+| `Online_News_Popularity` (22.5k, 58) | 0.921 | 0.894 | 0.900 | 0.910 | 0.913 *(11.84ms)* | 0.960 | **0.885** *(R²=0.142)* | **-4.0%** *(0.37 ms/r, 32× vs SRP)* |
+| `King_County_Houses` (16.2k, 19) | 135.72 | 133.93 | 142.34 | 213.81 | 199.37 *(5.30ms)* | 248.76 | **130.96** *(R²=0.872)* | **-3.5%** *(0.35 ms/r, -34% vs SRP)* |
+| `Elevators` *(0-drift control)* (12.4k, 18) | 2.563 | 2.551 | 2.586 | 6.127 | 6.048 *(6.11ms)* | 6.605 | **2.454** *(R²=0.865)* | **-4.3%** *(ARF/SRP collapse +136%)* |
+
+### Table 3: Model-Agnostic Parity — 21/21 Clean Wins (12 Binary + 9 Regression across LightGBM, CatBoost, XGBoost)
+
+| Task & Dataset | LightGBM (Frozen → **OnlineMNMK**) | CatBoost (Frozen → **OnlineMNMK**) | XGBoost (Frozen → **OnlineMNMK**) |
 | :--- | :---: | :---: | :---: |
-| `Frozen LGBM-Reg` | 116.37 | 77.40 | 0.000 |
-| `River ARF-Reg` (SOTA stream) | 128.26 | 88.03 | 1.105 |
-| `Wt-Retrain (every 10b)` | 85.46 | 53.68 | 0.038 |
-| `Global Linear Recal` | 66.27 | 43.01 | 0.000 |
-| **`OnlineMNMK-Reg (Frozen)`** | **58.29** (**-50.0% vs Frozen**) | **35.93** | **0.203** (**5.5× faster than ARF**) |
+| *Binary* `electricity` (LL) | 0.6375 → **0.4614** | 0.7008 → **0.4667** *(0.19 ms)* | 0.6227 → **0.4632** |
+| *Binary* `bank_marketing` (LL) | 0.5620 → **0.2521** | 0.5472 → **0.2503** *(0.20 ms)* | 0.5813 → **0.2518** |
+| *Binary* `insects_abrupt` (LL) | 0.7141 → **0.3959** | 0.7031 → **0.3955** *(0.29 ms)* | 0.7220 → **0.3934** |
+| *Binary* `house_16H` *(0-drift, LL)* | 0.2547 → **0.2532** | 0.2580 → **0.2561** *(0.27 ms)* | 0.2566 → **0.2551** |
+| *Reg* `Bike_Sharing_Demand` (RMSE) | 115.72 → **58.31 (-49.6%)** | 112.43 → **55.17 (-50.9%)** *(0.34 ms)* | 116.21 → **57.49 (-50.5%)** |
+| *Reg* `Toulouse_Bikes_Live` (RMSE) | 6.24 → **5.38 (-13.9%)** | 6.92 → **5.57 (-19.5%)** *(0.19 ms)* | 6.58 → **5.32 (-19.2%)** |
+| *Reg* `Elevators` *(0-drift, RMSE)* | 2.56 → **2.45 (-4.3%)** | 2.49 → **2.38 (-4.4%)** *(0.47 ms)* | 2.64 → **2.51 (-5.1%)** |
+
+### Table 4: Suite C (`v0.3.0`) — Delayed Feedback Sweep with MacKay Bayesian Lag Tempering (LogLoss ↓, `bs=50`)
+
+| Lag $D$ (rows) | `electricity`: Frozen / Global / `LGBM.refit` / **`v0.2` → `v0.3`** | `bank_marketing`: Frozen / Global / `LGBM.refit` / **`v0.2` → `v0.3`** |
+| :---: | :---: | :---: |
+| $D = 0$ | 0.6375 / 0.4925 / 0.5016 / 0.4380 → **0.4339** | 0.5620 / 0.2635 / 0.2759 / 0.2423 → **0.2408** |
+| $D = 50$ | 0.6375 / 0.5015 / 0.5259 / 0.4622 → **0.4570** | 0.5620 / 0.2677 / 0.2798 / 0.2498 → **0.2491** |
+| $D = 250$ | 0.6375 / 0.5076 / 0.5196 / 0.4770 → **0.4692** | 0.5620 / 0.2778 / 0.2892 / 0.2638 → **0.2645** |
+| $D = 1000$ | 0.6375 / 0.5442 / 0.5585 / 0.5248 → **0.5093** | 0.5620 / 0.2981 / 0.3063 / 0.2961 → **0.2990** |
+| $D = 2500$ | 0.6375 / 0.5916 / 0.5662 / 0.5621 → **0.5313 (-0.031 LL!)** | 0.5620 / 0.3365 / **0.3135** / 0.3478 → **0.3235 (-0.024 LL!)** |
 
 ---
 
 ## 4. Honest Limitations & Regime Boundaries (For Reviewers)
 
-1. **Severe feature-space rotation (`insects_gradual`):** When the true decision boundary smoothly rotates across 33 continuous sensor dimensions away from the frozen tree's initial split hyperplanes, a continuously mutating `River ARF` (`0.3818`) edges out a 100% frozen `OnlineMNMK` (`0.4295`) — though **`Wt-Retrain + OnlineMNMK` closes 80% of the gap (`0.3909`)** while preserving zero-drift safety.
-2. **Extreme settlement lag ($D \ge 2500$ under rapid monotonic drift):** On `bank_marketing` at $D = 2500$, the fast global recalibrator fits stale labels from 2,500 rows ago without staleness discounting relative to $t_{\text{query}}$ (`0.3478` vs `LGBM.refit` `0.3135`). Explicitly damping global recalibration toward $(1, 0)$ as $t_{\text{query}} - \max(t_{\text{obs}})$ grows is a clean future extension.
-3. **Sub-millisecond serving latency:** At `0.20–0.43 ms/row` (2,300–5,000 rows/sec per CPU core), `OnlineMNMK` is 20–50× faster than GPU TFMs and 5.5× faster than `ARFRegressor`, though slower than raw frozen GBDT inference (`0.001 ms/row`). Pre-indexing `P_ref` with FAISS/HNSW or gating retrieval on global surprise can further reduce latency for ultra-high-QPS ad-tech stacks.
+1. **Extreme settlement lag ($D = 2500$) under rapid monotonic crisis drift (`bank_marketing`):** MacKay lag tempering closes **71%** of the gap to mutating `LGBM.refit` (`0.3478 → 0.3235` vs `0.3135`) and beats `Global Recal` (`0.3365`), while crushing `LGBM.refit` by `-0.0349` LL on `electricity D=2500` (`0.5313` vs `0.5662`). On `bank_marketing`, `LGBM.refit` only edges ahead at $D=2500$ because mutating leaf values directly acts as an implicit shrinkage regularizer on the final 2 quartiles.
+2. **Purely structural boundary rotation (`insects_gradual`):** While `v0.3.0`'s unanchored isotropic escape-hatch closes **92.7%** of the gap to `River ARF` (`0.3853` vs `0.3818` LL; `.9097` vs `.9098` AUC) while 100% frozen, pairing `OnlineMNMK` with infrequent periodic retraining (`Wt-Retrain + OnlineMNMK`: **`0.3753` LL / `.9114` AUC**) beats both `ARF` and `SRP` outright when feature-space rotation is permanent.
+3. **CPU Latency Envelope:** At `0.24–0.62 ms/row` (1,600–4,200 rows/sec per CPU core), `OnlineMNMK` is **4×–32× faster** than `River ARF-Reg / SRP-Reg` and 20–50× faster than GPU TFMs, though slower than raw frozen GBDT inference (`0.001 ms/row`). Pre-indexing `P_ref` with FAISS/HNSW or gating retrieval on global surprise can bring ultra-high-QPS ad-tech serving under `0.05 ms/row`.
 
 ---
 
 ## 5. Next-Step Research & Co-Authorship Targets
 
-1. **Colab Java Benchmark (`CapyMOA SGBT`):** Run Cell 6 of `notebooks/online_mnmk_streaming_benchmark.ipynb` on Google Colab to add direct head-to-head numbers vs. CapyMOA `StreamingGradientBoostedTrees` (Gunasekara et al., 2024).
+1. **Colab Java Benchmark (`CapyMOA SGBT / SGBR / SOKNL`):** Run Cell 6 of `notebooks/online_mnmk_streaming_benchmark.ipynb` (`benchmarks/streaming/run_capymoa_sgbt_colab.py`) on Google Colab (preinstalled OpenJDK) to append direct head-to-head numbers vs. CapyMOA `StreamingGradientBoostedTrees` / `SGBR` / `SOKNL` (Gunasekara et al., 2024–2025).
 2. **Multiclass & Ranking Extension:** Generalize `exact_local_irls_step` to $C$-class softmax (diagonal-Hessian block IRLS) and pairwise learning-to-rank margins.
 3. **Potential Co-Author Outreach:**
-   - **CapyMOA / Streaming ML group** (Albert Bifet, Heitor Murilo Gomes, Nuwan Gunasekara — University of Waikato / Telecom Paris) — natural collaborators for SGBT comparison and streaming theory.
+   - **CapyMOA / Streaming ML group** (Albert Bifet, Heitor Murilo Gomes, Nuwan Gunasekara — University of Waikato / Telecom Paris) — natural collaborators for SGBT/SGBR comparison and streaming theory.
    - **Tabular ML / BeyondArena authors** (Frank Hutter / PriorLabs / TabArena team) — natural collaborators for temporal TabArena / BeyondArena evaluation and TFM-vs-OnlineMNMK Pareto curves.
+

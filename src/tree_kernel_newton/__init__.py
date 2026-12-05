@@ -24,4 +24,4 @@ __all__ = [
     "exact_local_irls_step",
     "sigmoid",
 ]
-__version__ = "0.2.0"
+__version__ = "0.3.0"
