@@ -99,3 +99,7 @@ The toolchain is pinned and the package uses only Lean's standard library.
 The Python side is checked by `tests/test_theory_reproductions.py` and `tests/test_frozen_adaptive_mixture.py` in the main CI workflow.
 
 [Forecast disagreement and memory length](forecast-disagreement.md) derives the attainable gain from blending two policies and the optimal label-age weights for a directional confidence bound.
+
+## Value of an early binary label
+
+[gain_positive_iff](RMA/Acquisition.lean) characterizes strict improvement when observing a report changes the preferred action. [covariance_ceiling](RMA/Acquisition.lean) and [ceiling_at_threshold](RMA/Acquisition.lean) bound the gain and identify an equality case. [selection_regret](RMA/Acquisition.lean) bounds regret from inaccurate candidate values. The [acquisition replay](../benchmarks/acquisition/README.md) states the conditional-probability assumptions and tests an estimator.

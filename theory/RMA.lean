@@ -1,4 +1,5 @@
 import Std
+import RMA.Acquisition
 import RMA.DelayedBudget
 import RMA.Design
 import RMA.Weights

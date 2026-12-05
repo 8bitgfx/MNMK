@@ -119,6 +119,9 @@ The tree-leaf similarity helps, but only modestly. On the static benchmarks it b
 
 On the published NYC flight dataset, retraining plus RMA found 10,195 late flights at 40,658 review slots, versus 9,781 for global recalibration. Our evidence-based challenge rule gained 3.90%, below its 10% target. On European payment cards, setting `lag_anchor="frozen"` reduced RMA's delayed-feedback log loss from .14406 to .00789. The original frozen tree with transaction-only inputs still found the most frauds at fixed review capacity. [Methods, independent BankSim transfer and all comparisons](benchmarks/queues/README.md).
 
+Can RMA choose which label to verify early? On two timestamped UCI archives, expedited labels improved later decisions slightly, but purchasing one every bin cost more than the errors avoided. A simple price threshold did better in the occupancy replay. [Protocol, comparisons, proofs and reproduction](benchmarks/acquisition/README.md).
+
+
 All numbers use one default configuration with no tuning, evaluated prequentially. Raw logs are in [`benchmarks/streaming/`](benchmarks/streaming/) and [`benchmarks/finance/`](benchmarks/finance/).
 
 ### Binary classification, 9 real streams (LogLoss, lower is better)

@@ -237,3 +237,23 @@ import RMA
 /-- info: 'RMA.DelayedBudget.bounded_squared_charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms RMA.DelayedBudget.bounded_squared_charge
+
+/-- info: 'RMA.Acquisition.gain_nonnegative' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Acquisition.gain_nonnegative
+
+/-- info: 'RMA.Acquisition.gain_positive_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Acquisition.gain_positive_iff
+
+/-- info: 'RMA.Acquisition.selection_regret' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Acquisition.selection_regret
+
+/-- info: 'RMA.Acquisition.covariance_ceiling' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Acquisition.covariance_ceiling
+
+/-- info: 'RMA.Acquisition.ceiling_at_threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RMA.Acquisition.ceiling_at_threshold
