@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/wordmark-dark.png">
-    <img alt="MNMK — Make No Mistake Kernel" src="assets/brand/wordmark-light.png" width="190">
+    <img alt="residual-memory-adapter" src="assets/brand/wordmark-light.png" width="190">
   </picture>
 </p>
 
-<p align="center"><b>Make No Mistake Kernel.</b><br>Closed-form tree-kernel local-Newton post-processing for LightGBM, CatBoost and XGBoost — created by <a href="https://github.com/8bitgfx/mnm">MnM</a>.</p>
+<p align="center"><b>residual-memory-adapter.</b><br>Closed-form tree-kernel local-Newton post-processing for LightGBM, CatBoost and XGBoost — created by <a href="https://github.com/8bitgfx/mnm">MnM</a>.</p>
 
 <p align="center">
   <a href="https://github.com/8bitgfx/MNMK/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/8bitgfx/MNMK/actions/workflows/ci.yml/badge.svg"></a>
