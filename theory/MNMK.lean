@@ -149,4 +149,88 @@ theorem geometry_improves_iff (treeBias rawBias treeQ rawQ variance : Rat) :
     treeBias^2 + variance * treeQ < rawBias^2 + variance * rawQ ↔
       variance * (treeQ - rawQ) < rawBias^2 - treeBias^2 := by grind
 
+/-- Joint likelihoods can vary each round (the experts may learn from history).
+The ratio is the posterior-weighted probability of this round's revealed label. -/
+def sequentialLikelihood (f a : Rat) : List (Rat × Rat) → Rat
+  | [] => 1
+  | (p, q) :: tail =>
+    ((f*p + a*q) / (f+a)) * sequentialLikelihood (f*p) (a*q) tail
+
+theorem likelihood_identity (xs : List (Rat × Rat)) (f a : Rat)
+    (hf : 0 < f) (ha : 0 < a) (hp : ∀ x ∈ xs, 0 < x.1 ∧ 0 < x.2) :
+    (f+a) * sequentialLikelihood f a xs =
+      f * (xs.map Prod.fst).prod + a * (xs.map Prod.snd).prod := by
+  induction xs generalizing f a with
+  | nil => simp [sequentialLikelihood]
+  | cons x tail ih =>
+    obtain ⟨p,q⟩ := x
+    obtain ⟨h₁,h₂⟩ := hp (p,q) (by simp)
+    have next := ih (f*p) (a*q) (Rat.mul_pos hf h₁) (Rat.mul_pos ha h₂) (by grind)
+    have cancel := Rat.div_mul_cancel (a := f*p+a*q) (b := f+a) (by grind)
+    simp only [sequentialLikelihood, List.map_cons, List.prod_cons]
+    calc
+      _ = (((f*p+a*q)/(f+a)) * (f+a)) * sequentialLikelihood (f*p) (a*q) tail := by grind
+      _ = _ := by rw [cancel, next]; grind
+
+private theorem positive_product (xs : List (Rat × Rat)) (g : Rat × Rat → Rat)
+    (h : ∀ x ∈ xs, 0 < g x) : 0 < (xs.map g).prod := by
+  induction xs with
+  | nil => change (0 : Rat) < 1; decide
+  | cons x tail ih => exact Rat.mul_pos (h x (by simp)) (ih (by grind))
+
+/-- Taking negative logs yields at most log 2 excess cumulative loss against either expert. -/
+theorem equal_prior_budget (xs : List (Rat × Rat))
+    (hp : ∀ x ∈ xs, 0 < x.1 ∧ 0 < x.2) :
+    max (xs.map Prod.fst).prod (xs.map Prod.snd).prod ≤ 2 * sequentialLikelihood 1 1 xs := by
+  have h := likelihood_identity xs 1 1 (by decide) (by decide) hp
+  have h₁ := positive_product xs Prod.fst (by intro x hx; exact (hp x hx).1)
+  have h₂ := positive_product xs Prod.snd (by intro x hx; exact (hp x hx).2)
+  grind
+
+/-- Expand an inner product with a neighbor mixture into individual cross moments. -/
+def crossRow (s : List (Rat × Ω)) (f : Ω → Rat) (ws : List (Rat × (Ω → Rat))) : Rat :=
+  (ws.map fun e => e.1 * mean s (fun x => f x * e.2 x)).sum
+
+private theorem cross_expand (s : List (Rat × Ω)) (f : Ω → Rat)
+    (ws : List (Rat × (Ω → Rat))) :
+    mean s (fun x => f x * mix ws x) = crossRow s f ws := by
+  induction ws with
+  | nil => simpa [mix, crossRow, Rat.mul_zero] using mean_zero s
+  | cons e t ih =>
+    have eqn : (fun x => f x * mix (e :: t) x) =
+        (fun x => e.1 * (f x * e.2 x) + 1 * (f x * mix t x)) := by
+      funext x
+      change f x * (e.1 * e.2 x + mix t x) = _
+      grind
+    rw [eqn, mean_affine, ih]
+    simp [crossRow]
+
+/-- With centered noises, the double sum is the covariance quadratic form. -/
+theorem correlated_risk (s : List (Rat × Ω)) (ws : List (Rat × (Ω → Rat)))
+    (delta drift a : Rat) (mass : mean s (fun _ => 1) = 1)
+    (center : ∀ e ∈ ws, mean s e.2 = 0) :
+    mean s (fun x => (delta - a * (drift + mix ws x))^2) =
+      (delta - a * drift)^2 + a^2 * (ws.map fun e => e.1 * crossRow s e.2 ws).sum := by
+  have square : (fun x => mix ws x ^ 2) = (fun x => mix ws x * mix ws x) := by funext; grind
+  have swap (e : Rat × (Ω → Rat)) :
+      mean s (fun x => mix ws x * e.2 x) = crossRow s e.2 ws := by
+    rw [← cross_expand]
+    congr 1
+    funext
+    grind
+  have expand : (fun x => (delta - a * (drift + mix ws x))^2) =
+      (fun x => (delta - a * drift)^2 * (1 : Rat) + 1 *
+        ((-2 * a * (delta - a * drift)) * mix ws x + a^2 * (mix ws x ^ 2))) := by
+    funext x
+    grind
+  rw [expand, mean_affine, mean_affine, mass, mix_mean_zero s ws center,
+    square, cross_expand]
+  simp [crossRow, swap, Rat.zero_add]
+
+/-- For two opposite residual regimes, q is the normalized kernel mass
+assigned to the wrong regime. The variance terms allow unequal neighbor counts. -/
+theorem contamination_crossover (delta q treeVar rawVar : Rat) :
+    treeVar < (delta - ((1-q)*delta + q*(-delta)))^2 + rawVar ↔
+    treeVar - rawVar < 4*q^2*delta^2 := by grind
+
 end MNMK

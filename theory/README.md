@@ -26,9 +26,43 @@ Consider histories identical through the last label with residual zero. Over the
 
 ## Scope and open question
 
-The proofs use exact rational arithmetic and finite outcome distributions. The risk identity follows from explicit individual moments. Statistical interpretation assumes nonnegative probability masses summing to one. The calculations condition on weights and base predictions fixed independently of the label noises, or on a design under which the stated moments still hold. Dependence induced by fitting global recalibration to those same labels requires separate analysis. These statements cover a single local regression expert. Extending them to the learned ensemble, classification and floating-point execution remains open.
+The proofs use exact rational arithmetic and finite outcome distributions. The risk identity follows from explicit individual moments. Statistical interpretation assumes nonnegative probability masses summing to one. The calculations condition on weights and base predictions fixed independently of the label noises, or on a design under which the stated moments still hold. Dependence induced by fitting global recalibration to those same labels requires separate analysis. The regression calculations cover a single local expert. The classification guarantee below applies to an outer mixture with immediate feedback. Formal verification of the floating-point implementation remains open.
 
 **Conjecture to investigate.** Under bounded squared loss, a causal selector of tree and raw-feature experts could track the better sequence of neighborhoods with a penalty depending on regime switches and label delays. A theorem for the deployed selector would need to account for its actual discount, fixed-share rate, batch updates and delayed-label scoring. A fixed positive share can incur persistent per-round cost even on a stationary stream. Any proposed bound must allow that cost or specify a different schedule.
+
+## A loss budget for immediate-feedback classification
+
+Wrap a binary OnlineMNMK instance and alternate predictions and labels in chronological order. Each forecast includes the two component probabilities so an evaluation can score exactly what the wrapper used.
+
+```python
+from mnmk import FrozenAdaptiveMixture
+
+stream = FrozenAdaptiveMixture(online)
+for row, label in labeled_stream:
+    forecast = stream.predict_one(row)
+    record_prediction(forecast.mixture)
+    stream.observe(label)
+```
+
+At every prefix the sequence likelihood is exactly the arithmetic mean of the two experts' likelihoods in exact arithmetic. Taking negative logarithms gives cumulative mixture loss at most min(frozen loss, adaptive loss) + ln 2. Lean checks the likelihood identity and the equivalent factor-of-two inequality over positive rationals. This is standard Bayesian expert aggregation. The comparator is the better single expert over the entire prefix. The protocol requires the label before the next forecast. The Python implementation uses log odds and compares against component probabilities clipped to [1e−12, 1−1e−12]. Numerical checks use a tolerance.
+
+![Adaptive posterior weight and excess loss by prefix on a synthetic switch stream](../assets/benchmarks/frozen_adaptive_switch.png)
+
+The seeded LightGBM experiment primes adaptive memory with the opposite regime, then issues 64 quiet and 128 flipped-label forecasts. Adaptive weight fell to 0.00003474 before the switch and recovered a majority after 28 new labels. Cumulative losses were 120.1342 for the mixture, 232.1345 for frozen, and 119.4411 for adaptive. This illustrates the price of the quiet prefix on one constructed stream. Run [the switch benchmark](../benchmarks/streaming/run_mixture_switch.py) to reproduce it.
+
+## Contamination and correlated labels
+
+Let q be the weight assigned to the wrong regime when the true residual takes values +δ and −δ. For a full correction its squared bias is 4q²δ². With centered but correlated neighbor noise the exact variance term is pᵀΣp, the sum of every pair's covariance multiplied by its two neighbor weights. The shrunken expert scales this term by a².
+
+A constructed stump splits at zero with a query at +0.01. Sixteen near rows lie just below zero and sixteen distant rows lie above zero. Calling the library's candidate retriever with either leaf-only or distance-only top-k gives disjoint neighbors. We pool uniformly to isolate selection. If residual shifts follow the stump, the leaf estimator with n neighbors has risk 16/n. The 16-neighbor distance estimator has risk 5 (squared bias 4 plus noise variance 1). The predicted first winning integer n is 4. If shifts instead follow proximity to the query, distance pooling has risk 1 and leaf pooling has risk 4 + 16/n.
+
+| Residual regime | Leaf neighbors | Predicted leaf / distance MSE | Simulated leaf / distance MSE |
+| --- | ---: | ---: | ---: |
+| Stump aligned | 2 | 8 / 5 | 7.974 / 4.991 |
+| Stump aligned | 4 | 4 / 5 | 3.999 / 4.991 |
+| Proximity aligned | 4 | 8 / 1 | 8.032 / 1.005 |
+
+A second simulation uses 25 equal weights, noise standard deviation 10 and pairwise correlation 0.2. The predicted variance is 23.20 and the measured value is 23.01 over 20,000 neighborhoods. Independent labels give 4.00. Both experiments use known noise distributions. Estimating covariance and contamination from field data is a separate statistical problem. [Reproduce both simulations](../benchmarks/streaming/run_geometry_crossover.py).
 
 ## Reproduce
 
