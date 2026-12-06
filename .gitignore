@@ -16,3 +16,7 @@ catboost_info/
 .DS_Store
 .venv/
 benchmarks/finance/data_cache/
+benchmarks/universal_vlm/data/
+benchmarks/universal_vlm/cache/
+benchmarks/universal_llm/civil_comments_5800.json
+benchmarks/universal_llm/*.parquet

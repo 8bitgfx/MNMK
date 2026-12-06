@@ -1,0 +1,296 @@
+{
+  "device": "NVIDIA GeForce RTX 3090",
+  "total_wall_sec": 164.78,
+  "geometry_invariants": {
+    "toxicbert_mean": {
+      "dim": 768,
+      "eff_rank_pr": 4.35,
+      "eff_rank_entropy": 16.25,
+      "r2_phi_given_m0": 0.4384
+    },
+    "toxicbert_pooler": {
+      "dim": 768,
+      "eff_rank_pr": 2.14,
+      "eff_rank_entropy": 3.9,
+      "r2_phi_given_m0": 0.6525
+    },
+    "finbert_cls": {
+      "dim": 768,
+      "eff_rank_pr": 8.13,
+      "eff_rank_entropy": 35.57,
+      "r2_phi_given_m0": 0.468
+    },
+    "finbert_mean": {
+      "dim": 768,
+      "eff_rank_pr": 21.12,
+      "eff_rank_entropy": 77.33,
+      "r2_phi_given_m0": 0.1899
+    },
+    "finbert_pooler": {
+      "dim": 768,
+      "eff_rank_pr": 2.83,
+      "eff_rank_entropy": 4.68,
+      "r2_phi_given_m0": 0.8355
+    }
+  },
+  "civilcomments_toxicbert": {
+    "frozen_base": {
+      "phase1": {
+        "n": 1600,
+        "pos_rate": 0.0869,
+        "acc": 0.93,
+        "f1": 0.5254,
+        "nll": 0.1949,
+        "auroc": 0.918
+      },
+      "phase2": {
+        "n": 3200,
+        "pos_rate": 0.0925,
+        "acc": 0.8719,
+        "f1": 0.1277,
+        "nll": 0.4722,
+        "auroc": 0.701
+      }
+    },
+    "delays": {
+      "D=0": {
+        "rma_default": {
+          "phase1": {
+            "n": 1600,
+            "pos_rate": 0.0869,
+            "acc": 0.9331,
+            "f1": 0.5286,
+            "nll": 0.178,
+            "auroc": 0.9117
+          },
+          "phase2": {
+            "n": 3200,
+            "pos_rate": 0.0925,
+            "acc": 0.9069,
+            "f1": 0.1183,
+            "nll": 0.2678,
+            "auroc": 0.7507
+          }
+        },
+        "rma_delayed_envelope": {
+          "phase1": {
+            "n": 1600,
+            "pos_rate": 0.0869,
+            "acc": 0.9313,
+            "f1": 0.5217,
+            "nll": 0.1786,
+            "auroc": 0.9131
+          },
+          "phase2": {
+            "n": 3200,
+            "pos_rate": 0.0925,
+            "acc": 0.9069,
+            "f1": 0.1183,
+            "nll": 0.2685,
+            "auroc": 0.749
+          }
+        },
+        "online_lora_2e4": {
+          "phase1": {
+            "n": 1600,
+            "pos_rate": 0.0869,
+            "acc": 0.9287,
+            "f1": 0.5615,
+            "nll": 0.1857,
+            "auroc": 0.9174
+          },
+          "phase2": {
+            "n": 3200,
+            "pos_rate": 0.0925,
+            "acc": 0.8934,
+            "f1": 0.1703,
+            "nll": 0.2952,
+            "auroc": 0.7475
+          }
+        }
+      },
+      "D=5": {
+        "rma_default": {
+          "phase1": {
+            "n": 1600,
+            "pos_rate": 0.0869,
+            "acc": 0.9294,
+            "f1": 0.5066,
+            "nll": 0.1789,
+            "auroc": 0.9127
+          },
+          "phase2": {
+            "n": 3200,
+            "pos_rate": 0.0925,
+            "acc": 0.9056,
+            "f1": 0.0904,
+            "nll": 0.2714,
+            "auroc": 0.7476
+          }
+        },
+        "rma_delayed_envelope": {
+          "phase1": {
+            "n": 1600,
+            "pos_rate": 0.0869,
+            "acc": 0.9313,
+            "f1": 0.5299,
+            "nll": 0.18,
+            "auroc": 0.9144
+          },
+          "phase2": {
+            "n": 3200,
+            "pos_rate": 0.0925,
+            "acc": 0.905,
+            "f1": 0.0898,
+            "nll": 0.2727,
+            "auroc": 0.7442
+          }
+        },
+        "online_lora_2e4": {
+          "phase1": {
+            "n": 1600,
+            "pos_rate": 0.0869,
+            "acc": 0.9313,
+            "f1": 0.5703,
+            "nll": 0.1867,
+            "auroc": 0.9181
+          },
+          "phase2": {
+            "n": 3200,
+            "pos_rate": 0.0925,
+            "acc": 0.8922,
+            "f1": 0.1565,
+            "nll": 0.3039,
+            "auroc": 0.7359
+          }
+        }
+      },
+      "D=20": {
+        "rma_default": {
+          "phase1": {
+            "n": 1600,
+            "pos_rate": 0.0869,
+            "acc": 0.9313,
+            "f1": 0.5217,
+            "nll": 0.1811,
+            "auroc": 0.9085
+          },
+          "phase2": {
+            "n": 3200,
+            "pos_rate": 0.0925,
+            "acc": 0.8988,
+            "f1": 0.095,
+            "nll": 0.2853,
+            "auroc": 0.7208
+          }
+        },
+        "rma_delayed_envelope": {
+          "phase1": {
+            "n": 1600,
+            "pos_rate": 0.0869,
+            "acc": 0.93,
+            "f1": 0.5254,
+            "nll": 0.1836,
+            "auroc": 0.9121
+          },
+          "phase2": {
+            "n": 3200,
+            "pos_rate": 0.0925,
+            "acc": 0.8981,
+            "f1": 0.0944,
+            "nll": 0.2905,
+            "auroc": 0.7127
+          }
+        },
+        "online_lora_2e4": {
+          "phase1": {
+            "n": 1600,
+            "pos_rate": 0.0869,
+            "acc": 0.9287,
+            "f1": 0.544,
+            "nll": 0.1886,
+            "auroc": 0.9174
+          },
+          "phase2": {
+            "n": 3200,
+            "pos_rate": 0.0925,
+            "acc": 0.8853,
+            "f1": 0.1365,
+            "nll": 0.3365,
+            "auroc": 0.7003
+          }
+        }
+      }
+    }
+  },
+  "fintwit_finbert": {
+    "frozen_base": {
+      "n": 4000,
+      "acc": 0.7238,
+      "macro_f1": 0.6699,
+      "nll": 0.6929
+    },
+    "delays": {
+      "D=0": {
+        "rma_default": {
+          "n": 4000,
+          "acc": 0.7985,
+          "macro_f1": 0.7292,
+          "nll": 0.521
+        },
+        "rma_delayed_envelope": {
+          "n": 4000,
+          "acc": 0.7967,
+          "macro_f1": 0.7277,
+          "nll": 0.5223
+        },
+        "online_lora_2e4": {
+          "n": 4000,
+          "acc": 0.7802,
+          "macro_f1": 0.7141,
+          "nll": 0.5619
+        }
+      },
+      "D=5": {
+        "rma_default": {
+          "n": 4000,
+          "acc": 0.794,
+          "macro_f1": 0.7235,
+          "nll": 0.5273
+        },
+        "rma_delayed_envelope": {
+          "n": 4000,
+          "acc": 0.7927,
+          "macro_f1": 0.7246,
+          "nll": 0.5294
+        },
+        "online_lora_2e4": {
+          "n": 4000,
+          "acc": 0.775,
+          "macro_f1": 0.7076,
+          "nll": 0.568
+        }
+      },
+      "D=20": {
+        "rma_default": {
+          "n": 4000,
+          "acc": 0.7825,
+          "macro_f1": 0.7113,
+          "nll": 0.5444
+        },
+        "rma_delayed_envelope": {
+          "n": 4000,
+          "acc": 0.7765,
+          "macro_f1": 0.7093,
+          "nll": 0.5516
+        },
+        "online_lora_2e4": {
+          "n": 4000,
+          "acc": 0.7655,
+          "macro_f1": 0.6992,
+          "nll": 0.5878
+        }
+      }
+    }
+  }
+}
