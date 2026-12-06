@@ -1,0 +1,95 @@
+{
+  "source_log": "benchmarks/universal_llm/qwen_colab_stdout.txt (Colab Tesla T4, fp16, run-6465f6)",
+  "device": "Tesla T4 (fp16)",
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "n_stream": 1600,
+  "n_retention_auditor": 969,
+  "batch_size": 16,
+  "frozen_backbone_fwd_ms_per_batch": 174.3,
+  "frozen_backbone_peak_vram_mb": 3108.7,
+  "geometry_invariants": {
+    "last_token": {
+      "dim": 1536,
+      "eff_rank_pr": 11.32,
+      "eff_rank_entropy": 38.22,
+      "r2_phi_given_m0": 0.3515,
+      "cos_mean": 0.8997,
+      "cos_p50_nn": 0.977
+    },
+    "mean_pool": {
+      "dim": 1536,
+      "eff_rank_pr": 4.93,
+      "eff_rank_entropy": 20.11,
+      "r2_phi_given_m0": 0.0449,
+      "cos_mean": 0.9679,
+      "cos_p50_nn": 0.994
+    }
+  },
+  "methods": {
+    "frozen_base": {
+      "stream": {"n": 1600, "acc": 0.6038, "macro_f1": 0.607, "nll": 1.5407},
+      "auditor_retention": {"n": 969, "acc": 0.6997, "macro_f1": 0.7191, "nll": 0.8821},
+      "total_ms_per_batch": 174.3,
+      "peak_vram_mb": 3108.7
+    },
+    "global_recal_only": {
+      "stream": {"n": 1600, "acc": 0.7119, "macro_f1": 0.6288, "nll": 0.6165},
+      "auditor_retention": {"n": 969, "acc": 0.676, "macro_f1": 0.5109, "nll": 0.6143},
+      "peak_vram_mb": 3108.7
+    },
+    "rma_last_token": {
+      "stream": {"n": 1600, "acc": 0.8131, "macro_f1": 0.7809, "nll": 0.4617},
+      "auditor_retention": {"n": 969, "acc": 0.7946, "macro_f1": 0.7691, "nll": 0.5024},
+      "peak_vram_mb": 3108.7
+    },
+    "rma_mean_pool": {
+      "stream": {"n": 1600, "acc": 0.7738, "macro_f1": 0.708, "nll": 0.5299},
+      "auditor_retention": {"n": 969, "acc": 0.7503, "macro_f1": 0.7063, "nll": 0.5395},
+      "peak_vram_mb": 3108.7
+    },
+    "knn_lm_best": {
+      "config": "last_a=0.7_t=0.05",
+      "stream": {"n": 1600, "acc": 0.7706, "macro_f1": 0.7487, "nll": 0.5274},
+      "auditor_retention": {"n": 969, "acc": 0.7688, "macro_f1": 0.7624, "nll": 0.4642},
+      "peak_vram_mb": 3108.7
+    },
+    "online_head_best": {
+      "config": "lr=0.0005",
+      "stream": {"n": 1600, "acc": 0.8087, "macro_f1": 0.769, "nll": 0.5359},
+      "auditor_retention": {"n": 969, "acc": 0.7926, "macro_f1": 0.7651, "nll": 0.5685},
+      "peak_vram_mb": 3108.7
+    },
+    "online_lora_best": {
+      "config": "lr=0.0005",
+      "stream": {"n": 1600, "acc": 0.8244, "macro_f1": 0.781, "nll": 0.4417},
+      "auditor_retention": {"n": 969, "acc": 0.7853, "macro_f1": 0.7457, "nll": 0.5202},
+      "update_ms_per_batch": 472.798,
+      "total_ms_per_batch": 682.588,
+      "peak_vram_mb": 7027.0
+    }
+  },
+  "online_lora_sweep": {
+    "lr=5e-05": {
+      "stream": {"n": 1600, "acc": 0.735, "macro_f1": 0.6746, "nll": 0.6534},
+      "auditor_retention": {"n": 969, "acc": 0.7781, "macro_f1": 0.7472, "nll": 0.4861},
+      "update_ms_per_batch": 426.65,
+      "total_ms_per_batch": 613.214,
+      "peak_vram_mb": 7027.0
+    },
+    "lr=0.0002": {
+      "stream": {"n": 1600, "acc": 0.795, "macro_f1": 0.7395, "nll": 0.5157},
+      "auditor_retention": {"n": 969, "acc": 0.7884, "macro_f1": 0.7557, "nll": 0.5048},
+      "update_ms_per_batch": 470.822,
+      "total_ms_per_batch": 680.376,
+      "peak_vram_mb": 7027.0
+    },
+    "lr=0.0005": {
+      "stream": {"n": 1600, "acc": 0.8244, "macro_f1": 0.781, "nll": 0.4417},
+      "auditor_retention": {"n": 969, "acc": 0.7853, "macro_f1": 0.7457, "nll": 0.5202},
+      "update_ms_per_batch": 472.798,
+      "total_ms_per_batch": 682.588,
+      "peak_vram_mb": 7027.0
+    }
+  },
+  "note_2400_run": "Earlier 2400-row run on Colab T4 (run-ec4ffd) also verified rma_last_token FinTwit Acc=0.8150, F1=0.7826, NLL=0.4523 (AudRet 0.7988/0.7739/0.4838) and Qwen LoRA lr=1e-5 Acc=0.7092, NLL=0.8807, lr=5e-5 Acc=0.7583, NLL=0.5846."
+}

@@ -1,0 +1,400 @@
+{
+  "electricity": {
+    "200": {
+      "task": "binary",
+      "n_init": 200,
+      "n_stream": 6000,
+      "methods": {
+        "Frozen TabPFN-v2": {
+          "logloss": 0.63612,
+          "acc": 0.69583,
+          "auc": 0.87796
+        },
+        "TabPFN-v2 + U-RMA (Raw/Euclid)": {
+          "logloss": 0.43246,
+          "acc": 0.80433,
+          "auc": 0.87766
+        },
+        "TabPFN-v2 + U-RMA (RelWt-Raw/Euc)": {
+          "logloss": 0.43456,
+          "acc": 0.80367,
+          "auc": 0.87701
+        },
+        "Sliding TabPFN-v2 (W=1000)": {
+          "logloss": 0.41687,
+          "acc": 0.79533,
+          "auc": 0.88832
+        },
+        "Frozen LGBM": {
+          "logloss": 0.89553,
+          "acc": 0.754,
+          "auc": 0.87826
+        },
+        "LGBM + Leaf-RMA (v0.4)": {
+          "logloss": 0.40279,
+          "acc": 0.8205,
+          "auc": 0.89954
+        }
+      }
+    },
+    "500": {
+      "task": "binary",
+      "n_init": 500,
+      "n_stream": 6000,
+      "methods": {
+        "Frozen TabPFN-v2": {
+          "logloss": 0.46842,
+          "acc": 0.80433,
+          "auc": 0.90425
+        },
+        "TabPFN-v2 + U-RMA (Raw/Euclid)": {
+          "logloss": 0.40583,
+          "acc": 0.821,
+          "auc": 0.89574
+        },
+        "TabPFN-v2 + U-RMA (RelWt-Raw/Euc)": {
+          "logloss": 0.40616,
+          "acc": 0.821,
+          "auc": 0.8952
+        },
+        "Sliding TabPFN-v2 (W=1000)": {
+          "logloss": 0.42156,
+          "acc": 0.79067,
+          "auc": 0.88551
+        },
+        "Frozen LGBM": {
+          "logloss": 0.6626,
+          "acc": 0.573,
+          "auc": 0.82641
+        },
+        "LGBM + Leaf-RMA (v0.4)": {
+          "logloss": 0.43379,
+          "acc": 0.79783,
+          "auc": 0.879
+        }
+      }
+    },
+    "2000": {
+      "task": "binary",
+      "n_init": 2000,
+      "n_stream": 6000,
+      "methods": {
+        "Frozen TabPFN-v2": {
+          "logloss": 0.51639,
+          "acc": 0.68767,
+          "auc": 0.91865
+        },
+        "TabPFN-v2 + U-RMA (Raw/Euclid)": {
+          "logloss": 0.3905,
+          "acc": 0.82617,
+          "auc": 0.90304
+        },
+        "TabPFN-v2 + U-RMA (RelWt-Raw/Euc)": {
+          "logloss": 0.39358,
+          "acc": 0.82467,
+          "auc": 0.90178
+        },
+        "Sliding TabPFN-v2 (W=1000)": {
+          "logloss": 0.41754,
+          "acc": 0.795,
+          "auc": 0.88785
+        },
+        "Frozen LGBM": {
+          "logloss": 0.58482,
+          "acc": 0.65867,
+          "auc": 0.88503
+        },
+        "LGBM + Leaf-RMA (v0.4)": {
+          "logloss": 0.40829,
+          "acc": 0.81667,
+          "auc": 0.89206
+        }
+      }
+    }
+  },
+  "bank_marketing": {
+    "200": {
+      "task": "binary",
+      "n_init": 200,
+      "n_stream": 6000,
+      "methods": {
+        "Frozen TabPFN-v2": {
+          "logloss": 0.09281,
+          "acc": 0.96017,
+          "auc": 0.94932
+        },
+        "TabPFN-v2 + U-RMA (Raw/Euclid)": {
+          "logloss": 0.09399,
+          "acc": 0.96233,
+          "auc": 0.9454
+        },
+        "TabPFN-v2 + U-RMA (RelWt-Raw/Euc)": {
+          "logloss": 0.09387,
+          "acc": 0.963,
+          "auc": 0.94514
+        },
+        "Sliding TabPFN-v2 (W=1000)": {
+          "logloss": 0.07999,
+          "acc": 0.96533,
+          "auc": 0.95994
+        },
+        "Frozen LGBM": {
+          "logloss": 0.11188,
+          "acc": 0.96333,
+          "auc": 0.94268
+        },
+        "LGBM + Leaf-RMA (v0.4)": {
+          "logloss": 0.09218,
+          "acc": 0.96333,
+          "auc": 0.94865
+        }
+      }
+    },
+    "500": {
+      "task": "binary",
+      "n_init": 500,
+      "n_stream": 6000,
+      "methods": {
+        "Frozen TabPFN-v2": {
+          "logloss": 0.1012,
+          "acc": 0.96333,
+          "auc": 0.94636
+        },
+        "TabPFN-v2 + U-RMA (Raw/Euclid)": {
+          "logloss": 0.09263,
+          "acc": 0.9625,
+          "auc": 0.94767
+        },
+        "TabPFN-v2 + U-RMA (RelWt-Raw/Euc)": {
+          "logloss": 0.09283,
+          "acc": 0.963,
+          "auc": 0.94715
+        },
+        "Sliding TabPFN-v2 (W=1000)": {
+          "logloss": 0.08227,
+          "acc": 0.965,
+          "auc": 0.95788
+        },
+        "Frozen LGBM": {
+          "logloss": 0.10283,
+          "acc": 0.96333,
+          "auc": 0.916
+        },
+        "LGBM + Leaf-RMA (v0.4)": {
+          "logloss": 0.09368,
+          "acc": 0.9635,
+          "auc": 0.93283
+        }
+      }
+    },
+    "2000": {
+      "task": "binary",
+      "n_init": 2000,
+      "n_stream": 6000,
+      "methods": {
+        "Frozen TabPFN-v2": {
+          "logloss": 0.07883,
+          "acc": 0.964,
+          "auc": 0.96315
+        },
+        "TabPFN-v2 + U-RMA (Raw/Euclid)": {
+          "logloss": 0.07993,
+          "acc": 0.966,
+          "auc": 0.9612
+        },
+        "TabPFN-v2 + U-RMA (RelWt-Raw/Euc)": {
+          "logloss": 0.08026,
+          "acc": 0.9665,
+          "auc": 0.96082
+        },
+        "Sliding TabPFN-v2 (W=1000)": {
+          "logloss": 0.0813,
+          "acc": 0.96483,
+          "auc": 0.95906
+        },
+        "Frozen LGBM": {
+          "logloss": 0.08811,
+          "acc": 0.96333,
+          "auc": 0.94953
+        },
+        "LGBM + Leaf-RMA (v0.4)": {
+          "logloss": 0.08348,
+          "acc": 0.96467,
+          "auc": 0.95087
+        }
+      }
+    }
+  },
+  "bike_sharing_demand": {
+    "200": {
+      "task": "regression",
+      "n_init": 200,
+      "n_stream": 6000,
+      "methods": {
+        "Frozen TabPFN-v2": {
+          "rmse": 107.03791
+        },
+        "TabPFN-v2 + U-RMA (Raw/Euclid)": {
+          "rmse": 71.07688
+        },
+        "TabPFN-v2 + U-RMA (RelWt-Raw/Euc)": {
+          "rmse": 69.80901
+        },
+        "Sliding TabPFN-v2 (W=1000)": {
+          "rmse": 48.2973
+        },
+        "Frozen LGBM": {
+          "rmse": 111.75041
+        },
+        "LGBM + Leaf-RMA (v0.4)": {
+          "rmse": 66.01949
+        }
+      }
+    },
+    "500": {
+      "task": "regression",
+      "n_init": 500,
+      "n_stream": 6000,
+      "methods": {
+        "Frozen TabPFN-v2": {
+          "rmse": 73.36124
+        },
+        "TabPFN-v2 + U-RMA (Raw/Euclid)": {
+          "rmse": 52.68722
+        },
+        "TabPFN-v2 + U-RMA (RelWt-Raw/Euc)": {
+          "rmse": 52.67354
+        },
+        "Sliding TabPFN-v2 (W=1000)": {
+          "rmse": 47.00742
+        },
+        "Frozen LGBM": {
+          "rmse": 96.39239
+        },
+        "LGBM + Leaf-RMA (v0.4)": {
+          "rmse": 56.85448
+        }
+      }
+    },
+    "2000": {
+      "task": "regression",
+      "n_init": 2000,
+      "n_stream": 6000,
+      "methods": {
+        "Frozen TabPFN-v2": {
+          "rmse": 88.09604
+        },
+        "TabPFN-v2 + U-RMA (Raw/Euclid)": {
+          "rmse": 58.88027
+        },
+        "TabPFN-v2 + U-RMA (RelWt-Raw/Euc)": {
+          "rmse": 59.03623
+        },
+        "Sliding TabPFN-v2 (W=1000)": {
+          "rmse": 46.94474
+        },
+        "Frozen LGBM": {
+          "rmse": 102.01311
+        },
+        "LGBM + Leaf-RMA (v0.4)": {
+          "rmse": 52.20317
+        }
+      }
+    }
+  },
+  "us_equities_vol_panel": {
+    "200": {
+      "task": "regression",
+      "n_init": 200,
+      "n_stream": 6000,
+      "methods": {
+        "Frozen TabPFN-v2": {
+          "rmse": 0.67742,
+          "qlike": 2.5244
+        },
+        "TabPFN-v2 + U-RMA (Raw/Euclid)": {
+          "rmse": 0.58185,
+          "qlike": 1.43992
+        },
+        "TabPFN-v2 + U-RMA (RelWt-Raw/Euc)": {
+          "rmse": 0.58504,
+          "qlike": 1.45979
+        },
+        "Sliding TabPFN-v2 (W=1000)": {
+          "rmse": 0.61836,
+          "qlike": 1.32516
+        },
+        "Frozen LGBM": {
+          "rmse": 0.58995,
+          "qlike": 1.52099
+        },
+        "LGBM + Leaf-RMA (v0.4)": {
+          "rmse": 0.55455,
+          "qlike": 1.16779
+        }
+      }
+    },
+    "500": {
+      "task": "regression",
+      "n_init": 500,
+      "n_stream": 6000,
+      "methods": {
+        "Frozen TabPFN-v2": {
+          "rmse": 0.7286,
+          "qlike": 2.80386
+        },
+        "TabPFN-v2 + U-RMA (Raw/Euclid)": {
+          "rmse": 0.62073,
+          "qlike": 1.65937
+        },
+        "TabPFN-v2 + U-RMA (RelWt-Raw/Euc)": {
+          "rmse": 0.61663,
+          "qlike": 1.64231
+        },
+        "Sliding TabPFN-v2 (W=1000)": {
+          "rmse": 0.61521,
+          "qlike": 1.27784
+        },
+        "Frozen LGBM": {
+          "rmse": 0.61127,
+          "qlike": 1.54142
+        },
+        "LGBM + Leaf-RMA (v0.4)": {
+          "rmse": 0.53846,
+          "qlike": 0.98666
+        }
+      }
+    },
+    "2000": {
+      "task": "regression",
+      "n_init": 2000,
+      "n_stream": 6000,
+      "methods": {
+        "Frozen TabPFN-v2": {
+          "rmse": 0.61844,
+          "qlike": 1.45278
+        },
+        "TabPFN-v2 + U-RMA (Raw/Euclid)": {
+          "rmse": 0.57922,
+          "qlike": 1.20524
+        },
+        "TabPFN-v2 + U-RMA (RelWt-Raw/Euc)": {
+          "rmse": 0.57929,
+          "qlike": 1.22026
+        },
+        "Sliding TabPFN-v2 (W=1000)": {
+          "rmse": 0.62076,
+          "qlike": 1.26075
+        },
+        "Frozen LGBM": {
+          "rmse": 0.58921,
+          "qlike": 1.3156
+        },
+        "LGBM + Leaf-RMA (v0.4)": {
+          "rmse": 0.54646,
+          "qlike": 1.0355
+        }
+      }
+    }
+  }
+}

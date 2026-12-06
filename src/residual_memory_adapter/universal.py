@@ -217,9 +217,10 @@ def exact_multiclass_irls_step(
             exp_z = np.exp(np.clip(z, -60.0, 0.0))
             p = exp_z / np.sum(exp_z, axis=-1, keepdims=True)  # (m, k, C)
 
-            # Weighted expected probabilities & diagonal Fisher info
-            Wp = np.einsum("qk,qkc->qc", Wb, p)
-            Wh = np.einsum("qk,qkc->qc", Wb, np.maximum(p * (1.0 - p), 1e-4))
+            # Weighted expected probabilities & diagonal Fisher info via BLAS matmul
+            Wb_3d = Wb[:, None, :]
+            Wp = np.matmul(Wb_3d, p)[:, 0, :]
+            Wh = np.matmul(Wb_3d, np.maximum(p * (1.0 - p), 1e-4))[:, 0, :]
 
             sv = np.sqrt(1.0 + (r * r) * inv_t2)
             g_prior = lam * r / sv
@@ -244,10 +245,12 @@ def _fit_global_recal_multiclass(
     init_b: np.ndarray | None = None,
     l2_a: float = 1e-2,
     l2_b: float = 1e-2,
+    fit_bias: bool = True,
+    max_iter: int = 80,
 ) -> tuple[float, np.ndarray]:
-    """Recency-weighted online temperature + class-bias recalibration ``a * m0 + b``."""
+    """Recency-weighted online temperature (+ optional class-bias) recalibration ``a * m0 + b``."""
     C = int(n_classes)
-    if init_b is None:
+    if not fit_bias or init_b is None:
         b = np.zeros(C, dtype=np.float64)
     else:
         b = np.asarray(init_b, dtype=np.float64).copy()
@@ -257,21 +260,51 @@ def _fit_global_recal_multiclass(
     decay = math.log(2.0) / max(half_life, 1.0)
     t_now = float(np.max(t))
     w = np.exp(-decay * np.maximum(t_now - t, 0.0)).astype(np.float64)
+    w_max = float(np.max(w))
+    if w_max <= 1e-15:
+        return 1.0, np.zeros(C, dtype=np.float64)
+
+    # Restrict softmax passes to active recency support (saves 4x-10x work on long buffers)
+    active = w >= (1e-6 * w_max)
+    if int(np.sum(active)) >= 20:
+        w = w[active]
+        m0_a = m0[active]
+        y_int = np.asarray(y[active], dtype=np.int64)
+    else:
+        m0_a = m0
+        y_int = np.asarray(y, dtype=np.int64)
+
     w_sum = float(w.sum())
     if w_sum <= 1e-12:
         return 1.0, np.zeros(C, dtype=np.float64)
     w /= w_sum
 
-    y_int = np.asarray(y, dtype=np.int64)
     a = float(init_a)
+    m0_true = m0_a[np.arange(len(y_int)), y_int]
 
-    # Precompute weighted empirical label frequencies and weighted true-class logit
+    if not fit_bias:
+        # Fast 1D temperature scaling only (avoids overfitting & O(W*C) cost when C > 20)
+        for _ in range(min(max_iter, 25)):
+            p = _softmax(a * m0_a)
+            Em = np.sum(p * m0_a, axis=1)
+            Em2 = np.sum(p * (m0_a * m0_a), axis=1)
+            var_m = np.maximum(Em2 - Em * Em, 1e-6)
+            ga = float(np.sum(w * (Em - m0_true))) + l2_a * (a - 1.0)
+            ha = float(np.sum(w * var_m)) + l2_a + 1e-5
+            da = float(np.clip(ga / ha, -0.5, 0.5))
+            a_new = float(np.clip(a - da, 0.1, 4.0))
+            if abs(a_new - a) < 1e-11:
+                a = a_new
+                break
+            a = a_new
+        return a, np.zeros(C, dtype=np.float64)
+
+    # Precompute weighted empirical label frequencies
     wy = np.zeros(C, dtype=np.float64)
     np.add.at(wy, y_int, w)
-    m0_true = m0[np.arange(len(y_int)), y_int]
 
-    for _ in range(20):
-        z = a * m0 + b[None, :]
+    for _ in range(max_iter):
+        z = a * m0_a + b[None, :]
         p = _softmax(z)
 
         # 1) Diagonal Newton step on class bias b
@@ -280,21 +313,25 @@ def _fit_global_recal_multiclass(
         gb = (wp - wy) + l2_b * b
         hb = wh + l2_b + 1e-5
         db = np.clip(gb / hb, -1.5, 1.5)
-        b = np.clip(b - db, -6.0, 6.0)
-        b -= float(np.mean(b))
+        b_new = np.clip(b - db, -6.0, 6.0)
+        b_new -= float(np.mean(b_new))
+        diff_b = float(np.max(np.abs(b_new - b)))
+        b = b_new
 
         # 2) Scalar Newton step on temperature scale a
-        z = a * m0 + b[None, :]
+        z = a * m0_a + b[None, :]
         p = _softmax(z)
-        Em = np.sum(p * m0, axis=1)
-        Em2 = np.sum(p * (m0 * m0), axis=1)
+        Em = np.sum(p * m0_a, axis=1)
+        Em2 = np.sum(p * (m0_a * m0_a), axis=1)
         var_m = np.maximum(Em2 - Em * Em, 1e-6)
         ga = float(np.sum(w * (Em - m0_true))) + l2_a * (a - 1.0)
         ha = float(np.sum(w * var_m)) + l2_a + 1e-5
         da = float(np.clip(ga / ha, -0.5, 0.5))
-        a = float(np.clip(a - da, 0.1, 4.0))
+        a_new = float(np.clip(a - da, 0.1, 4.0))
+        diff_a = abs(a_new - a)
+        a = a_new
 
-        if abs(da) + float(np.max(np.abs(db))) < 1e-9:
+        if diff_a + diff_b < 1e-11:
             break
 
     return a, b
@@ -332,6 +369,14 @@ class RepresentationAdapter:
     ood_cosine_floor : float, default=0.20
         For ``metric="cosine"``, queries whose maximum neighbor cosine similarity falls
         below this floor have local residuals smoothly damped toward zero.
+    max_global_bias_classes : int, default=20
+        For ``task="multiclass"``, fit full per-class global biases when
+        ``n_classes <= max_global_bias_classes`` and fast 1D temperature scaling only
+        when ``n_classes > max_global_bias_classes`` (prevents high-C overfitting and
+        eliminates O(W*C) update bottlenecks).
+    enable_lag_tempering : bool, default=True
+        MacKay Bayesian predictive drift-diffusion tempering when labels lag queries
+        (exact no-op when ``dt_stale == 0`` or the stream is stationary).
     experts : tuple of UniversalExpertSpec, optional
         Custom multi-horizon expert bank; defaults to ``UNIVERSAL_DEFAULT_EXPERTS``.
     """
@@ -349,6 +394,8 @@ class RepresentationAdapter:
         fixed_share_rate: float = 1e-4,
         min_mem_size: int = 16,
         ood_cosine_floor: float = 0.20,
+        max_global_bias_classes: int = 20,
+        enable_lag_tempering: bool = True,
         experts: tuple[UniversalExpertSpec, ...] | None = None,
     ):
         if task not in ("binary", "multiclass", "regression"):
@@ -369,6 +416,8 @@ class RepresentationAdapter:
         self.fixed_share_rate = float(fixed_share_rate)
         self.min_mem_size = int(min_mem_size)
         self.ood_cosine_floor = float(ood_cosine_floor)
+        self.max_global_bias_classes = int(max_global_bias_classes)
+        self.enable_lag_tempering = bool(enable_lag_tempering)
         self.experts = experts if experts is not None else UNIVERSAL_DEFAULT_EXPERTS
         self.enabled = True
 
@@ -379,12 +428,14 @@ class RepresentationAdapter:
         self._m0: np.ndarray | None = None
         self._t: np.ndarray | None = None
         self._ids: np.ndarray | None = None
+        self._batch_ids: np.ndarray | None = None
         self._alive: np.ndarray | None = None
         self._meta_scores: np.ndarray | None = None  # per-row prequential expert scores for exact unlearning
         self._meta_valid: np.ndarray | None = None
         self._count = 0
         self._next_t = 0.0
         self._next_id = 0
+        self._next_batch_id = 0
 
         # Euclidean running standardization (fit lazily on first batch if metric == "euclidean")
         self._euclid_med: np.ndarray | None = None
@@ -394,6 +445,7 @@ class RepresentationAdapter:
         self._global_hls = sorted({e.global_hl for e in self.experts if e.global_hl > 0.0})
         self.global_params_: dict[float, Any] = {}
         self._init_global_params()
+        self._drift_var_ema = 0.0
 
         # Meta-weights initialized with slight prior preference for frozen base (expert 0)
         self.expert_weights_ = self._initial_expert_weights()
@@ -438,6 +490,7 @@ class RepresentationAdapter:
                 self._m0 = np.empty(cap, dtype=np.float64)
             self._t = np.empty(cap, dtype=np.float64)
             self._ids = np.empty(cap, dtype=np.int64)
+            self._batch_ids = np.empty(cap, dtype=np.int64)
             self._alive = np.zeros(cap, dtype=bool)
             self._meta_scores = np.zeros((cap, n_exp), dtype=np.float64)
             self._meta_valid = np.zeros(cap, dtype=bool)
@@ -525,6 +578,7 @@ class RepresentationAdapter:
         view = self._active_view()
         if view is None:
             self._init_global_params()
+            self._drift_var_ema = 0.0
             return
         _, y_ref, m0_ref, t_ref = view
         for hl in self._global_hls:
@@ -533,17 +587,44 @@ class RepresentationAdapter:
                 self.global_params_[hl] = _fit_global_recal_binary(m0_ref, y_ref, t_ref, hl, init_ab)
             elif self.task == "multiclass":
                 assert self.n_classes is not None
+                fit_bias = self.n_classes <= self.max_global_bias_classes
                 if reset_init:
                     ia, ib = 1.0, np.zeros(self.n_classes, dtype=np.float64)
                 else:
                     ia, ib = self.global_params_[hl]
                 self.global_params_[hl] = _fit_global_recal_multiclass(
-                    m0_ref, y_ref, t_ref, hl, self.n_classes, init_a=ia, init_b=ib
+                    m0_ref,
+                    y_ref,
+                    t_ref,
+                    hl,
+                    self.n_classes,
+                    init_a=ia,
+                    init_b=ib,
+                    fit_bias=fit_bias,
+                    max_iter=80,
                 )
             else:
                 self.global_params_[hl] = _fit_global_recal_regression(m0_ref, y_ref, t_ref, hl)
 
-    def _compute_row_meta_scores(self, expert_preds: np.ndarray, y: np.ndarray) -> np.ndarray:
+        # Causal drift-rate variance EMA between fastest & medium global recalibrators
+        if len(self._global_hls) >= 2:
+            if self.task == "binary":
+                af, bf = self.global_params_[self._global_hls[0]]
+                am, bm = self.global_params_[self._global_hls[1]]
+                dv2 = float((bf - bm) ** 2 + 0.5 * (af - am) ** 2)
+                self._drift_var_ema = 0.9 * self._drift_var_ema + 0.1 * dv2
+            elif self.task == "multiclass":
+                af, bf = self.global_params_[self._global_hls[0]]
+                am, bm = self.global_params_[self._global_hls[1]]
+                dv2 = float(np.mean((bf - bm) ** 2) + 0.5 * (af - am) ** 2)
+                self._drift_var_ema = 0.9 * self._drift_var_ema + 0.1 * dv2
+
+    def _compute_row_meta_scores(
+        self,
+        expert_preds: np.ndarray,
+        y: np.ndarray,
+        update_var_ema: bool = True,
+    ) -> np.ndarray:
         """Compute per-row per-expert score matrix of shape (m, n_exp) for SafeBayes updates."""
         n_exp = len(self.experts)
         m = len(y)
@@ -558,11 +639,12 @@ class RepresentationAdapter:
             return (self.meta_eta * np.log(p_true)).T  # (m, n_exp)
         # regression
         sq_err = (expert_preds - y[None, :]) ** 2  # (n_exp, m)
-        batch_mse0 = float(np.mean(sq_err[0]))
-        if self.n_updates_ == 0:
-            self._reg_var_ema = max(batch_mse0, 1e-6)
-        else:
-            self._reg_var_ema = 0.9 * self._reg_var_ema + 0.1 * max(batch_mse0, 1e-6)
+        if update_var_ema:
+            batch_mse0 = float(np.mean(sq_err[0]))
+            if self.n_updates_ == 0:
+                self._reg_var_ema = max(batch_mse0, 1e-6)
+            else:
+                self._reg_var_ema = 0.9 * self._reg_var_ema + 0.1 * max(batch_mse0, 1e-6)
         eta = (0.5 * self.meta_eta) / max(self._reg_var_ema, 1e-6)
         return (-eta * sq_err).T  # (m, n_exp)
 
@@ -615,6 +697,7 @@ class RepresentationAdapter:
         m0: np.ndarray,
         t: np.ndarray,
         sample_ids: np.ndarray,
+        batch_id: int,
         meta_scores: np.ndarray | None,
     ) -> None:
         assert (
@@ -623,6 +706,7 @@ class RepresentationAdapter:
             and self._m0 is not None
             and self._t is not None
             and self._ids is not None
+            and self._batch_ids is not None
             and self._alive is not None
             and self._meta_scores is not None
             and self._meta_valid is not None
@@ -640,6 +724,7 @@ class RepresentationAdapter:
             self._m0[:] = m0[s:]
             self._t[:] = t[s:]
             self._ids[:] = sample_ids[s:]
+            self._batch_ids[:] = batch_id
             self._alive[:] = True
             if has_scores:
                 assert meta_scores is not None
@@ -662,6 +747,7 @@ class RepresentationAdapter:
                 self._m0[:keep_old] = self._m0[idx_alive]
                 self._t[:keep_old] = self._t[idx_alive]
                 self._ids[:keep_old] = self._ids[idx_alive]
+                self._batch_ids[:keep_old] = self._batch_ids[idx_alive]
                 self._meta_scores[:keep_old] = self._meta_scores[idx_alive]
                 self._meta_valid[:keep_old] = self._meta_valid[idx_alive]
                 self._alive[:keep_old] = True
@@ -675,6 +761,7 @@ class RepresentationAdapter:
         self._m0[c : c + m] = m0
         self._t[c : c + m] = t
         self._ids[c : c + m] = sample_ids
+        self._batch_ids[c : c + m] = batch_id
         self._alive[c : c + m] = True
         if has_scores:
             assert meta_scores is not None
@@ -685,24 +772,93 @@ class RepresentationAdapter:
             self._meta_valid[c : c + m] = False
         self._count = c + m
 
-    def evict(self, sample_ids: np.ndarray | list[int], replay_meta: bool = True) -> int:
+    def evict(
+        self,
+        sample_ids: np.ndarray | list[int],
+        replay_meta: bool = True,
+        exact_interleaved: bool = True,
+    ) -> int:
         """Exact O(W) selective unlearning of specific sample IDs.
 
         Removes all target rows from memory, refits global recalibrators from scratch
         on the surviving rows, and (when ``replay_meta=True``) replays SafeBayes
-        meta-weights strictly over surviving rows so evicted rows leave zero residual
-        state anywhere in the adapter.
+        meta-weights strictly over surviving rows. When ``exact_interleaved=True``,
+        any surviving batches scored *after* an evicted batch also have their causal
+        prequential ``_meta_scores`` recomputed against the clean surviving prefix so
+        delayed/interleaved unlearning matches a clean oracle bit-exactly.
         """
-        if self._alive is None or self._ids is None or self._count == 0:
+        if (
+            self._alive is None
+            or self._ids is None
+            or self._batch_ids is None
+            or self._phi is None
+            or self._y is None
+            or self._m0 is None
+            or self._t is None
+            or self._meta_scores is None
+            or self._meta_valid is None
+            or self._count == 0
+        ):
             return 0
+        c = self._count
         id_set = np.asarray(sample_ids, dtype=np.int64)
-        hit = self._alive[: self._count] & np.isin(self._ids[: self._count], id_set)
+        hit = self._alive[:c] & np.isin(self._ids[:c], id_set)
         n_removed = int(np.sum(hit))
-        if n_removed > 0:
-            self._alive[: self._count][hit] = False
-            self._refit_global_recals(reset_init=True)
-            if replay_meta:
-                self._replay_meta_weights_exact()
+        if n_removed == 0:
+            return 0
+
+        min_evict_batch = int(np.min(self._batch_ids[:c][hit]))
+        self._alive[:c][hit] = False
+
+        # Recompute post-eviction causal meta-scores for interleaved surviving batches
+        if replay_meta and exact_interleaved:
+            surv_after = self._alive[:c] & self._meta_valid[:c] & (self._batch_ids[:c] > min_evict_batch)
+            if np.any(surv_after):
+                full_alive = self._alive[:c].copy()
+                post_batches = np.unique(self._batch_ids[:c][surv_after])
+                # For regression, replay _reg_var_ema cleanly over surviving batches
+                if self.task == "regression":
+                    all_surv_batches = np.unique(self._batch_ids[:c][full_alive & self._meta_valid[:c]])
+                    self._reg_var_ema = 1.0
+                    first_b = True
+                    for b_id in all_surv_batches:
+                        b_idx = np.flatnonzero(full_alive & self._meta_valid[:c] & (self._batch_ids[:c] == b_id))
+                        if len(b_idx) == 0:
+                            continue
+                        mse0 = float(np.mean((self._m0[b_idx] - self._y[b_idx]) ** 2))
+                        if first_b:
+                            self._reg_var_ema = max(mse0, 1e-6)
+                            first_b = False
+                        else:
+                            self._reg_var_ema = 0.9 * self._reg_var_ema + 0.1 * max(mse0, 1e-6)
+                        if b_id in post_batches:
+                            self._alive[:c] = full_alive & (self._batch_ids[:c] < b_id)
+                            self._refit_global_recals(reset_init=True)
+                            exp_p, _ = self._evaluate_experts(
+                                self._phi[b_idx], self._m0[b_idx], self._t[b_idx]
+                            )
+                            self._meta_scores[b_idx] = self._compute_row_meta_scores(
+                                exp_p, self._y[b_idx], update_var_ema=False
+                            )
+                else:
+                    for b_id in post_batches:
+                        b_idx = np.flatnonzero(full_alive & self._meta_valid[:c] & (self._batch_ids[:c] == b_id))
+                        if len(b_idx) == 0:
+                            continue
+                        self._alive[:c] = full_alive & (self._batch_ids[:c] < b_id)
+                        self._refit_global_recals(reset_init=True)
+                        exp_p, _ = self._evaluate_experts(
+                            self._phi[b_idx], self._m0[b_idx], self._t[b_idx]
+                        )
+                        self._meta_scores[b_idx] = self._compute_row_meta_scores(
+                            exp_p, self._y[b_idx], update_var_ema=False
+                        )
+                self._alive[:c] = full_alive
+
+        self._drift_var_ema = 0.0
+        self._refit_global_recals(reset_init=True)
+        if replay_meta:
+            self._replay_meta_weights_exact()
         return n_removed
 
     def _evaluate_experts(
@@ -820,6 +976,23 @@ class RepresentationAdapter:
             return np.tensordot(self.expert_weights_, expert_preds, axes=([0], [0]))
         return np.asarray(self.expert_weights_ @ expert_preds, dtype=np.float64)
 
+    def _lag_temper_scale(self, dt_stale: float) -> float:
+        """MacKay Bayesian probit-logistic predictive tempering under delayed feedback.
+
+        Exact no-op (`1.0`) when feedback is instant (`dt_stale <= 0`) or stationary.
+        """
+        if (
+            not self.enable_lag_tempering
+            or self.task == "regression"
+            or dt_stale <= 0.0
+            or self._drift_var_ema <= 1e-8
+            or len(self._global_hls) < 2
+        ):
+            return 1.0
+        hl_gap = max(0.5 * (self._global_hls[1] - self._global_hls[0]), 1.0)
+        sig2_blind = self._drift_var_ema * (dt_stale / hl_gap)
+        return float(1.0 / math.sqrt(1.0 + (math.pi / 8.0) * sig2_blind))
+
     def predict_with_diagnostics(
         self,
         phi: np.ndarray,
@@ -855,6 +1028,14 @@ class RepresentationAdapter:
 
         expert_preds, diag = self._evaluate_experts(phi_t, m0_q, t_query)
         pred = self._combine_experts(expert_preds)
+        lag_scale = self._lag_temper_scale(diag["dt_stale"])
+        if lag_scale < 0.999999:
+            if self.task == "binary":
+                p_c = np.clip(pred, 1e-6, 1.0 - 1e-6)
+                pred = sigmoid(np.log(p_c / (1.0 - p_c)) * lag_scale)
+            elif self.task == "multiclass":
+                p_c = np.clip(pred, 1e-6, 1.0)
+                pred = _softmax(np.log(p_c) * lag_scale)
 
         return pred, {
             "enabled": True,
@@ -866,6 +1047,7 @@ class RepresentationAdapter:
             "dominant_expert": self.experts[int(np.argmax(self.expert_weights_))].name,
             "n_eff": diag["n_eff"],
             "dt_stale": diag["dt_stale"],
+            "lag_temper_scale": lag_scale,
             "top_neighbor_idx": diag["top_idx"],
             "top_neighbor_sim_or_d2": diag["top_sim_or_d2"],
             "t_query": t_query,
@@ -958,7 +1140,9 @@ class RepresentationAdapter:
             meta_scores = self._compute_row_meta_scores(exp_p, y_obs)
             self._apply_meta_scores(meta_scores)
 
-        self._compact_and_append(phi_t, y_obs, m0_obs, t_obs, ids, meta_scores)
+        batch_id = self._next_batch_id
+        self._next_batch_id += 1
+        self._compact_and_append(phi_t, y_obs, m0_obs, t_obs, ids, batch_id, meta_scores)
         self._refit_global_recals(reset_init=False)
         self.n_updates_ += m
         return ids

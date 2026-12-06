@@ -1,0 +1,40 @@
+Running on Tesla T4 dtype=torch.float16
+README.md:   0%|          | 0.00/1.39k [00:00<?, ?B/s]
+sent_train.csv:   0%|          | 0.00/859k [00:00<?, ?B/s]
+sent_valid.csv:   0%|          | 0.00/217k [00:00<?, ?B/s]
+Generating train split:   0%|          | 0/9543 [00:00<?, ? examples/s]
+Generating validation split:   0%|          | 0/2388 [00:00<?, ? examples/s]
+README.md:   0%|          | 0.00/3.71k [00:00<?, ?B/s]
+dataset_infos.json:   0%|          | 0.00/800 [00:00<?, ?B/s]
+data/train-00000-of-00001.parquet: reconstructing file:   0%|          |  0.00B
+/  327kB            
+data/train-00000-of-00001.parquet: downloading bytes:           |  0.00B       
+data/test-00000-of-00001.parquet: reconstructing file:   0%|          |  0.00B 
+/ 80.9kB            
+data/test-00000-of-00001.parquet: downloading bytes:           |  0.00B        
+Generating train split:   0%|          | 0/3877 [00:00<?, ? examples/s]
+Generating test split:   0%|          | 0/969 [00:00<?, ? examples/s]
+config.json:   0%|          | 0.00/660 [00:00<?, ?B/s]
+tokenizer_config.json:   0%|          | 0.00/7.30k [00:00<?, ?B/s]
+vocab.json:   0%|          | 0.00/2.78M [00:00<?, ?B/s]
+merges.txt:   0%|          | 0.00/1.67M [00:00<?, ?B/s]
+tokenizer.json:   0%|          | 0.00/7.03M [00:00<?, ?B/s]
+model.safetensors: reconstructing file:   0%|          |  0.00B / 3.09GB       
+model.safetensors: downloading bytes:           |  0.00B            
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]
+generation_config.json:   0%|          | 0.00/242 [00:00<?, ?B/s]
+Extracted Qwen2.5-1.5B: fwd=174.3 ms/b, VRAM=3108.7 MB
+Geometry last_token={'dim': 1536, 'eff_rank_pr': 11.32, 'eff_rank_entropy': 38.22, 'r2_phi_given_m0': 0.3515, 'cos_mean': 0.8997, 'cos_p50_nn': 0.977} | mean_pool={'dim': 1536, 'eff_rank_pr': 4.93, 'eff_rank_entropy': 20.11, 'r2_phi_given_m0': 0.0449, 'cos_mean': 0.9679, 'cos_p50_nn': 0.994}
+  frozen_base: FinTwit={'n': 1600, 'acc': 0.6038, 'macro_f1': 0.607, 'nll': 1.5407} | AudRet={'n': 969, 'acc': 0.6997, 'macro_f1': 0.7191, 'nll': 0.8821}
+  global_recal_only: FinTwit={'n': 1600, 'acc': 0.7119, 'macro_f1': 0.6288, 'nll': 0.6165} | AudRet={'n': 969, 'acc': 0.676, 'macro_f1': 0.5109, 'nll': 0.6143}
+  rma_last_token: FinTwit={'n': 1600, 'acc': 0.8131, 'macro_f1': 0.7809, 'nll': 0.4617} | AudRet={'n': 969, 'acc': 0.7946, 'macro_f1': 0.7691, 'nll': 0.5024}
+  rma_mean_pool: FinTwit={'n': 1600, 'acc': 0.7738, 'macro_f1': 0.708, 'nll': 0.5299} | AudRet={'n': 969, 'acc': 0.7503, 'macro_f1': 0.7063, 'nll': 0.5395}
+  knn_lm_best (last_a=0.7_t=0.05): FinTwit={'n': 1600, 'acc': 0.7706, 'macro_f1': 0.7487, 'nll': 0.5274} | AudRet={'n': 969, 'acc': 0.7688, 'macro_f1': 0.7624, 'nll': 0.4642}
+  online_head_best (lr=0.0005): FinTwit={'n': 1600, 'acc': 0.8087, 'macro_f1': 0.769, 'nll': 0.5359} | AudRet={'n': 969, 'acc': 0.7926, 'macro_f1': 0.7651, 'nll': 0.5685}
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]
+  Qwen LoRA lr=5e-05: FinTwit={'n': 1600, 'acc': 0.735, 'macro_f1': 0.6746, 'nll': 0.6534} | AudRet={'n': 969, 'acc': 0.7781, 'macro_f1': 0.7472, 'nll': 0.4861} | upd=426.65 tot=613.214 ms/b VRAM=7027 MB
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]
+  Qwen LoRA lr=0.0002: FinTwit={'n': 1600, 'acc': 0.795, 'macro_f1': 0.7395, 'nll': 0.5157} | AudRet={'n': 969, 'acc': 0.7884, 'macro_f1': 0.7557, 'nll': 0.5048} | upd=470.822 tot=680.376 ms/b VRAM=7027 MB
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]
+  Qwen LoRA lr=0.0005: FinTwit={'n': 1600, 'acc': 0.8244, 'macro_f1': 0.781, 'nll': 0.4417} | AudRet={'n': 969, 'acc': 0.7853, 'macro_f1': 0.7457, 'nll': 0.5202} | upd=472.798 tot=682.588 ms/b VRAM=7027 MB
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]

@@ -191,3 +191,74 @@ def test_multiclass_large_c_batching():
     r = exact_multiclass_irls_step(W, y_nb, m_nb, n_classes=C, n_iter=3)
     assert r.shape == (nq, C)
     assert np.all(np.isfinite(r))
+
+
+def test_exact_interleaved_unlearning_matches_clean_oracle():
+    """Interleaved clean1 -> poison -> clean2 -> evict(poison) matches clean1 -> clean2 bit-exactly."""
+    rng = np.random.default_rng(2026)
+    C, D = 4, 24
+    phi, y, centers = _make_clustered_embeddings(rng, n_per_cluster=90, n_classes=C, dim=D)
+    m0 = (phi @ centers.T).astype(np.float64) * 5.0
+    perm = rng.permutation(len(y))
+    phi, m0, y = phi[perm], m0[perm], y[perm]
+
+    # Timestamps explicitly passed so clean1 & clean2 share identical t across both runs
+    t_all = np.arange(len(y), dtype=np.float64)
+    # clean1: [0:120], poison: [120:180], clean2: [180:300], query: [300:360]
+    clean_adapter = RepresentationAdapter(task="multiclass", n_classes=C, metric="cosine")
+    poison_adapter = RepresentationAdapter(task="multiclass", n_classes=C, metric="cosine")
+
+    # 1) Identical clean1 prefix
+    for s in range(0, 120, 30):
+        clean_adapter.update(phi[s : s + 30], m0[s : s + 30], y[s : s + 30], t=t_all[s : s + 30])
+        poison_adapter.update(phi[s : s + 30], m0[s : s + 30], y[s : s + 30], t=t_all[s : s + 30])
+
+    # 2) Poison batch ingested ONLY into poison_adapter
+    y_poison = (y[120:180] + 1) % C
+    poison_ids = poison_adapter.update(phi[120:180], m0[120:180], y_poison, t=t_all[120:180])
+
+    # 3) Interleaved clean2 batches arrive AFTER poison (delayed discovery!)
+    for s in range(180, 300, 30):
+        clean_adapter.update(phi[s : s + 30], m0[s : s + 30], y[s : s + 30], t=t_all[s : s + 30])
+        poison_adapter.update(phi[s : s + 30], m0[s : s + 30], y[s : s + 30], t=t_all[s : s + 30])
+
+    # Verify poison contaminated predictions even after clean2 arrived
+    p_before = poison_adapter.predict_proba(phi[300:], m0[300:], t=400.0)
+    p_oracle = clean_adapter.predict_proba(phi[300:], m0[300:], t=400.0)
+    assert np.max(np.abs(p_before - p_oracle)) > 1e-2
+
+    # 4) Delayed interleaved eviction -> MUST match clean oracle bit-exactly!
+    n_evicted = poison_adapter.evict(poison_ids, replay_meta=True, exact_interleaved=True)
+    assert n_evicted == 60
+    p_after = poison_adapter.predict_proba(phi[300:], m0[300:], t=400.0)
+    assert np.allclose(poison_adapter.expert_weights_, clean_adapter.expert_weights_, atol=1e-10)
+    assert np.allclose(p_after, p_oracle, atol=1e-10)
+
+
+def test_high_c_temperature_only_and_lag_tempering_invariants():
+    """High-C (>20) uses temperature-only global recal (b==0) and lag tempering is no-op at dt_stale==0."""
+    rng = np.random.default_rng(11)
+    C, D = 65, 32
+    phi = rng.normal(size=(256, D)).astype(np.float32)
+    m0 = rng.normal(size=(256, C)).astype(np.float64)
+    y = rng.integers(0, C, size=256)
+
+    adapter = RepresentationAdapter(task="multiclass", n_classes=C, metric="cosine", max_global_bias_classes=20)
+    for s in range(0, 192, 64):
+        adapter.update(phi[s : s + 64], m0[s : s + 64], y[s : s + 64])
+
+    for hl in adapter._global_hls:
+        _, b = adapter.global_params_[hl]
+        assert np.allclose(b, 0.0, atol=1e-12), "Expected b==0 (temperature-only) when C > max_global_bias_classes"
+
+    # Lag tempering must be exact no-op when dt_stale == 0
+    _, diag_fresh = adapter.predict_with_diagnostics(phi[192:], m0[192:])
+    assert diag_fresh["dt_stale"] == 0.0
+    assert diag_fresh["lag_temper_scale"] == 1.0
+
+    # Under large lag with non-zero drift variance, lag_temper_scale < 1.0
+    adapter._drift_var_ema = 0.5
+    _, diag_stale = adapter.predict_with_diagnostics(phi[192:], m0[192:], t=2000.0)
+    assert diag_stale["dt_stale"] > 0.0
+    assert 0.0 < diag_stale["lag_temper_scale"] < 1.0
+
