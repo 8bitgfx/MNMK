@@ -50,7 +50,7 @@ At every prefix the sequence likelihood is exactly the arithmetic mean of the tw
 
 ![Adaptive posterior weight and excess loss by prefix on a synthetic switch stream](../assets/benchmarks/frozen_adaptive_switch.png)
 
-The seeded LightGBM experiment primes adaptive memory with the opposite regime, then issues 64 quiet and 128 flipped-label forecasts. Adaptive weight fell to 0.00001218 before the switch and recovered a majority after 29 new labels. Cumulative losses were 120.7996 for the mixture, 232.1345 for frozen, and 120.1065 for adaptive. The largest prefix excess was 0.69314718 nats, inside the ln 2 budget. This illustrates the price of the quiet prefix on one constructed stream. Run [the switch benchmark](../benchmarks/streaming/run_mixture_switch.py) to reproduce it. CI runs it on every pull request and fails if the excess ever exceeds ln 2.
+The seeded LightGBM experiment primes adaptive memory with the opposite regime, then issues 64 quiet and 128 flipped-label forecasts. Adaptive weight fell to 0.00001218 before the switch and recovered a majority after 29 new labels. Cumulative losses were 120.7996 for the mixture, 232.1345 for frozen, and 120.1065 for adaptive. The largest prefix excess was 0.69314718 nats, inside the ln 2 budget. This illustrates the price of the quiet prefix on one constructed stream. Run [the switch benchmark](../benchmarks/tabular/streaming/run_mixture_switch.py) to reproduce it. CI runs it on every pull request and fails if the excess ever exceeds ln 2.
 
 ## Contamination and correlated labels
 
@@ -64,7 +64,7 @@ A constructed stump splits at zero with a query at +0.01. Sixteen near rows lie 
 | Stump aligned | 4 | 4 / 5 | 3.999 / 4.991 |
 | Proximity aligned | 4 | 8 / 1 | 8.032 / 1.005 |
 
-A second simulation uses 25 equal weights, noise standard deviation 10 and pairwise correlation 0.2. The predicted variance is 23.20 and the measured value is 23.01 over 20,000 neighborhoods. Independent labels give 4.00. Both experiments use known noise distributions. Estimating covariance and contamination from field data is a separate statistical problem. [Reproduce both simulations](../benchmarks/streaming/run_geometry_crossover.py). CI runs it and fails if any simulated value drifts more than 3% from the predicted one.
+A second simulation uses 25 equal weights, noise standard deviation 10 and pairwise correlation 0.2. The predicted variance is 23.20 and the measured value is 23.01 over 20,000 neighborhoods. Independent labels give 4.00. Both experiments use known noise distributions. Estimating covariance and contamination from field data is a separate statistical problem. [Reproduce both simulations](../benchmarks/tabular/streaming/run_geometry_crossover.py). CI runs it and fails if any simulated value drifts more than 3% from the predicted one.
 
 ## How the proofs connect to the code
 
@@ -72,14 +72,14 @@ The Lean files prove statements about exact rational arithmetic. This table says
 
 | Lean results | Code it describes | How the link is checked |
 | --- | --- | --- |
-| `likelihood_identity`, `equal_prior_budget` | `FrozenAdaptiveMixture` in [`mixture.py`](../src/residual_memory_adapter/mixture.py) | [`test_frozen_adaptive_mixture.py`](../tests/test_frozen_adaptive_mixture.py) checks the identity at every prefix in floating point. [`run_mixture_switch.py`](../benchmarks/streaming/run_mixture_switch.py) checks the ln 2 budget on a real adapter. |
-| `correction_risk`, `mix_second_moment`, `matched_improves_iff`, `correlated_risk`, `contamination_crossover`, `geometry_bias`, `geometry_improves_iff` | The regression branch of each local expert in [`online.py`](../src/residual_memory_adapter/online.py) (`_evaluate_experts`): base + envelope × Σ Wᵢ rᵢ / (Σ Wᵢ + λ) | [`run_geometry_crossover.py`](../benchmarks/streaming/run_geometry_crossover.py) compares predicted and simulated risk, using the library's candidate retriever. The theorems hold the weights fixed; the adapter's binary branch (local IRLS) and its expert mixing are not covered. |
+| `likelihood_identity`, `equal_prior_budget` | `FrozenAdaptiveMixture` in [`mixture.py`](../src/residual_memory_adapter/mixture.py) | [`test_frozen_adaptive_mixture.py`](../tests/test_frozen_adaptive_mixture.py) checks the identity at every prefix in floating point. [`run_mixture_switch.py`](../benchmarks/tabular/streaming/run_mixture_switch.py) checks the ln 2 budget on a real adapter. |
+| `correction_risk`, `mix_second_moment`, `matched_improves_iff`, `correlated_risk`, `contamination_crossover`, `geometry_bias`, `geometry_improves_iff` | The regression branch of each local expert in [`online.py`](../src/residual_memory_adapter/online.py) (`_evaluate_experts`): base + envelope × Σ Wᵢ rᵢ / (Σ Wᵢ + λ) | [`run_geometry_crossover.py`](../benchmarks/tabular/streaming/run_geometry_crossover.py) compares predicted and simulated risk, using the library's candidate retriever. The theorems hold the weights fixed; the adapter's binary branch (local IRLS) and its expert mixing are not covered. |
 | `delay_floor`, `delay_floor_attained` | No code. A lower bound that holds for any forecaster under delayed labels. | Proof only. |
 | `RMA.Design.*`, `RMA.Weights.*`, `RMA.Trend.*` | **Not implemented.** Design rules (shrinkage fraction, threshold neighbor weights, error-Gram expert mixing, trend expert) described in [design-bounds.md](design-bounds.md). The adapter does not use them yet. | Proof only. |
 
 ## Reproduce
 
-[Delayed binary budget](RMA/DelayedBudget.lean) proves that reserving the larger of the two frozen-to-served likelihood ratios before issue covers every completion of the outstanding labels. Tickets can settle in any order. Taking logs of the product inequality bounds cumulative excess log loss. The same module proves the worst squared-loss excess over a bounded outcome interval occurs at an endpoint. The binary ledger, replay and limits are described in the [budget and early-signal experiments](../benchmarks/early/README.md).
+[Delayed binary budget](RMA/DelayedBudget.lean) proves that reserving the larger of the two frozen-to-served likelihood ratios before issue covers every completion of the outstanding labels. Tickets can settle in any order. Taking logs of the product inequality bounds cumulative excess log loss. The same module proves the worst squared-loss excess over a bounded outcome interval occurs at an endpoint. The binary ledger, replay and limits are described in the [budget and early-signal experiments](../benchmarks/heldout/early-signals/README.md).
 
 Install elan, enter this directory and run the same checks as CI.
 
@@ -102,4 +102,4 @@ The Python side is checked by `tests/test_theory_reproductions.py` and `tests/te
 
 ## Value of an early binary label
 
-[gain_positive_iff](RMA/Acquisition.lean) characterizes strict improvement when observing a report changes the preferred action. [covariance_ceiling](RMA/Acquisition.lean) and [ceiling_at_threshold](RMA/Acquisition.lean) bound the gain and identify an equality case. [selection_regret](RMA/Acquisition.lean) bounds regret from inaccurate candidate values. The [acquisition replay](../benchmarks/acquisition/README.md) states the conditional-probability assumptions and tests an estimator.
+[gain_positive_iff](RMA/Acquisition.lean) characterizes strict improvement when observing a report changes the preferred action. [covariance_ceiling](RMA/Acquisition.lean) and [ceiling_at_threshold](RMA/Acquisition.lean) bound the gain and identify an equality case. [selection_regret](RMA/Acquisition.lean) bounds regret from inaccurate candidate values. The [acquisition replay](../benchmarks/heldout/acquisition/README.md) states the conditional-probability assumptions and tests an estimator.

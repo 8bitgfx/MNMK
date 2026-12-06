@@ -26,7 +26,7 @@ We reserved five datasets for evaluating this selector while using two others fo
 | Online news (log1p shares) | 0.8846 → 0.8825 | 0.23% [0.15, 0.33] | 0.27% [0.16, 0.38] |
 | Elevators (shuffled control) | 2.454 → 2.436 | 0.75% [0.44, 1.03] | 0.78% [0.47, 1.08] |
 
-**Where the improvement comes from.** A third arm runs Hedge with the same 1,000-row half-life as Gram. Gram beats that control on four of five streams at seed 42 and five of five at seed 73. On elevators, matched-memory Hedge already reaches 2.4381 at seed 42; Gram reaches 2.4359. On Toulouse, lengthening Hedge's memory moves RMSE from 5.3793 to 5.37, while Gram reaches 5.2313. Differences between these two arms include the aggregation objective and optimizer. [Seed 42 measurements](../benchmarks/streaming/results_gram_seed42.json) · [Seed 73 measurements](../benchmarks/streaming/results_gram_seed73.json)
+**Where the improvement comes from.** A third arm runs Hedge with the same 1,000-row half-life as Gram. Gram beats that control on four of five streams at seed 42 and five of five at seed 73. On elevators, matched-memory Hedge already reaches 2.4381 at seed 42; Gram reaches 2.4359. On Toulouse, lengthening Hedge's memory moves RMSE from 5.3793 to 5.37, while Gram reaches 5.2313. Differences between these two arms include the aggregation objective and optimizer. [Seed 42 measurements](../benchmarks/tabular/streaming/results_gram_seed42.json) · [Seed 73 measurements](../benchmarks/tabular/streaming/results_gram_seed73.json)
 
 **Selection protocol.** With seed 42, development RMSE reductions on bike demand / UK air quality were −0.30% / +0.34% for short-memory Gram, −0.29% / +0.41% for separate up/down blends and −0.12% / +0.45% for the final global, longer-memory Gram. We froze the latter before the five-dataset comparison. No per-dataset parameter fitting used holdout outcomes.
 
@@ -39,9 +39,9 @@ Intervals use 4,000 paired circular bootstrap draws of five consecutive batches,
 From an editable installation with the dev and streaming extras, run:
 
 ```sh
-python benchmarks/streaming/run_gram_regression.py bike_sharing_demand uk_air_quality_pm10 king_county_house_sales toulouse_bikes_live nyc_yellow_taxis online_news_popularity elevators_stationary --out benchmarks/streaming/results_gram_seed42.json
-python benchmarks/streaming/run_gram_regression.py --seed 73 king_county_house_sales toulouse_bikes_live nyc_yellow_taxis online_news_popularity elevators_stationary --out benchmarks/streaming/results_gram_seed73.json
-python benchmarks/streaming/plot_gram_holdout.py
+python benchmarks/tabular/streaming/run_gram_regression.py bike_sharing_demand uk_air_quality_pm10 king_county_house_sales toulouse_bikes_live nyc_yellow_taxis online_news_popularity elevators_stationary --out benchmarks/tabular/streaming/results_gram_seed42.json
+python benchmarks/tabular/streaming/run_gram_regression.py --seed 73 king_county_house_sales toulouse_bikes_live nyc_yellow_taxis online_news_popularity elevators_stationary --out benchmarks/tabular/streaming/results_gram_seed73.json
+python benchmarks/tabular/streaming/plot_gram_holdout.py
 ```
 
 The plot requires Matplotlib. Data come from the suite's OpenML and River loaders. The recorded run used LightGBM 4.7.0, NumPy 2.5.5, SciPy 1.18.1 and River 0.27.0.

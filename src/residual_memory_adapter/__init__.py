@@ -1,17 +1,19 @@
 """Residual Memory Adapter (RMA).
 
-A nonparametric adapter for frozen predictors. The base model is never modified.
-RMA keeps a memory of the base model's recent residuals, corrects at a global and a
-local scale, mixes those corrections with the frozen base as one of the experts
-(so it can always fall back to it), and supports instant rollback (``disable()``)
-and exact deletion of remembered rows (``evict(ids)``).
+A removable nonparametric adapter for frozen predictors. The base model is never
+modified. RMA keeps a rolling memory of the base model's recent residuals,
+combines global recalibration with local kernel corrections, keeps the frozen
+base as one of the candidate experts, and supports instant rollback
+(``disable()``) and selective removal of buffered rows (``evict(ids)``).
 
 Main classes:
-    ResidualMemoryAdapter   streaming adapter
-    StaticResidualAdapter   offline post-processor for a fitted K-fold ensemble
-    FrozenAdaptiveMixture   wrapper with a proven log-loss budget (immediate labels)
-    DelayedSafetyEnvelope   SafeBayes-tempered safety wrapper for delayed/batched streams
-    BinaryLossBudget        issue-time log-loss budget with arbitrary settlement order
+    ResidualMemoryAdapter   streaming adapter for frozen GBDTs
+    RepresentationAdapter   experimental adapter for frozen ``(phi(x), m0(x))`` predictors
+    StaticResidualAdapter   offline post-processor for a fitted K-fold GBDT ensemble
+    FrozenAdaptiveMixture   wrapper with a proved ln 2 log-loss budget (immediate labels)
+    BinaryLossBudget        issue-time binary log-loss budget under arbitrary settlement order
+    DelayedSafetyEnvelope   tempered Fixed-Share wrapper for delayed/batched streams (heuristic)
+    SettledEvidenceMixer    evidence mixer over settled binary forecasts
 """
 
 from .budget import BinaryLossBudget
