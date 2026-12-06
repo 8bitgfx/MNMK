@@ -47,11 +47,13 @@ class UniversalExpertSpec:
     """Configuration for a single expert inside ``RepresentationAdapter``."""
 
     name: str
-    kind: str  # "frozen", "global", "local", "escape"
+    kind: str  # "frozen", "global", "linear", "local", "local_on_linear", "escape"
     global_hl: float = 0.0
     local_hl: float = 0.0
     kappa: float = 15.0
     lam: float = 1.0
+    linear_hl: float = 0.0
+    linear_l2: float = 4.0
 
 
 UNIVERSAL_DEFAULT_EXPERTS: tuple[UniversalExpertSpec, ...] = (
@@ -69,6 +71,136 @@ UNIVERSAL_DEFAULT_EXPERTS: tuple[UniversalExpertSpec, ...] = (
     UniversalExpertSpec("escape_fast", "escape", global_hl=0.0, local_hl=250.0, kappa=20.0, lam=1.0),
     UniversalExpertSpec("escape_med", "escape", global_hl=0.0, local_hl=800.0, kappa=12.0, lam=1.5),
 )
+
+
+UNIVERSAL_3SCALE_EXPERTS: tuple[UniversalExpertSpec, ...] = (
+    UniversalExpertSpec("frozen_base", "frozen"),
+    UniversalExpertSpec("global_fast", "global", global_hl=200.0),
+    UniversalExpertSpec("global_med", "global", global_hl=800.0),
+    # Scale 2: Frozen-anchored recency-weighted Ridge-Logistic linear semantic residuals
+    UniversalExpertSpec("lin_sharp", "linear", linear_hl=250.0, linear_l2=1.0),
+    UniversalExpertSpec("lin_fast", "linear", linear_hl=500.0, linear_l2=2.5),
+    UniversalExpertSpec("lin_med", "linear", linear_hl=1600.0, linear_l2=6.0),
+    # Scale 3: Exact Pseudo-Huber local IRLS stacked ON TOP of linear semantic residuals
+    UniversalExpertSpec(
+        "local_on_lin_sharp", "local_on_linear", linear_hl=250.0, linear_l2=1.0, local_hl=150.0, kappa=22.0, lam=1.2
+    ),
+    UniversalExpertSpec(
+        "local_on_lin_med", "local_on_linear", linear_hl=1600.0, linear_l2=6.0, local_hl=600.0, kappa=14.0, lam=1.5
+    ),
+    # Raw & global-anchored local + unanchored escape experts
+    UniversalExpertSpec("local_raw_sharp_fast", "local", global_hl=0.0, local_hl=200.0, kappa=25.0, lam=0.8),
+    UniversalExpertSpec("local_hier_mid_med", "local", global_hl=500.0, local_hl=500.0, kappa=15.0, lam=1.2),
+    UniversalExpertSpec("escape_fast", "escape", local_hl=250.0, kappa=20.0, lam=1.0),
+)
+
+
+def _fit_linear_residual_binary(
+    phi_ref: np.ndarray,
+    phi_sq_ref: np.ndarray,
+    m0_ref: np.ndarray,
+    y_ref: np.ndarray,
+    t_ref: np.ndarray,
+    half_life: float = 500.0,
+    lam_w: float = 2.5,
+    lam_a: float = 2.0,
+    lam_b: float = 0.5,
+    init_state: tuple[np.ndarray, float, float] | None = None,
+    n_newton: int = 1,
+    n_cg: int = 5,
+) -> tuple[np.ndarray, float, float]:
+    """Recency-weighted Ridge-Logistic linear semantic residual anchored at frozen ``m0``.
+
+    Minimizes the strictly convex objective over ``(w, a, b)``:
+        sum_i wt_i * BCE(y_i, a * m0_i + b + w^T phi_i)
+        + 0.5 * lam_w * ||w||^2 + 0.5 * lam_a * (a - 1)^2 + 0.5 * lam_b * b^2
+
+    Uses Jacobi-preconditioned Newton-CG in pure NumPy. Warm-starting from the previous
+    batch converges in 1 Newton step; passing ``init_state=None`` with ``n_newton=5``
+    refits strictly from scratch for exact ``evict(sample_ids)`` unlearning.
+    """
+    n, d = phi_ref.shape
+    if n < 20:
+        return np.zeros(d, dtype=np.float32), 1.0, 0.0
+
+    decay = math.log(2.0) / max(half_life, 1.0)
+    t_now = float(np.max(t_ref))
+    wt = np.exp(-decay * np.maximum(t_now - t_ref, 0.0)).astype(np.float64)
+    if float(wt.sum()) < 1e-9:
+        return np.zeros(d, dtype=np.float32), 1.0, 0.0
+
+    X = np.asarray(phi_ref, dtype=np.float32)
+    X2 = np.asarray(phi_sq_ref, dtype=np.float32)
+    m0 = np.asarray(m0_ref, dtype=np.float64)
+    y = np.asarray(y_ref, dtype=np.float64)
+
+    if init_state is None:
+        w = np.zeros(d, dtype=np.float64)
+        a = 1.0
+        b = 0.0
+    else:
+        w = np.asarray(init_state[0], dtype=np.float64).copy()
+        a = float(init_state[1])
+        b = float(init_state[2])
+
+    for _ in range(n_newton):
+        z = (X @ w.astype(np.float32)).astype(np.float64) + a * m0 + b
+        p = sigmoid(z)
+        diff = wt * (p - y)
+        s = np.maximum(wt * p * (1.0 - p), 1e-8)
+
+        gw = (X.T @ diff.astype(np.float32)).astype(np.float64) + lam_w * w
+        ga = float(np.dot(diff, m0)) + lam_a * (a - 1.0)
+        gb = float(np.sum(diff)) + lam_b * b
+        if float(np.dot(gw, gw)) + ga * ga + gb * gb < 1e-10:
+            break
+
+        s32 = s.astype(np.float32)
+        inv_dw = 1.0 / np.maximum((s32 @ X2).astype(np.float64) + lam_w, 1e-8)
+        inv_da = 1.0 / max(float(np.dot(s, m0 * m0)) + lam_a, 1e-8)
+        inv_db = 1.0 / max(float(np.sum(s)) + lam_b, 1e-8)
+
+        dw = np.zeros(d, dtype=np.float64)
+        da = 0.0
+        db = 0.0
+        rw, ra, rb = -gw, -ga, -gb
+        zw, za, zb = rw * inv_dw, ra * inv_da, rb * inv_db
+        pw, pa, pb = zw.copy(), za, zb
+        rz_old = float(np.dot(rw, zw) + ra * za + rb * zb)
+
+        for _ in range(n_cg):
+            if rz_old < 1e-12:
+                break
+            u = (X @ pw.astype(np.float32)).astype(np.float64) + pa * m0 + pb
+            su = s * u
+            hpw = (X.T @ su.astype(np.float32)).astype(np.float64) + lam_w * pw
+            hpa = float(np.dot(su, m0)) + lam_a * pa
+            hpb = float(np.sum(su)) + lam_b * pb
+            pHp = float(np.dot(pw, hpw) + pa * hpa + pb * hpb)
+            if pHp <= 1e-12:
+                break
+            alpha = rz_old / pHp
+            dw += alpha * pw
+            da += alpha * pa
+            db += alpha * pb
+            rw -= alpha * hpw
+            ra -= alpha * hpa
+            rb -= alpha * hpb
+            zw, za, zb = rw * inv_dw, ra * inv_da, rb * inv_db
+            rz_new = float(np.dot(rw, zw) + ra * za + rb * zb)
+            beta = rz_new / max(rz_old, 1e-15)
+            pw = zw + beta * pw
+            pa = za + beta * pa
+            pb = zb + beta * pb
+            rz_old = rz_new
+
+        step_norm = math.sqrt(float(np.dot(dw, dw)) + da * da + db * db)
+        scale = min(1.0, 3.0 / max(step_norm, 1e-12))
+        w = w + scale * dw
+        a = float(np.clip(a + scale * da, 0.1, 4.0))
+        b = float(np.clip(b + scale * db, -6.0, 6.0))
+
+    return w.astype(np.float32), a, b
 
 
 def _softmax(logits: np.ndarray) -> np.ndarray:
@@ -333,7 +465,15 @@ class RepresentationAdapter:
         For ``metric="cosine"``, queries whose maximum neighbor cosine similarity falls
         below this floor have local residuals smoothly damped toward zero.
     experts : tuple of UniversalExpertSpec, optional
-        Custom multi-horizon expert bank; defaults to ``UNIVERSAL_DEFAULT_EXPERTS``.
+        Custom multi-horizon expert bank; defaults to ``UNIVERSAL_3SCALE_EXPERTS`` when
+        ``include_linear_residual=True`` (for ``task="binary"``) else
+        ``UNIVERSAL_DEFAULT_EXPERTS``.
+    include_linear_residual : bool, default=False
+        When ``True`` (binary tasks), enables the 3-scale hierarchy
+        (Frozen -> Global -> Frozen-Anchored Linear Semantic Residual -> Local IRLS)
+        using ``UNIVERSAL_3SCALE_EXPERTS`` and sharper SafeBayes concentration
+        (``meta_eta=0.45``, ``meta_forgetting=0.9985``, ``fixed_share_rate=2e-4``)
+        unless explicitly overridden.
     """
 
     def __init__(
@@ -344,12 +484,13 @@ class RepresentationAdapter:
         window_size: int = 5000,
         k_neighbors: int = 64,
         n_irls: int = 5,
-        meta_eta: float = 0.15,
-        meta_forgetting: float = 0.996,
-        fixed_share_rate: float = 1e-4,
+        meta_eta: float | None = None,
+        meta_forgetting: float | None = None,
+        fixed_share_rate: float | None = None,
         min_mem_size: int = 16,
         ood_cosine_floor: float = 0.20,
         experts: tuple[UniversalExpertSpec, ...] | None = None,
+        include_linear_residual: bool = False,
     ):
         if task not in ("binary", "multiclass", "regression"):
             raise ValueError(f"Unsupported task={task!r}; expected 'binary', 'multiclass', or 'regression'")
@@ -357,6 +498,8 @@ class RepresentationAdapter:
             raise ValueError(f"Unsupported metric={metric!r}; expected 'cosine' or 'euclidean'")
         if task == "multiclass" and n_classes is not None and n_classes < 2:
             raise ValueError(f"n_classes must be >= 2 for multiclass, got {n_classes}")
+        if include_linear_residual and task != "binary":
+            raise ValueError("include_linear_residual=True is currently supported for task='binary'")
 
         self.task = task
         self.n_classes: int | None = int(n_classes) if n_classes is not None else None
@@ -364,17 +507,32 @@ class RepresentationAdapter:
         self.window_size = int(window_size)
         self.k_neighbors = int(k_neighbors)
         self.n_irls = int(n_irls)
-        self.meta_eta = float(meta_eta)
-        self.meta_forgetting = float(meta_forgetting)
-        self.fixed_share_rate = float(fixed_share_rate)
+        self.include_linear_residual = bool(include_linear_residual)
+        if experts is not None:
+            self.experts = experts
+        elif self.include_linear_residual:
+            self.experts = UNIVERSAL_3SCALE_EXPERTS
+        else:
+            self.experts = UNIVERSAL_DEFAULT_EXPERTS
+
+        has_lin = any(e.kind in ("linear", "local_on_linear") for e in self.experts)
+        if has_lin and task != "binary":
+            raise ValueError("Linear residual experts ('linear', 'local_on_linear') require task='binary'")
+        self.meta_eta = float(meta_eta if meta_eta is not None else (0.45 if has_lin else 0.15))
+        self.meta_forgetting = float(
+            meta_forgetting if meta_forgetting is not None else (0.9985 if has_lin else 0.996)
+        )
+        self.fixed_share_rate = float(
+            fixed_share_rate if fixed_share_rate is not None else (2e-4 if has_lin else 1e-4)
+        )
         self.min_mem_size = int(min_mem_size)
         self.ood_cosine_floor = float(ood_cosine_floor)
-        self.experts = experts if experts is not None else UNIVERSAL_DEFAULT_EXPERTS
         self.enabled = True
 
         # Lazily allocated once embedding dimension D (and n_classes) are known
         self._dim: int | None = None
         self._phi: np.ndarray | None = None
+        self._phi_sq: np.ndarray | None = None
         self._y: np.ndarray | None = None
         self._m0: np.ndarray | None = None
         self._t: np.ndarray | None = None
@@ -394,6 +552,12 @@ class RepresentationAdapter:
         self._global_hls = sorted({e.global_hl for e in self.experts if e.global_hl > 0.0})
         self.global_params_: dict[float, Any] = {}
         self._init_global_params()
+
+        # Linear semantic residual parameters per distinct (linear_hl, linear_l2)
+        self._linear_keys: list[tuple[float, float]] = sorted(
+            {(e.linear_hl, e.linear_l2) for e in self.experts if e.kind in ("linear", "local_on_linear")}
+        )
+        self.linear_params_: dict[tuple[float, float], tuple[np.ndarray, float, float]] = {}
 
         # Meta-weights initialized with slight prior preference for frozen base (expert 0)
         self.expert_weights_ = self._initial_expert_weights()
@@ -430,6 +594,8 @@ class RepresentationAdapter:
             cap = self.window_size
             n_exp = len(self.experts)
             self._phi = np.empty((cap, self._dim), dtype=np.float32)
+            if self._linear_keys:
+                self._phi_sq = np.empty((cap, self._dim), dtype=np.float32)
             self._y = np.empty(cap, dtype=np.int64 if self.task == "multiclass" else np.float64)
             if self.task == "multiclass":
                 assert self.n_classes is not None
@@ -636,6 +802,8 @@ class RepresentationAdapter:
         if m >= cap:
             s = m - cap
             self._phi[:] = phi_t[s:]
+            if self._phi_sq is not None:
+                self._phi_sq[:] = phi_t[s:] * phi_t[s:]
             self._y[:] = y[s:]
             self._m0[:] = m0[s:]
             self._t[:] = t[s:]
@@ -658,6 +826,8 @@ class RepresentationAdapter:
             if keep_old > 0:
                 idx_alive = np.flatnonzero(alive_mask)[-keep_old:]
                 self._phi[:keep_old] = self._phi[idx_alive]
+                if self._phi_sq is not None:
+                    self._phi_sq[:keep_old] = self._phi_sq[idx_alive]
                 self._y[:keep_old] = self._y[idx_alive]
                 self._m0[:keep_old] = self._m0[idx_alive]
                 self._t[:keep_old] = self._t[idx_alive]
@@ -671,6 +841,8 @@ class RepresentationAdapter:
 
         c = self._count
         self._phi[c : c + m] = phi_t
+        if self._phi_sq is not None:
+            self._phi_sq[c : c + m] = phi_t * phi_t
         self._y[c : c + m] = y
         self._m0[c : c + m] = m0
         self._t[c : c + m] = t
@@ -685,13 +857,47 @@ class RepresentationAdapter:
             self._meta_valid[c : c + m] = False
         self._count = c + m
 
+    def _refit_linear_residuals(self, reset_init: bool = False) -> None:
+        if not self._linear_keys:
+            return
+        view = self._active_view()
+        if view is None or self.task != "binary" or self._phi_sq is None or self._alive is None:
+            self.linear_params_ = {}
+            return
+        phi_ref, y_ref, m0_ref, t_ref = view
+        mask = self._alive[: self._count]
+        phi_sq_ref = self._phi_sq[: self._count] if np.all(mask) else self._phi_sq[: self._count][mask]
+        for key in self._linear_keys:
+            hl, lam_w = key
+            init_state = None if reset_init else self.linear_params_.get(key)
+            n_newton = 5 if init_state is None else 1
+            self.linear_params_[key] = _fit_linear_residual_binary(
+                phi_ref,
+                phi_sq_ref,
+                m0_ref,
+                y_ref,
+                t_ref,
+                half_life=hl,
+                lam_w=lam_w,
+                init_state=init_state,
+                n_newton=n_newton,
+                n_cg=5,
+            )
+
+    def _apply_linear(self, phi_t: np.ndarray, m0: np.ndarray, key: tuple[float, float]) -> np.ndarray:
+        st = self.linear_params_.get(key)
+        if st is None:
+            return m0.copy()
+        w, a, b = st
+        return (phi_t @ w).astype(np.float64) + a * m0 + b
+
     def evict(self, sample_ids: np.ndarray | list[int], replay_meta: bool = True) -> int:
         """Exact O(W) selective unlearning of specific sample IDs.
 
-        Removes all target rows from memory, refits global recalibrators from scratch
-        on the surviving rows, and (when ``replay_meta=True``) replays SafeBayes
-        meta-weights strictly over surviving rows so evicted rows leave zero residual
-        state anywhere in the adapter.
+        Removes all target rows from memory, refits global recalibrators and linear
+        semantic residuals from scratch on the surviving rows, and (when
+        ``replay_meta=True``) replays SafeBayes meta-weights strictly over surviving
+        rows so evicted rows leave zero residual state anywhere in the adapter.
         """
         if self._alive is None or self._ids is None or self._count == 0:
             return 0
@@ -701,6 +907,7 @@ class RepresentationAdapter:
         if n_removed > 0:
             self._alive[: self._count][hit] = False
             self._refit_global_recals(reset_init=True)
+            self._refit_linear_residuals(reset_init=True)
             if replay_meta:
                 self._replay_meta_weights_exact()
         return n_removed
@@ -723,6 +930,7 @@ class RepresentationAdapter:
         has_mem = view is not None and len(view[1]) >= self.min_mem_size
 
         idx = sim_or_d2 = dt = y_nb = m0_nb = ood_env = None
+        phi_ref = m0_ref = None
         n_eff_out = np.zeros(nq, dtype=np.float64)
         dt_stale = 0.0
 
@@ -749,6 +957,15 @@ class RepresentationAdapter:
             if has_mem and m0_nb is not None:
                 cal_nb[hl] = self._apply_global(m0_nb, hl)
 
+        # Precompute linear semantic residual margins per unique (linear_hl, linear_l2)
+        lin_q: dict[tuple[float, float], np.ndarray] = {}
+        lin_nb: dict[tuple[float, float], np.ndarray] = {}
+        if has_mem and self._linear_keys and phi_ref is not None and m0_ref is not None and idx is not None:
+            for key in self._linear_keys:
+                lin_q[key] = self._apply_linear(phi_t, m0_q, key)
+                lin_all = self._apply_linear(phi_ref, m0_ref, key)
+                lin_nb[key] = lin_all[idx]
+
         base_pred = self._base_pred(m0_q)
         dom_idx = int(np.argmax(self.expert_weights_))
 
@@ -758,6 +975,9 @@ class RepresentationAdapter:
                 continue
             if spec.kind == "global":
                 expert_preds[ei] = self._base_pred(cal_q[spec.global_hl])
+                continue
+            if spec.kind == "linear":
+                expert_preds[ei] = sigmoid(lin_q[(spec.linear_hl, spec.linear_l2)])
                 continue
 
             assert sim_or_d2 is not None and dt is not None and y_nb is not None and m0_nb is not None and ood_env is not None
@@ -785,6 +1005,10 @@ class RepresentationAdapter:
                     prior_reg = cal_q[self._global_hls[-1]] if self._global_hls else m0_q
                     pred_loc = (np.sum(W * y_nb, axis=1) + spec.lam * prior_reg) / (w_sum + spec.lam)
                     expert_preds[ei] = ood_env * pred_loc + (1.0 - ood_env) * prior_reg
+            elif spec.kind == "local_on_linear":
+                key = (spec.linear_hl, spec.linear_l2)
+                r = exact_local_irls_step(W, y_nb, lin_nb[key], lam=spec.lam, n_iter=self.n_irls)
+                expert_preds[ei] = sigmoid(lin_q[key] + r * ood_env)
             else:
                 m_base_q = cal_q[spec.global_hl] if spec.global_hl > 0.0 else m0_q
                 m_base_nb = cal_nb[spec.global_hl] if spec.global_hl > 0.0 else m0_nb
@@ -960,6 +1184,7 @@ class RepresentationAdapter:
 
         self._compact_and_append(phi_t, y_obs, m0_obs, t_obs, ids, meta_scores)
         self._refit_global_recals(reset_init=False)
+        self._refit_linear_residuals(reset_init=False)
         self.n_updates_ += m
         return ids
 

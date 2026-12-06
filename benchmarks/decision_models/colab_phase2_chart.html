@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .stack { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 8px);
+    padding: 16px;
+  }
+  .panel-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .panel-title { font-size: 14px; font-weight: 600; color: var(--foreground); }
+  .panel-sub { font-size: 11.5px; color: var(--muted-foreground); }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+    margin-bottom: 10px;
+  }
+  .leg-item { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  @media (max-width: 560px) {
+    .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .kpi {
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 8px);
+    padding: 10px 12px;
+    background: var(--secondary);
+  }
+  .kpi-lbl { font-size: 10.5px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-val { font-size: 17px; font-weight: 700; font-family: var(--font-mono, monospace); margin-top: 2px; color: var(--foreground); }
+  .kpi-val.pos { color: var(--success, var(--chart-2)); }
+  .kpi-note { font-size: 11px; color: var(--muted-foreground); margin-top: 2px; }
+  svg { width: 100%; display: block; overflow: visible; }
+  .axis-lbl { fill: var(--muted-foreground); font-size: 11px; font-family: var(--font-sans, sans-serif); }
+  .val-lbl { fill: var(--foreground); font-size: 10.5px; font-weight: 600; font-family: var(--font-mono, monospace); }
+  .val-lbl-muted { fill: var(--muted-foreground); font-size: 10px; font-family: var(--font-mono, monospace); }
+  .grid-line { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; }
+  .zero-line { stroke: var(--muted-foreground); stroke-width: 1.2; opacity: 0.7; }
+</style>
+</head>
+<body>
+<div class="stack">
+  <!-- Panel 1: Phase 2A 3-Scale RMA v2 vs RMA v1 vs LinearProbe -->
+  <div class="panel">
+    <div class="panel-hdr">
+      <div class="panel-title">Phase 2A — 3-Scale RMA v2 vs. RMA v1 &amp; LinearProbe (LogLoss Gain Over Frozen ↑)</div>
+      <div class="panel-sub">Colab T4 · Strictly Prequential · N = 5,333–8,000</div>
+    </div>
+    <div class="legend">
+      <span class="leg-item"><span class="swatch" style="background: var(--chart-4);"></span>LinearProbe (SGD)</span>
+      <span class="leg-item"><span class="swatch" style="background: var(--chart-3);"></span>RMA v1 (2-Scale)</span>
+      <span class="leg-item"><span class="swatch" style="background: var(--chart-1);"></span>RMA v2 (3-Scale Linear + Local IRLS)</span>
+      <span class="leg-item"><span class="swatch" style="background: var(--chart-2);"></span>RMA v2 + Loss Budget</span>
+    </div>
+    <svg id="chart-p2a" viewBox="0 0 680 218" style="height: 218px;"></svg>
+  </div>
+
+  <!-- Panel 2: Phase 2B Full-Scale Real Frozen Laya on Termination-Lag Trajectories -->
+  <div class="panel">
+    <div class="panel-hdr">
+      <div class="panel-title">Phase 2B — Real Frozen convaiinnovations/laya on SWE-bench Early-Stopping (AUROC ↑)</div>
+      <div class="panel-sub">musacim/termination-lag-trajectories · 1,589 Coding Runs · 4,512 Checkpoints · $0 LLM Re-runs</div>
+    </div>
+    <div class="legend">
+      <span class="leg-item"><span class="swatch" style="background: var(--muted-foreground); opacity: 0.55;"></span>Frozen Laya</span>
+      <span class="leg-item"><span class="swatch" style="background: var(--chart-4);"></span>LinearProbe</span>
+      <span class="leg-item"><span class="swatch" style="background: var(--chart-5);"></span>PlainKNN</span>
+      <span class="leg-item"><span class="swatch" style="background: var(--chart-1);"></span>RMA v2 (3-Scale)</span>
+    </div>
+    <svg id="chart-p2b" viewBox="0 0 680 196" style="height: 196px;"></svg>
+
+    <div class="kpi-row">
+      <div class="kpi">
+        <div class="kpi-lbl">RouterBench Margin</div>
+        <div class="kpi-val pos">-0.0128 LL</div>
+        <div class="kpi-note">RMA v2 vs LinearProbe (2.4× v1)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">Laya Zero-Shot AUROC</div>
+        <div class="kpi-val pos">0.526 → 0.691</div>
+        <div class="kpi-note">0% gradient updates (+1,800 nats)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">Early-Stop Rescue</div>
+        <div class="kpi-val pos">10.5% → 42.6%</div>
+        <div class="kpi-note">SWE-bench resolve (Frozen → RMA)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">Early-Stop Precision</div>
+        <div class="kpi-val pos">42.2%–44.0%</div>
+        <div class="kpi-note">vs Frozen 9.1%, LP 34.0–36.6%</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const ns = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, text) {
+    const n = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, String(v));
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  // --- Panel 1: Horizontal bar chart of LogLoss gain (Frozen - Method, in millinats) ---
+  // Positive = better than frozen; negative = degrades frozen!
+  const p2aData = [
+    {
+      label: "RouterBench Organic Shift",
+      sub: "67 unseen domains (AUC 0.7784 vs LP 0.7775)",
+      bars: [
+        { name: "LP", val: (0.6312 - 0.5782) * 1000, color: "var(--chart-4)" },
+        { name: "v1", val: (0.6312 - 0.5728) * 1000, color: "var(--chart-3)" },
+        { name: "v2", val: (0.6312 - 0.5654) * 1000, color: "var(--chart-1)" },
+        { name: "v2B", val: (0.6312 - 0.5709) * 1000, color: "var(--chart-2)" },
+      ],
+    },
+    {
+      label: "OpenSWE Slice Regression",
+      sub: "1-batch lag (AUC 0.6612 vs LP 0.6475)",
+      bars: [
+        { name: "LP", val: (0.7747 - 0.6682) * 1000, color: "var(--chart-4)" },
+        { name: "v1", val: (0.7747 - 0.6593) * 1000, color: "var(--chart-3)" },
+        { name: "v2", val: (0.7747 - 0.6522) * 1000, color: "var(--chart-1)" },
+        { name: "v2B", val: (0.7747 - 0.6573) * 1000, color: "var(--chart-2)" },
+      ],
+    },
+    {
+      label: "OpenSWE Slice Reg. (Bandit)",
+      sub: "Selective bandit + lag (v2 Budget #1)",
+      bars: [
+        { name: "LP", val: (0.7747 - 0.7255) * 1000, color: "var(--chart-4)" },
+        { name: "v1", val: (0.7747 - 0.6824) * 1000, color: "var(--chart-3)" },
+        { name: "v2", val: (0.7747 - 0.6830) * 1000, color: "var(--chart-1)" },
+        { name: "v2B", val: (0.7747 - 0.6821) * 1000, color: "var(--chart-2)" },
+      ],
+    },
+    {
+      label: "RouterBench Zero-Drift Ctrl",
+      sub: "Stationary (LP hurts -2.7; v2B +1.4 mnats)",
+      bars: [
+        { name: "LP", val: (0.5799 - 0.5826) * 1000, color: "var(--destructive, var(--chart-4))" },
+        { name: "v1", val: (0.5799 - 0.5792) * 1000, color: "var(--chart-3)" },
+        { name: "v2", val: (0.5799 - 0.5791) * 1000, color: "var(--chart-1)" },
+        { name: "v2B", val: (0.5799 - 0.5785) * 1000, color: "var(--chart-2)" },
+      ],
+    },
+  ];
+
+  const svg1 = document.getElementById("chart-p2a");
+  const left1 = 212, right1 = 626, top1 = 8, rowH = 48;
+  const minV = -12, maxV = 135;
+  const xOf = v => left1 + ((v - minV) / (maxV - minV)) * (right1 - left1);
+
+  for (const tick of [0, 30, 60, 90, 120]) {
+    const x = xOf(tick);
+    svg1.appendChild(el("line", { x1: x, y1: top1, x2: x, y2: top1 + p2aData.length * rowH - 6, class: tick === 0 ? "zero-line" : "grid-line" }));
+    svg1.appendChild(el("text", { x, y: top1 + p2aData.length * rowH + 10, "text-anchor": "middle", class: "axis-lbl" }, tick === 0 ? "0" : "+" + tick + " mnats"));
+  }
+
+  p2aData.forEach((row, ri) => {
+    const y0 = top1 + ri * rowH;
+    svg1.appendChild(el("text", { x: left1 - 10, y: y0 + 16, "text-anchor": "end", class: "axis-lbl", style: "fill: var(--foreground); font-weight: 600;" }, row.label));
+    svg1.appendChild(el("text", { x: left1 - 10, y: y0 + 29, "text-anchor": "end", class: "axis-lbl", style: "font-size: 9.8px;" }, row.sub));
+    row.bars.forEach((b, bi) => {
+      const by = y0 + 3 + bi * 9.5;
+      const x0 = xOf(0), x1 = xOf(b.val);
+      const bx = Math.min(x0, x1);
+      const bw = Math.max(Math.abs(x1 - x0), 1.5);
+      svg1.appendChild(el("rect", { x: bx, y: by, width: bw, height: 7.5, rx: 2, fill: b.color }));
+      const txt = (b.val >= 0 ? "+" : "") + b.val.toFixed(1);
+      const tx = b.val >= 0 ? x1 + 4 : x0 + 4;
+      svg1.appendChild(el("text", { x: tx, y: by + 6.8, class: bi === 2 ? "val-lbl" : "val-lbl-muted", style: bi === 2 ? "font-size: 9.5px;" : "font-size: 9px;" }, txt));
+    });
+  });
+
+  // --- Panel 2: Grouped vertical bars of AUROC on real frozen convaiinnovations/laya ---
+  const p2bData = [
+    {
+      group: "Zero-Shot Laya (4 Regimes)",
+      sub: "1,589 runs · LL 0.947 → 0.542",
+      vals: [
+        { v: 0.5263, c: "var(--muted-foreground)", op: 0.55 },
+        { v: 0.6199, c: "var(--chart-4)", op: 1 },
+        { v: 0.6828, c: "var(--chart-5)", op: 1 },
+        { v: 0.6910, c: "var(--chart-1)", op: 1 },
+      ],
+    },
+    {
+      group: "Calibrated → LLM/Lang Drift",
+      sub: "1,090 runs · LL 0.582 → 0.536",
+      vals: [
+        { v: 0.6071, c: "var(--muted-foreground)", op: 0.55 },
+        { v: 0.6539, c: "var(--chart-4)", op: 1 },
+        { v: 0.7030, c: "var(--chart-5)", op: 1 },
+        { v: 0.7054, c: "var(--chart-1)", op: 1 },
+      ],
+    },
+    {
+      group: "Zero-Drift Stationary Ctrl",
+      sub: "795 runs · LP drops -4.9pp",
+      vals: [
+        { v: 0.6086, c: "var(--muted-foreground)", op: 0.55 },
+        { v: 0.5597, c: "var(--destructive, var(--chart-4))", op: 1 },
+        { v: 0.6601, c: "var(--chart-5)", op: 1 },
+        { v: 0.6600, c: "var(--chart-1)", op: 1 },
+      ],
+    },
+  ];
+
+  const svg2 = document.getElementById("chart-p2b");
+  const l2 = 44, r2 = 668, t2 = 14, b2 = 156;
+  const yMin = 0.48, yMax = 0.74;
+  const yOf = v => b2 - ((v - yMin) / (yMax - yMin)) * (b2 - t2);
+
+  for (const tk of [0.50, 0.55, 0.60, 0.65, 0.70]) {
+    const y = yOf(tk);
+    svg2.appendChild(el("line", { x1: l2, y1: y, x2: r2, y2: y, class: tk === 0.50 ? "zero-line" : "grid-line" }));
+    svg2.appendChild(el("text", { x: l2 - 6, y: y + 3.5, "text-anchor": "end", class: "axis-lbl" }, tk.toFixed(2)));
+  }
+
+  const gw = (r2 - l2) / p2bData.length;
+  const barW = 30, gap = 8;
+  p2bData.forEach((g, gi) => {
+    const cx = l2 + gi * gw + gw / 2;
+    const totalW = g.vals.length * barW + (g.vals.length - 1) * gap;
+    const startX = cx - totalW / 2;
+    g.vals.forEach((item, bi) => {
+      const bx = startX + bi * (barW + gap);
+      const by = yOf(item.v);
+      const bh = Math.max(b2 - by, 2);
+      svg2.appendChild(el("rect", { x: bx, y: by, width: barW, height: bh, rx: 3, fill: item.c, opacity: item.op }));
+      svg2.appendChild(el("text", {
+        x: bx + barW / 2, y: by - 4, "text-anchor": "middle",
+        class: bi === 3 ? "val-lbl" : "val-lbl-muted",
+      }, item.v.toFixed(3)));
+    });
+    svg2.appendChild(el("text", { x: cx, y: b2 + 16, "text-anchor": "middle", class: "axis-lbl", style: "fill: var(--foreground); font-weight: 600;" }, g.group));
+    svg2.appendChild(el("text", { x: cx, y: b2 + 30, "text-anchor": "middle", class: "axis-lbl", style: "font-size: 10px;" }, g.sub));
+  });
+})();
+</script>
+</body>
+</html>
