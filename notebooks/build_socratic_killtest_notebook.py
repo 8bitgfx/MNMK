@@ -858,114 +858,139 @@ ALL_RESULTS["part_b_guardrail"] = {
 }
 '''
 
-    cell4_laya = '''#@title 4. Part C (T1.4A[2/2] + T1.4B) — Laya Prospective Layer Law + Mandatory Harness-Only Early-Stop Ablation
+    cell4_laya = '''#@title 4. Part C (T1.4A[2/2] + T1.4B) — Exact Multi-Checkpoint Laya (1,510 runs, 4,530 ckpts) + Mandatory Harness-Only Ablation
 from huggingface_hub import snapshot_download
 from safetensors.torch import load_file
 
 # ---------------------------------------------------------------------
-# 4.1 Load musacim/termination-lag-trajectories & Extract 8 Zero-Cost Harness Signals
+# 4.1 Load 4 Splits of musacim/termination-lag-trajectories & Extract 10 Strictly Causal Harness Signals
 # ---------------------------------------------------------------------
-print("Loading musacim/termination-lag-trajectories...")
+print("Loading musacim/termination-lag-trajectories (4 splits)...")
 ds_tl_raw = load_dataset("musacim/termination-lag-trajectories")
-split_name = "train" if "train" in ds_tl_raw else list(ds_tl_raw.keys())[0]
-ds_tl = ds_tl_raw[split_name]
-print(f"Loaded split={split_name}, rows={len(ds_tl)}, columns={ds_tl.column_names}")
+SPLITS_4 = ["qwen3coder_verified", "qwen3coder_multilingual", "laguna_verified", "laguna_multilingual"]
 
-# Normalize schema into per-run ordered checkpoint lists with 8 zero-cost runtime harness signals
-def extract_harness_signals(step_idx, total_steps, patch_text, trace_text, prev_patch_len, repeat_count):
-    p_txt = str(patch_text or "")
-    t_txt = str(trace_text or "")
-    t_low = t_txt.lower()
-    p_lines = p_txt.splitlines()
-    added_lines = sum(1 for ln in p_lines if ln.startswith("+") and not ln.startswith("+++"))
-    removed_lines = sum(1 for ln in p_lines if ln.startswith("-") and not ln.startswith("---"))
-    files_touched = sum(1 for ln in p_lines if ln.startswith("diff --git") or ln.startswith("+++ "))
-    test_ran = 1.0 if any(k in t_low for k in ("pytest", "unittest", "passed", "failed", "test_", "ran ")) else 0.0
-    test_passed = 1.0 if (test_ran > 0 and ("passed" in t_low or "ok" in t_low) and "failed" not in t_low[-400:] and "error" not in t_low[-400:]) else 0.0
-    has_traceback = 1.0 if ("traceback" in t_low[-600:] or "assertionerror" in t_low[-600:] or "syntaxerror" in t_low[-600:]) else 0.0
-    step_ratio = float(step_idx) / max(float(total_steps), 1.0)
-    patch_delta = math.log1p(abs(len(p_txt) - prev_patch_len))
+def format_turn_causal(turn):
+    st = turn.get("step", "?")
+    msg = str(turn.get("message") or "").strip()[:300]
+    tcs = turn.get("tool_calls") or []
+    tc_str = "; ".join(f"{tc.get('tool','')}({str(tc.get('arguments',''))[:120]})" for tc in tcs[:2])
+    obs = turn.get("observations") or []
+    obs_str = " ".join(str(o) for o in obs[:2]).strip()
+    if len(obs_str) > 360:
+        obs_str = obs_str[:160] + " ... " + obs_str[-180:]
+    return f"[Step {st}] Msg: {msg} | Tool: {tc_str} | Obs: {obs_str}"
+
+def extract_causal_harness_signals(turns_up_to_k, pids_up_to_k, step_k, first_edit):
+    # Strictly causal at step_k (NEVER uses future stop or future turns!)
+    non_none_pids = [p for p in pids_up_to_k if p is not None]
+    n_unique_patches = len(set(non_none_pids))
+    cur_pid = pids_up_to_k[-1] if pids_up_to_k else None
+    streak = 0
+    for p in reversed(pids_up_to_k):
+        if p == cur_pid and p is not None:
+            streak += 1
+        else:
+            break
+    recent = turns_up_to_k[-3:]
+    n_edits_recent = 0
+    n_tests_recent = 0
+    test_pass_recent = 0.0
+    err_recent = 0.0
+    done_cue = 0.0
+    for t in recent:
+        tcs = t.get("tool_calls") or []
+        tc_all = " ".join(str(tc.get("tool", "")) + " " + str(tc.get("arguments", "")) for tc in tcs).lower()
+        obs_all = " ".join(str(o) for o in (t.get("observations") or [])).lower()
+        msg_low = str(t.get("message") or "").lower()
+        if any(w in tc_all for w in ("str_replace", "create", "insert", "write", "patch", "edit")):
+            n_edits_recent += 1
+        is_test = any(w in tc_all for w in ("pytest", "unittest", "test_", "cargo test", "go test", "npm test", "mvn test", "rspec", "phpunit")) or any(w in obs_all for w in ("pytest", "ran ", "passed", "failed"))
+        if is_test:
+            n_tests_recent += 1
+            has_fail = any(w in obs_all[-500:] for w in ("failed", "error", "traceback", "assertionerror", "syntaxerror", "failures="))
+            has_pass = any(w in obs_all[-500:] for w in ("passed", " ok", "\\nok", "0 failed", "all tests"))
+            if has_pass and not has_fail:
+                test_pass_recent = 1.0
+        if any(w in obs_all[-500:] for w in ("traceback", "assertionerror", "syntaxerror", "failed", "importerror", "exit code: 1", "returncode: 1")):
+            err_recent = 1.0
+        if any(w in msg_low for w in ("all tests pass", "successfully fixed", "issue is resolved", "ready to submit", "complete", "everything passes", "tests are passing")):
+            done_cue = 1.0
+    tot_tests = 0
+    for t in turns_up_to_k:
+        tc_s = " ".join(str(tc.get("arguments", "")) for tc in (t.get("tool_calls") or [])).lower()
+        if "pytest" in tc_s or "test" in tc_s:
+            tot_tests += 1
     return np.array([
-        step_ratio,
-        math.log1p(step_idx),
-        math.log1p(added_lines + removed_lines),
-        math.log1p(files_touched),
-        test_ran,
-        test_passed,
-        has_traceback,
-        math.log1p(repeat_count) + 0.25 * patch_delta,
+        float(step_k) / 100.0,
+        math.log1p(step_k),
+        math.log1p(max(0, step_k - int(first_edit or step_k))),
+        math.log1p(n_unique_patches),
+        math.log1p(streak),
+        float(n_edits_recent),
+        float(n_tests_recent),
+        test_pass_recent,
+        err_recent,
+        done_cue + 0.15 * math.log1p(tot_tests),
     ], dtype=np.float32)
 
-# Detect whether rows are per-checkpoint or per-trajectory
-runs_map = collections.OrderedDict()
-cols = set(ds_tl.column_names)
-if "checkpoints" in cols:
-    for r_idx, row in enumerate(ds_tl):
-        run_id = str(row.get("instance_id") or row.get("task_id") or row.get("run_id") or f"run_{r_idx}")
-        ckpts = row["checkpoints"] or []
-        total_steps = int(row.get("total_steps") or row.get("n_steps") or max((int(c.get("step", i + 1)) for i, c in enumerate(ckpts)), default=1))
-        prev_len, rep_cnt = 0, 0
-        prev_p = ""
-        parsed = []
-        for ci, c in enumerate(ckpts):
-            patch = str(c.get("patch") or c.get("diff") or "")
-            if not patch.strip():
-                continue
-            step = int(c.get("step") or c.get("turn") or (ci + 1))
-            trace = str(c.get("trajectory") or c.get("context") or c.get("text") or patch)[:2400]
-            if patch == prev_p:
-                rep_cnt += 1
-            h8 = extract_harness_signals(step, total_steps, patch, trace, prev_len, rep_cnt)
-            prev_len, prev_p = len(patch), patch
-            y_res = 1.0 if bool(c.get("resolved") if "resolved" in c else c.get("passed", False)) else 0.0
-            parsed.append({
-                "run_id": run_id, "repo": run_id.split("__")[0], "step": step, "total_steps": max(total_steps, step),
-                "text": (trace + "\\n\\nPATCH:\\n" + patch)[:2600], "y": y_res, "harness": h8,
-            })
-        if parsed:
-            runs_map[run_id] = parsed
-else:
-    # Flat checkpoint rows grouped by run/instance identifier
-    id_col = next((c for c in ("run_id", "trajectory_id", "instance_id", "task_id") if c in cols), None)
-    step_col = next((c for c in ("step", "checkpoint_step", "turn", "step_idx") if c in cols), None)
-    y_col = next((c for c in ("resolved", "passed", "label", "checkpoint_resolved", "success") if c in cols), None)
-    patch_col = next((c for c in ("patch", "diff", "model_patch") if c in cols), None)
-    text_col = next((c for c in ("text", "trajectory", "context", "prompt", "observation") if c in cols), None)
-    tot_col = next((c for c in ("total_steps", "max_steps", "final_step", "n_steps") if c in cols), None)
-    print(f"Flat schema detected: id={id_col}, step={step_col}, y={y_col}, patch={patch_col}, text={text_col}, total={tot_col}")
-    grouped = collections.defaultdict(list)
-    for idx, row in enumerate(ds_tl):
-        rid = str(row[id_col]) if id_col else f"run_{idx}"
-        grouped[rid].append(row)
-    for rid, rlist in grouped.items():
-        if step_col:
-            rlist.sort(key=lambda x: int(x.get(step_col) or 0))
-        max_st = max((int(x.get(tot_col) or x.get(step_col) or 1) for x in rlist), default=len(rlist))
-        prev_len, rep_cnt, prev_p = 0, 0, ""
-        parsed = []
-        for ci, x in enumerate(rlist):
-            patch = str(x.get(patch_col) or "") if patch_col else ""
-            trace = str(x.get(text_col) or "") if text_col else ""
-            if not (patch.strip() or trace.strip()):
-                continue
-            st = int(x.get(step_col) or (ci + 1)) if step_col else (ci + 1)
-            if patch and patch == prev_p:
-                rep_cnt += 1
-            h8 = extract_harness_signals(st, max_st, patch, trace, prev_len, rep_cnt)
-            prev_len, prev_p = len(patch), patch
-            yv = x.get(y_col, 0) if y_col else 0
-            y_res = 1.0 if (yv is True or (isinstance(yv, (int, float)) and float(yv) >= 0.5) or str(yv).lower() == "true") else 0.0
-            parsed.append({
-                "run_id": rid, "repo": rid.split("__")[0], "step": st, "total_steps": max(max_st, st),
-                "text": (trace[:1800] + "\\nPATCH:\\n" + patch[:1000]).strip()[:2600], "y": y_res, "harness": h8,
-            })
-        if parsed:
-            runs_map[rid] = parsed
+run_list = []
+for sp in SPLITS_4:
+    ds_sp = ds_tl_raw[sp]
+    for row in ds_sp:
+        pids = row["step_patch_ids"] or []
+        non_empty = [i + 1 for i, p in enumerate(pids) if p is not None]
+        if not non_empty:
+            continue
+        try:
+            turns = json.loads(row["trajectory"]) if isinstance(row["trajectory"], str) else (row["trajectory"] or [])
+        except Exception:
+            continue
+        if not turns:
+            continue
+        turn_by_step = {int(t.get("step", idx + 1)): t for idx, t in enumerate(turns)}
+        stop_step = int(row["stop"] or max(turn_by_step.keys()))
+        first_edit = int(row["first_edit"] or non_empty[0])
+        first_correct = row["first_correct"]
+        resolved = bool(row["resolved"])
+        fc_pid = pids[int(first_correct) - 1] if (first_correct is not None and 1 <= int(first_correct) <= len(pids)) else None
 
-# Sort runs by repo to create realistic cross-repo drift stream; cap at 1600 runs (~4500 ckpts) for 5-min T4 runtime
-run_list = sorted(runs_map.values(), key=lambda ck: (ck[0]["repo"], ck[0]["run_id"]))[:1600]
+        if len(non_empty) <= 3:
+            cand_steps = list(non_empty)
+        else:
+            cand_steps = sorted(set([non_empty[0], non_empty[len(non_empty) // 2], non_empty[-1]]))
+        prompt_head = str(row.get("task_prompt") or "")[:500]
+        ck_rows = []
+        for sk in cand_steps:
+            turns_k = [t for t in turns if int(t.get("step", 0)) <= sk]
+            if not turns_k:
+                continue
+            pids_k = pids[:sk]
+            tail_txt = "\\n".join(format_turn_causal(t) for t in turns_k[-4:])
+            txt = f"ISSUE:\\n{prompt_head}\\n\\nRECENT STEPS (up to step {sk}):\\n{tail_txt}"[:2400]
+            h_vec = extract_causal_harness_signals(turns_k, pids_k, sk, first_edit)
+            is_final = (sk == cand_steps[-1])
+            if is_final:
+                yk = 1.0 if resolved else 0.0
+            else:
+                if first_correct is not None and sk >= int(first_correct):
+                    yk = 1.0 if (resolved or sk == int(first_correct) or (fc_pid is not None and pids[sk - 1] == fc_pid)) else 0.0
+                else:
+                    yk = 0.0
+            ck_rows.append({
+                "run_id": f"{sp}::{row['instance_id']}",
+                "split": sp,
+                "repo": str(row["instance_id"]).split("__")[0],
+                "step": int(sk),
+                "total_steps": int(max(stop_step, sk)),
+                "text": txt,
+                "y": float(yk),
+                "harness": h_vec,
+            })
+        if ck_rows:
+            run_list.append(ck_rows)
+
 all_ckpts = [c for ck in run_list for c in ck]
-print(f"Prepared {len(run_list)} runs ({len(all_ckpts)} non-empty checkpoints) | final resolve rate = {np.mean([ck[-1]['y'] for ck in run_list])*100:.2f}%")
+print(f"Prepared {len(run_list)} multi-checkpoint runs ({len(all_ckpts)} ckpts across {SPLITS_4}) | avg ckpts/run={len(all_ckpts)/len(run_list):.2f} | final resolve={np.mean([ck[-1]['y'] for ck in run_list])*100:.2f}% | ckpt pos rate={np.mean([c['y'] for c in all_ckpts])*100:.2f}%")
 
 # ---------------------------------------------------------------------
 # 4.2 Load Frozen convaiinnovations/laya & Extract 4 Layers (pooler, L-1, L-4, L-8) + m0
@@ -1032,7 +1057,6 @@ with torch.no_grad():
                     h = layer(h, src_key_padding_mask=pad)
             idx_m = marker_pos.clamp(min=0)[:, :, None].expand(-1, -1, h.size(-1))
             m_tok = torch.gather(h, 1, idx_m)
-            # Post-head marker difference vector ("pooler" decision bottleneck)
             h_pooler = (m_tok[:, 1, :] - m_tok[:, 0, :]).float()
             logits = laya_model.scorer(m_tok).squeeze(-1).float()
             logits = logits.masked_fill(~marker_mask, -1e4)
@@ -1043,13 +1067,28 @@ with torch.no_grad():
         laya_layers["layer_-4"].append(mpool(hs[max(1, n_h - 4)]).cpu().numpy().astype(np.float32))
         laya_layers["layer_-8"].append(mpool(hs[max(1, n_h - 8)]).cpu().numpy().astype(np.float32))
         m0_laya_list.append(z_noul.cpu().numpy().astype(np.float64))
-        if (s // BS_LAYA) % 25 == 0:
+        if (s // BS_LAYA) % 50 == 0:
             print(f"  Laya encoded {min(s + BS_LAYA, len(all_ckpts))}/{len(all_ckpts)} ckpts ({time.perf_counter() - t0_l:.1f}s)")
 
-laya_layers = {k: np.vstack(v) for k, v in laya_layers.items()}
+laya_layers_raw = {k: np.vstack(v) for k, v in laya_layers.items()}
 m0_laya = np.concatenate(m0_laya_list)
 y_laya = np.array([c["y"] for c in all_ckpts], dtype=np.float64)
 H_raw = np.vstack([c["harness"] for c in all_ckpts]).astype(np.float32)
+
+# Causal source-mean centering for mean-pooled layers (directly following diagnose_representation advice!)
+def causal_center(X):
+    X = np.asarray(X, dtype=np.float64)
+    out = np.empty_like(X, dtype=np.float32)
+    run_sum = np.zeros(X.shape[1], dtype=np.float64)
+    for i in range(len(X)):
+        if i >= 16:
+            out[i] = (X[i] - run_sum / float(i)).astype(np.float32)
+        else:
+            out[i] = X[i].astype(np.float32)
+        run_sum += X[i]
+    return _normalize_rows(out)
+
+laya_layers = {k: (laya_layers_raw[k] if k == "pooler" else causal_center(laya_layers_raw[k])) for k in laya_layers_raw}
 
 # Standardize harness features causally (using first 256 ckpts mean/std to prevent leakage)
 h_mu = np.mean(H_raw[:256], axis=0, keepdims=True)
@@ -1059,9 +1098,9 @@ H_std = np.clip((H_raw - h_mu) / h_sd, -5.0, 5.0).astype(np.float32)
 # ---------------------------------------------------------------------
 # 4.3 PROSPECTIVE Orthogonal Collapse-Law Prediction (Encoder 2/2: Laya)
 # ---------------------------------------------------------------------
-laya_layer_sel = auto_select_layer({k: v[:512] for k, v in laya_layers.items()}, m0_laya[:512], metric="cosine")
+laya_layer_sel = auto_select_layer({k: v[32:544] for k, v in laya_layers.items()}, m0_laya[32:544], metric="cosine")
 PRED_BEST_LAYA_LAYER = laya_layer_sel["best_layer"]
-print("\\n=== T1.4A [2/2]: PROSPECTIVE Laya ModernBERT Layer Audit (first 512 ckpts, ZERO labels) ===")
+print("\\n=== T1.4A [2/2]: PROSPECTIVE Laya ModernBERT Layer Audit (causally centered, ZERO labels) ===")
 for lname, lscore, lreg in laya_layer_sel["ranking"]:
     d = laya_layer_sel["diagnostics"][lname]
     print(f"  {lname:10s} | regime={lreg:16s} | score={lscore:.4f} | PR={d['participation_ratio']:5.2f} | orth_PR={d['orthogonal_pr']:5.2f} | adj_orth_var={d['adj_orthogonal_var_frac']:.3f} | R2(phi->m0)={d['r2_m0_from_phi']:.3f}")
@@ -1082,10 +1121,9 @@ print(f"Prospective Layer Law [Laya]: predicted={PRED_BEST_LAYA_LAYER}, oracle={
 # ---------------------------------------------------------------------
 # 4.4 Mandatory Harness-Only vs. Laya-Only vs. Laya+Harness Early-Stop Replay (tau sweep)
 # ---------------------------------------------------------------------
-# Construct fused representation: [L2(phi_laya_best), 0.75 * L2(H_std)] -> L2 normalized
 phi_laya_best = _normalize_rows(laya_layers[PRED_BEST_LAYA_LAYER])
 phi_harness_only = _normalize_rows(H_std)
-phi_fused = _normalize_rows(np.hstack([phi_laya_best, 0.75 * phi_harness_only]).astype(np.float32))
+phi_fused = _normalize_rows(np.hstack([phi_laya_best, 0.85 * phi_harness_only]).astype(np.float32))
 m0_neutral = np.zeros_like(m0_laya)
 
 # Full-stream checkpoint AUROC comparison (before bandit early-stop sweep)

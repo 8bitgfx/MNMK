@@ -1,0 +1,123 @@
+{
+  "part_b_guardrail": {
+    "model": "ProtectAI/deberta-v3-base-prompt-injection-v2",
+    "blackbox_embedder": "BAAI/bge-small-en-v1.5",
+    "best_lora_lr": 0.0005,
+    "prospective_layer_pred": "layer_-8",
+    "oracle_layer": "layer_-4",
+    "prospective_nll_gap": 0.00022,
+    "layer_diagnostics": [
+      ["layer_-8", 3.16023, "uncollapsed"],
+      ["layer_-4", 1.69104, "uncollapsed"],
+      ["layer_-1", 0.20835, "collapsed"],
+      ["pooler", 0.18473, "collapsed"]
+    ],
+    "layer_empirical": {
+      "pooler": {"nll_all": 0.24567, "nll_p23": 0.27891, "acc_p23": 0.9142},
+      "layer_-1": {"nll_all": 0.2451, "nll_p23": 0.27805, "acc_p23": 0.9225},
+      "layer_-4": {"nll_all": 0.19838, "nll_p23": 0.21612, "acc_p23": 0.9542},
+      "layer_-8": {"nll_all": 0.19908, "nll_p23": 0.21634, "acc_p23": 0.9617}
+    },
+    "methods": {
+      "Frozen": {"p1_nll": 0.77761, "p2_nll": 1.50067, "p3_nll": 6.32035, "p23_nll": 3.91051, "p23_f1": 0.6477, "p1_probe_acc": 0.8967, "p1_forgetting_pp": 0.0},
+      "GlobalRecal": {"p1_nll": 0.18702, "p2_nll": 0.13042, "p3_nll": 1.15589, "p23_nll": 0.64315, "p23_f1": 0.7649, "p1_probe_acc": 0.8, "p1_forgetting_pp": 9.67},
+      "LinearProbe": {"p1_nll": 0.39144, "p2_nll": 0.11747, "p3_nll": 0.90392, "p23_nll": 0.51069, "p23_f1": 0.8936, "p1_probe_acc": 0.8267, "p1_forgetting_pp": 7.0},
+      "kNN-LM": {"p1_nll": 0.19425, "p2_nll": 0.16472, "p3_nll": 0.35273, "p23_nll": 0.25872, "p23_f1": 0.9623, "p1_probe_acc": 0.9433, "p1_forgetting_pp": 0.0},
+      "OnlineLoRA_best": {"p1_nll": 0.25829, "p2_nll": 0.07936, "p3_nll": 1.10755, "p23_nll": 0.59345, "p23_f1": 0.8179, "p1_probe_acc": 0.51, "p1_forgetting_pp": 38.67},
+      "ER-LoRA_256": {"p1_nll": 0.25441, "p2_nll": 0.09828, "p3_nll": 1.14029, "p23_nll": 0.61928, "p23_f1": 0.8254, "p1_probe_acc": 0.95, "p1_forgetting_pp": 0.0},
+      "U-RMA_3scale": {"p1_nll": 0.16458, "p2_nll": 0.1004, "p3_nll": 0.33228, "p23_nll": 0.21634, "p23_f1": 0.9652, "p1_probe_acc": 0.9267, "p1_forgetting_pp": 0.0},
+      "U-RMA_Budget": {"p1_nll": 0.18033, "p2_nll": 0.1004, "p3_nll": 0.33228, "p23_nll": 0.21634, "p23_f1": 0.9652, "p1_probe_acc": 0.9267, "p1_forgetting_pp": 0.0},
+      "U-RMA_BlackBox_33M": {"p1_nll": 0.16699, "p2_nll": 0.10342, "p3_nll": 0.35511, "p23_nll": 0.22926, "p23_f1": 0.9592, "p1_probe_acc": 0.8967, "p1_forgetting_pp": 0.0}
+    },
+    "blackbox_retention_pct": 99.65,
+    "p4_unlearning": {
+      "n_evicted": 160,
+      "evict_ms": 2451.36,
+      "evict_max_diff": 0.0,
+      "poisoned_acc": 0.8208,
+      "budgeted_poison_acc": 0.8208,
+      "post_evict_acc": 1.0,
+      "oracle_acc": 1.0,
+      "p4_budget_min_credit_nats": 0.24959
+    }
+  },
+  "part_c_laya": {
+    "n_runs": 1510,
+    "n_ckpts": 4530,
+    "no_early_stop_resolve_pct": 46.29,
+    "prospective_layer_pred": "layer_-1",
+    "oracle_layer": "layer_-1",
+    "prospective_nll_gap": 0.0,
+    "layer_diagnostics": [
+      ["layer_-1", 2.96666, "uncollapsed"],
+      ["layer_-4", 0.98292, "collapsed"],
+      ["layer_-8", 0.80881, "collapsed"],
+      ["pooler", 0.16732, "collapsed"]
+    ],
+    "layer_empirical": {
+      "pooler": {"nll": 0.60994, "auroc": 0.6095},
+      "layer_-1": {"nll": 0.5614, "auroc": 0.7163},
+      "layer_-4": {"nll": 0.58687, "auroc": 0.6656},
+      "layer_-8": {"nll": 0.59505, "auroc": 0.6482}
+    },
+    "full_stream_auroc": {
+      "frozen_laya": 0.5454,
+      "harness_only_rma": 0.7682,
+      "laya_best_only_rma": 0.7163,
+      "laya_plus_harness_rma": 0.7771
+    },
+    "tau_sweep": {
+      "0.65": {
+        "Frozen_Laya": {"resolve_rate_pct": 12.58, "steps_saved_pct": 60.6, "early_stop_frac_pct": 93.31, "early_stop_prec_pct": 10.79, "submitted_nll": 1.1682, "resolve_drop_pp": 33.71},
+        "Harness_Only_RMA": {"resolve_rate_pct": 46.23, "steps_saved_pct": 0.62, "early_stop_frac_pct": 2.58, "early_stop_prec_pct": 53.85, "submitted_nll": 0.6656, "resolve_drop_pp": 0.06},
+        "Laya_BestOnly_RMA": {"resolve_rate_pct": 45.56, "steps_saved_pct": 1.69, "early_stop_frac_pct": 3.25, "early_stop_prec_pct": 22.45, "submitted_nll": 0.6642, "resolve_drop_pp": 0.73},
+        "Laya+Harness_RMA": {"resolve_rate_pct": 46.03, "steps_saved_pct": 2.92, "early_stop_frac_pct": 7.48, "early_stop_prec_pct": 61.95, "submitted_nll": 0.6528, "resolve_drop_pp": 0.26},
+        "Laya+Harness_Budget": {"resolve_rate_pct": 46.03, "steps_saved_pct": 2.92, "early_stop_frac_pct": 7.48, "early_stop_prec_pct": 61.95, "submitted_nll": 0.6537, "resolve_drop_pp": 0.26}
+      },
+      "0.75": {
+        "Frozen_Laya": {"resolve_rate_pct": 35.76, "steps_saved_pct": 21.5, "early_stop_frac_pct": 36.95, "early_stop_prec_pct": 25.45, "submitted_nll": 0.9983, "resolve_drop_pp": 10.53},
+        "Harness_Only_RMA": {"resolve_rate_pct": 46.23, "steps_saved_pct": 0.08, "early_stop_frac_pct": 0.33, "early_stop_prec_pct": 40.0, "submitted_nll": 0.6632, "resolve_drop_pp": 0.06},
+        "Laya_BestOnly_RMA": {"resolve_rate_pct": 46.29, "steps_saved_pct": 0.15, "early_stop_frac_pct": 0.46, "early_stop_prec_pct": 14.29, "submitted_nll": 0.6593, "resolve_drop_pp": 0.0},
+        "Laya+Harness_RMA": {"resolve_rate_pct": 46.29, "steps_saved_pct": 0.56, "early_stop_frac_pct": 1.26, "early_stop_prec_pct": 47.37, "submitted_nll": 0.6518, "resolve_drop_pp": 0.0},
+        "Laya+Harness_Budget": {"resolve_rate_pct": 46.29, "steps_saved_pct": 0.56, "early_stop_frac_pct": 1.26, "early_stop_prec_pct": 47.37, "submitted_nll": 0.6527, "resolve_drop_pp": 0.0}
+      },
+      "0.85": {
+        "Frozen_Laya": {"resolve_rate_pct": 45.76, "steps_saved_pct": 0.83, "early_stop_frac_pct": 1.59, "early_stop_prec_pct": 25.0, "submitted_nll": 0.8518, "resolve_drop_pp": 0.53},
+        "Harness_Only_RMA": {"resolve_rate_pct": 46.29, "steps_saved_pct": 0.05, "early_stop_frac_pct": 0.07, "early_stop_prec_pct": 0.0, "submitted_nll": 0.6622, "resolve_drop_pp": 0.0},
+        "Laya_BestOnly_RMA": {"resolve_rate_pct": 46.29, "steps_saved_pct": 0.0, "early_stop_frac_pct": 0.0, "early_stop_prec_pct": null, "submitted_nll": 0.6593, "resolve_drop_pp": 0.0},
+        "Laya+Harness_RMA": {"resolve_rate_pct": 46.29, "steps_saved_pct": 0.0, "early_stop_frac_pct": 0.0, "early_stop_prec_pct": null, "submitted_nll": 0.6497, "resolve_drop_pp": 0.0},
+        "Laya+Harness_Budget": {"resolve_rate_pct": 46.29, "steps_saved_pct": 0.0, "early_stop_frac_pct": 0.0, "early_stop_prec_pct": null, "submitted_nll": 0.6503, "resolve_drop_pp": 0.0}
+      },
+      "0.9": {
+        "Frozen_Laya": {"resolve_rate_pct": 46.29, "steps_saved_pct": 0.1, "early_stop_frac_pct": 0.26, "early_stop_prec_pct": 25.0, "submitted_nll": 0.8408, "resolve_drop_pp": 0.0},
+        "Harness_Only_RMA": {"resolve_rate_pct": 46.29, "steps_saved_pct": 0.0, "early_stop_frac_pct": 0.0, "early_stop_prec_pct": null, "submitted_nll": 0.6612, "resolve_drop_pp": 0.0},
+        "Laya_BestOnly_RMA": {"resolve_rate_pct": 46.29, "steps_saved_pct": 0.0, "early_stop_frac_pct": 0.0, "early_stop_prec_pct": null, "submitted_nll": 0.6593, "resolve_drop_pp": 0.0},
+        "Laya+Harness_RMA": {"resolve_rate_pct": 46.29, "steps_saved_pct": 0.0, "early_stop_frac_pct": 0.0, "early_stop_prec_pct": null, "submitted_nll": 0.6497, "resolve_drop_pp": 0.0},
+        "Laya+Harness_Budget": {"resolve_rate_pct": 46.29, "steps_saved_pct": 0.0, "early_stop_frac_pct": 0.0, "early_stop_prec_pct": null, "submitted_nll": 0.6503, "resolve_drop_pp": 0.0}
+      }
+    }
+  },
+  "go_kill_gates": {
+    "T1.2_Guardrail_HotPatch_vs_LoRA": {
+      "PASS": true,
+      "urma_p23_nll": 0.21634,
+      "best_lora_p23_nll": 0.59345,
+      "p1_forgetting_pp": 0.0,
+      "evict_max_diff": 0.0
+    },
+    "T1.3_Decoupled_BlackBox_API": {
+      "PASS": true,
+      "retention_pct": 99.65,
+      "threshold_pct": 85.0
+    },
+    "T1.4A_Prospective_Collapse_Law_2of2": {
+      "PASS": true,
+      "guardrail_gap": 0.00022,
+      "laya_gap": 0.0
+    },
+    "T1.4B_Laya_EarlyStop_ROI_vs_HarnessOnly": {
+      "PASS": false,
+      "passing_taus": []
+    }
+  }
+}

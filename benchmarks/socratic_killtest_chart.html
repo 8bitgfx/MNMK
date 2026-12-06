@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Socratic Tier-1 Kill-Test Results (Colab T4)</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+  }
+
+  /* Gate summary strip */
+  .gates {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 620px) {
+    .gates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  .card {
+    background: var(--card);
+    color: var(--card-foreground, var(--foreground));
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+
+  .gate-card {
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .gate-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .gate-id {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    color: var(--muted-foreground);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .pill-go {
+    background: color-mix(in srgb, var(--success) 16%, transparent);
+    color: var(--success);
+    border: 1px solid color-mix(in srgb, var(--success) 38%, transparent);
+  }
+  .pill-kill {
+    background: var(--destructive-surface, color-mix(in srgb, var(--destructive) 16%, transparent));
+    color: var(--destructive);
+    border: 1px solid color-mix(in srgb, var(--destructive) 38%, transparent);
+  }
+  .pill-warn {
+    background: var(--warning-surface, color-mix(in srgb, var(--warning) 16%, transparent));
+    color: var(--warning);
+    border: 1px solid color-mix(in srgb, var(--warning) 38%, transparent);
+  }
+  .pill-muted {
+    background: var(--muted);
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
+  }
+
+  .gate-metric {
+    font-size: 19px;
+    font-weight: 700;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+  .gate-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .gate-sub {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    line-height: 1.3;
+  }
+
+  /* Section header */
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin: 0;
+  }
+  .card-sub {
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+    margin: 2px 0 0 0;
+  }
+
+  /* Segmented control */
+  .tabs {
+    display: inline-flex;
+    background: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius, 8px) - 2px);
+    padding: 2px;
+    gap: 2px;
+  }
+  .tab {
+    border: none;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-family: var(--font-sans, system-ui, sans-serif);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: calc(var(--radius, 8px) - 4px);
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .tab.active {
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 10%, transparent);
+  }
+
+  /* Guardrail bar rows */
+  .bar-chart {
+    height: 248px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 7px;
+  }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 156px minmax(0, 1fr) 124px;
+    align-items: center;
+    gap: 10px;
+  }
+  @media (max-width: 560px) {
+    .bar-row { grid-template-columns: 114px minmax(0, 1fr) 108px; gap: 6px; }
+  }
+  .bar-label {
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bar-label.highlight {
+    font-weight: 700;
+    color: var(--foreground);
+  }
+  .track {
+    position: relative;
+    height: 20px;
+    background: var(--muted);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .fill {
+    height: 100%;
+    border-radius: 5px;
+    transition: width 220ms ease;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 6px;
+  }
+  .bar-meta {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .val-strong {
+    font-weight: 700;
+    min-width: 44px;
+    text-align: right;
+  }
+  .forget-tag {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    min-width: 68px;
+    text-align: center;
+  }
+  .foot-note {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+    font-family: var(--font-mono, ui-monospace, monospace);
+  }
+  .foot-note strong {
+    color: var(--foreground);
+  }
+
+  /* Lower 2-column grid */
+  .lower {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 620px) {
+    .lower { grid-template-columns: 1fr; }
+  }
+
+  /* Collapse law table-chart */
+  .enc-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .enc-group + .enc-group {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .enc-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .enc-gap {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 10.5px;
+    color: var(--success);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .layer-row {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr) 54px 66px;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+  }
+  .layer-track {
+    height: 12px;
+    background: var(--muted);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .layer-fill {
+    height: 100%;
+    border-radius: 4px;
+  }
+  .layer-tag {
+    font-size: 9.5px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    text-align: center;
+    font-weight: 700;
+  }
+
+  /* Laya AUROC + Bandit Replay */
+  .auroc-chart {
+    height: 146px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .auroc-row {
+    display: grid;
+    grid-template-columns: 126px minmax(0, 1fr) 48px;
+    align-items: center;
+    gap: 8px;
+  }
+  .auroc-name {
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .auroc-track {
+    position: relative;
+    height: 18px;
+    background: var(--muted);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .auroc-fill {
+    height: 100%;
+    border-radius: 4px;
+  }
+  .auroc-val {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11.5px;
+    font-weight: 700;
+    text-align: right;
+  }
+
+  .replay-box {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius, 8px) - 2px);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .replay-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .replay-grid {
+    display: grid;
+    grid-template-columns: 1fr auto auto auto;
+    gap: 4px 10px;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 10.5px;
+    align-items: center;
+  }
+  .replay-grid .th {
+    color: var(--muted-foreground);
+    font-weight: 600;
+    font-size: 10px;
+  }
+  .num { text-align: right; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- 4 Socratic Gate Verdict Cards -->
+  <div class="gates">
+    <div class="card gate-card">
+      <div class="gate-top">
+        <span class="gate-id">T1.2</span>
+        <span class="pill pill-go">GO · PASS</span>
+      </div>
+      <div class="gate-metric" style="color: var(--success)">2.74×</div>
+      <div class="gate-title">Guardrail vs LoRA</div>
+      <div class="gate-sub">0.216 vs 0.593 NLL · 0.00 pp forget · 0.00e+00 evict</div>
+    </div>
+
+    <div class="card gate-card">
+      <div class="gate-top">
+        <span class="gate-id">T1.3</span>
+        <span class="pill pill-go">GO · PASS</span>
+      </div>
+      <div class="gate-metric" style="color: var(--chart-2)">99.65%</div>
+      <div class="gate-title">Black-Box API (33M)</div>
+      <div class="gate-sub">0.229 NLL (gate ≥85%) · zero weights accessed</div>
+    </div>
+
+    <div class="card gate-card">
+      <div class="gate-top">
+        <span class="gate-id">T1.4A</span>
+        <span class="pill pill-go">GO · 2 / 2</span>
+      </div>
+      <div class="gate-metric" style="color: var(--chart-1)">ρ = +1.00</div>
+      <div class="gate-title">Collapse Law (0-label)</div>
+      <div class="gate-sub">+0.00022 &amp; +0.00000 nats gap to oracle layer</div>
+    </div>
+
+    <div class="card gate-card">
+      <div class="gate-top">
+        <span class="gate-id">T1.4B</span>
+        <span class="pill pill-kill">KILL · PIVOT</span>
+      </div>
+      <div class="gate-metric" style="color: var(--destructive)">2.92%</div>
+      <div class="gate-title">Laya Early-Stop ROI</div>
+      <div class="gate-sub">Steps saved @ τ=0.65 (&lt;10% gate) · AUROC 0.777</div>
+    </div>
+  </div>
+
+  <!-- Chart 1: Guardrail Hot-Patching Benchmark -->
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">Guardrail Hot-Patching Under Drift (DeBERTa-v3 Prompt-Injection, Colab T4)</h2>
+        <p class="card-sub">Phase P2 zero-day attacks + P3 benign false-positive shift · comparing U-RMA (white-box &amp; black-box) vs. Online LoRA &amp; ER-LoRA</p>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Guardrail Metric">
+        <button class="tab active" data-metric="nll" role="tab" aria-selected="true">P2+P3 NLL ↓</button>
+        <button class="tab" data-metric="f1" role="tab" aria-selected="false">P2+P3 F1 ↑</button>
+        <button class="tab" data-metric="forget" role="tab" aria-selected="false">P1 Forget ↓</button>
+      </div>
+    </div>
+
+    <div class="bar-chart" id="guardrail-chart"></div>
+
+    <div class="foot-note">
+      <span>Frozen Guardrail: <strong>3.911 NLL</strong> (18.1× worse) · <strong>0.648 F1</strong></span>
+      <span>P4 Unlearning (evict 160): <strong>82.1% → 100.0%</strong> · max_diff <strong>0.00e+00</strong></span>
+      <span>U-RMA_Budget P4 min credit: <strong>+0.250 nats</strong></span>
+    </div>
+  </div>
+
+  <!-- Lower Row: Prospective Collapse Law + Laya 4,530-Ckpt Ablation -->
+  <div class="lower">
+    <!-- Left: Prospective Orthogonal Collapse Law -->
+    <div class="card">
+      <div class="card-head" style="margin-bottom: 10px;">
+        <div>
+          <h2 class="card-title">Prospective Collapse Law (Zero Drift Labels)</h2>
+          <p class="card-sub">A priori orthogonal-residual score vs. empirical NLL on 2 unseen encoders</p>
+        </div>
+      </div>
+
+      <div class="enc-group">
+        <div class="enc-header">
+          <span>DeBERTa-v3 Guardrail</span>
+          <span class="enc-gap">gap +0.00022 nats</span>
+        </div>
+        <div id="collapse-guardrail"></div>
+      </div>
+
+      <div class="enc-group">
+        <div class="enc-header">
+          <span>Laya ModernBERT (ρ=+1.00)</span>
+          <span class="enc-gap">gap +0.00000 nats</span>
+        </div>
+        <div id="collapse-laya"></div>
+      </div>
+    </div>
+
+    <!-- Right: Laya Discrimination & Honest Early-Stop Verdict -->
+    <div class="card">
+      <div class="card-head" style="margin-bottom: 10px;">
+        <div>
+          <h2 class="card-title">Laya Multi-Step SWE-Agent (1,510 Runs · 4,530 Ckpts)</h2>
+          <p class="card-sub">Full-stream checkpoint AUROC (causal 10-signal harness) &amp; bandit replay</p>
+        </div>
+      </div>
+
+      <div class="auroc-chart" id="laya-auroc"></div>
+
+      <div class="replay-box">
+        <div class="replay-head">
+          <span>Strict Bandit Replay @ τ = 0.65 (NoEarlyStop = 46.29%)</span>
+          <span class="pill pill-kill" style="font-size: 9.5px;">&lt; 10% saved</span>
+        </div>
+        <div class="replay-grid">
+          <span class="th">Policy</span>
+          <span class="th num">Saved</span>
+          <span class="th num">Prec</span>
+          <span class="th num">ΔRes</span>
+
+          <span style="font-weight:700; color: var(--foreground);">Laya+Harness RMA</span>
+          <span class="num" style="font-weight:700; color: var(--chart-1);">2.92%</span>
+          <span class="num">62.0%</span>
+          <span class="num">-0.26 pp</span>
+
+          <span>Harness-Only RMA</span>
+          <span class="num">0.62%</span>
+          <span class="num">53.8%</span>
+          <span class="num">-0.06 pp</span>
+
+          <span>Laya-Best-Only RMA</span>
+          <span class="num">1.69%</span>
+          <span class="num">22.4%</span>
+          <span class="num">-0.73 pp</span>
+
+          <span style="color: var(--muted-foreground);">Frozen Laya</span>
+          <span class="num" style="color: var(--muted-foreground);">60.6%</span>
+          <span class="num" style="color: var(--destructive);">10.8%</span>
+          <span class="num" style="color: var(--destructive);">-33.7 pp</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const GUARDRAIL_METHODS = [
+  { name: "U-RMA 3-scale",       nll: 0.21634, f1: 0.9652, forget: 0.00,  color: "var(--chart-1)", highlight: true },
+  { name: "U-RMA Black-Box 33M", nll: 0.22926, f1: 0.9592, forget: 0.00,  color: "var(--chart-2)", highlight: true },
+  { name: "kNN-LM",              nll: 0.25872, f1: 0.9623, forget: 0.00,  color: "var(--chart-3)", highlight: false },
+  { name: "LinearProbe",         nll: 0.51069, f1: 0.8936, forget: 7.00,  color: "var(--chart-4)", highlight: false },
+  { name: "OnlineLoRA (best)",   nll: 0.59345, f1: 0.8179, forget: 38.67, color: "var(--destructive)", highlight: false },
+  { name: "ER-LoRA (rep=256)",   nll: 0.61928, f1: 0.8254, forget: 0.00,  color: "var(--warning)", highlight: false },
+  { name: "GlobalRecal",         nll: 0.64315, f1: 0.7649, forget: 9.67,  color: "var(--chart-5)", highlight: false },
+];
+
+const COLLAPSE_GUARDRAIL = [
+  { layer: "layer_-8", score: 3.160, nll: 0.2163, status: "PRED",     ok: true },
+  { layer: "layer_-4", score: 1.691, nll: 0.2161, status: "ORACLE",   ok: true },
+  { layer: "layer_-1", score: 0.208, nll: 0.2781, status: "COLLAPSE", ok: false },
+  { layer: "pooler",   score: 0.185, nll: 0.2789, status: "COLLAPSE", ok: false },
+];
+
+const COLLAPSE_LAYA = [
+  { layer: "layer_-1", score: 2.967, nll: 0.5614, status: "PRED=#1",  ok: true },
+  { layer: "layer_-4", score: 0.983, nll: 0.5869, status: "COLLAPSE", ok: false },
+  { layer: "layer_-8", score: 0.809, nll: 0.5951, status: "COLLAPSE", ok: false },
+  { layer: "pooler",   score: 0.167, nll: 0.6099, status: "COLLAPSE", ok: false },
+];
+
+const LAYA_AUROC = [
+  { name: "Laya+Harness + RMA", auroc: 0.7771, color: "var(--chart-1)", bold: true },
+  { name: "Harness-Only (10 sig)", auroc: 0.7682, color: "var(--chart-2)", bold: false },
+  { name: "Laya-Best-Only (-1)", auroc: 0.7163, color: "var(--chart-3)", bold: false },
+  { name: "Frozen Laya",         auroc: 0.5454, color: "var(--muted-foreground)", bold: false },
+];
+
+function renderGuardrail(metric) {
+  const host = document.getElementById("guardrail-chart");
+  host.innerHTML = "";
+  const maxVal = metric === "nll" ? 0.68 : metric === "f1" ? 1.0 : 42.0;
+
+  GUARDRAIL_METHODS.forEach(m => {
+    const val = m[metric];
+    const pct = metric === "forget"
+      ? (val === 0 ? 1.5 : Math.max(3, (val / maxVal) * 100))
+      : Math.max(4, (val / maxVal) * 100);
+
+    const row = document.createElement("div");
+    row.className = "bar-row";
+
+    const valStr = metric === "nll" ? val.toFixed(3)
+                 : metric === "f1" ? val.toFixed(3)
+                 : val.toFixed(1) + " pp";
+
+    const forgetClass = m.forget === 0 ? "pill-go" : m.forget > 15 ? "pill-kill" : "pill-warn";
+    const badgeText = metric === "forget"
+      ? `F1 ${m.f1.toFixed(2)}`
+      : m.forget === 0 ? "0.0pp fgt" : `-${m.forget.toFixed(1)}pp`;
+
+    row.innerHTML = `
+      <div class="bar-label ${m.highlight ? "highlight" : ""}" title="${m.name}">${m.name}</div>
+      <div class="track">
+        <div class="fill" style="width:${pct.toFixed(1)}%; background:${m.color}; opacity:${m.highlight ? "1" : "0.82"};"></div>
+      </div>
+      <div class="bar-meta">
+        <span class="val-strong">${valStr}</span>
+        <span class="forget-tag ${metric === "forget" ? "pill-muted" : forgetClass}">${badgeText}</span>
+      </div>
+    `;
+    host.appendChild(row);
+  });
+}
+
+function renderCollapse(targetId, items, maxScore) {
+  const host = document.getElementById(targetId);
+  host.innerHTML = "";
+  items.forEach(d => {
+    const pct = Math.max(4, (d.score / maxScore) * 100);
+    const barColor = d.ok ? "var(--chart-1)" : "var(--destructive)";
+    const tagClass = d.ok ? "pill-go" : "pill-kill";
+    const row = document.createElement("div");
+    row.className = "layer-row";
+    row.innerHTML = `
+      <span style="font-weight:${d.ok ? 700 : 500}">${d.layer}</span>
+      <div class="layer-track">
+        <div class="layer-fill" style="width:${pct.toFixed(1)}%; background:${barColor}; opacity:${d.ok ? 1 : 0.7};"></div>
+      </div>
+      <span class="num" style="font-weight:${d.ok ? 700 : 400}">${d.nll.toFixed(4)}</span>
+      <span class="layer-tag ${tagClass}">${d.status}</span>
+    `;
+    host.appendChild(row);
+  });
+}
+
+function renderAuroc() {
+  const host = document.getElementById("laya-auroc");
+  host.innerHTML = "";
+  LAYA_AUROC.forEach(d => {
+    // Scale 0.50 -> 0.85 so differences above chance (0.50) read cleanly
+    const pct = Math.max(6, ((d.auroc - 0.50) / 0.32) * 100);
+    const row = document.createElement("div");
+    row.className = "auroc-row";
+    row.innerHTML = `
+      <div class="auroc-name" style="font-weight:${d.bold ? 700 : 500}">${d.name}</div>
+      <div class="auroc-track">
+        <div class="auroc-fill" style="width:${Math.min(100, pct).toFixed(1)}%; background:${d.color};"></div>
+      </div>
+      <div class="auroc-val">${d.auroc.toFixed(3)}</div>
+    `;
+    host.appendChild(row);
+  });
+}
+
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(b => {
+      b.classList.remove("active");
+      b.setAttribute("aria-selected", "false");
+    });
+    btn.classList.add("active");
+    btn.setAttribute("aria-selected", "true");
+    renderGuardrail(btn.dataset.metric);
+  });
+});
+
+renderGuardrail("nll");
+renderCollapse("collapse-guardrail", COLLAPSE_GUARDRAIL, 3.3);
+renderCollapse("collapse-laya", COLLAPSE_LAYA, 3.3);
+renderAuroc();
+</script>
+</body>
+</html>
