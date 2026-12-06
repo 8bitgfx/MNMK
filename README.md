@@ -5,14 +5,17 @@
   </picture>
 </p>
 
-<p align="center"><b>Fix drift. Keep the model.</b><br>A removable adapter that corrects a frozen LightGBM, CatBoost or XGBoost model<br>from a memory of its recent errors, and does nothing when there is nothing to fix.</p>
+<p align="center"><b>Fix drift. Keep the model.</b><br>A removable adapter that wraps a frozen LightGBM, CatBoost, XGBoost, or representation-exposing model<br>using online recalibration and recent error memory, with opt-in loss-budget wrappers.</p>
 
 <p align="center">
   <a href="https://github.com/aviadr1/residual-memory-adapter/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/aviadr1/residual-memory-adapter/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="v0.4.0" src="https://img.shields.io/badge/version-0.4.0-111214">
+  <img alt="v0.6.0-dev" src="https://img.shields.io/badge/version-0.6.0--dev-111214">
   <a href="https://colab.research.google.com/github/aviadr1/residual-memory-adapter/blob/main/notebooks/rma_streaming_benchmark.ipynb"><img alt="Open In Colab" src="https://colab.research.google.com/assets/colab-badge.svg"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-111214"></a>
 </p>
+
+> [!IMPORTANT]
+> **Epistemic Status & Audit Notice:** The benchmark numbers below reproduce deterministically from the committed scripts, **but** an independent technical audit identified substantial baseline, framing, and overclaiming gaps in earlier drafts of this repository. In brief: (1) on classification, ~70% of the headline reduction vs. bare frozen LightGBM is 2-parameter online recalibration, bare frozen LightGBM loses to recent label frequency on 4/6 drifting streams, and removing all 7 tree-leaf residual experts costs only ~1.5% mean LogLoss (`0.3283 -> 0.3332`); (2) on regression, residual correction delivers a real 1–16% (median ~5%) RMSE gain over recalibration; (3) held-out transfer tests on fraud, sensors, and market direction were mostly null or negative; and (4) the newer foundation-model and decision-model drafts in `paper/` are **not ready for submission**. See [`docs/STANDARDS_AND_GAPS.md`](docs/STANDARDS_AND_GAPS.md) for the full gap ledger and raised standards, and [`docs/INDEX.md`](docs/INDEX.md) for the organized repository map.
 
 ```bash
 pip install git+https://github.com/aviadr1/residual-memory-adapter.git
@@ -21,9 +24,11 @@ pip install git+https://github.com/aviadr1/residual-memory-adapter.git
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/bento-dark.png">
-    <img alt="Residual Memory Adapter results: -41.7% mean LogLoss on 7 drifting streams with -0.8% on 2 zero-drift controls, versus River ARF -36.2% / +57.9% and LGBM.refit -34.1% / +21.2%; 0 material losses in 64 runs against LightGBM given the same retraining; disable() and evict(ids) are exact; global recalibration gives about 70% of the gain; runs on CPU at 0.24-0.60 ms per row" src="assets/readme/bento-light.png" width="830">
+    <img alt="Historical v0.4 benchmark summary card (see Epistemic Status note above and tables below for recalibration and kNN decomposition)" src="assets/readme/bento-light.png" width="830">
   </picture>
 </p>
+
+<sub>*Historical summary graphic above compares against a bare frozen base model; see [Where the gain comes from](#where-the-gain-comes-from) and [`docs/STANDARDS_AND_GAPS.md`](docs/STANDARDS_AND_GAPS.md) for the decomposition against online recalibration, plain kNN, and recalibrated retraining.*</sub>
 
 ## Use it
 
@@ -37,11 +42,11 @@ rma = ResidualMemoryAdapter(frozen_model, X_init, task="binary", cat_features=ca
 probs, diag = rma.predict_with_diagnostics(X_batch, t=t_batch)
 ids = rma.update(X_batch, y_batch, t=t_batch, expert_preds=diag["expert_preds"])
 
-rma.evict(ids[:50])  # forget specific rows exactly (poisoned or revoked labels)
+rma.evict(ids[:50])  # removes rows from memory buffer (see Limits for meta-weight caveat)
 rma.disable()        # return the exact frozen model's predictions
 ```
 
-Before the rename, `ResidualMemoryAdapter` was `OnlineMNMK` and the package was `mnmk`. Both old names still import.
+For generic frozen models exposing `(phi(x), m0(x))` (encoders, VLMs, LLMs, TFMs), see the experimental `RepresentationAdapter` in [`src/residual_memory_adapter/universal.py`](src/residual_memory_adapter/universal.py). Before the rename, `ResidualMemoryAdapter` was `OnlineMNMK` and the package was `mnmk`. Both old names still import.
 
 For regression, `regression_mixture="gram"` learns from which experts make complementary errors. It reduced mean per-stream RMSE against default RMA by 0.82% and 1.31% across five held-out datasets at two model seeds. [Results, limitations and usage](docs/gram-regression.md).
 
@@ -55,19 +60,19 @@ Runnable versions of this loop, on a synthetic drifting stream, are in [`example
 
 ## What it is
 
-Production tabular models are usually frozen and audited. When the data drifts, the usual fixes each break something:
+Production tabular models are usually frozen and audited. When the data drifts, the usual fixes each make different trade-offs:
 
-| Option | Adapts to drift | Base model untouched | Exact rollback | Exact unlearning | Harm when nothing drifts |
+| Option | Adapts to drift | Base model untouched | Exact rollback | Buffer eviction / unlearning | Mean Δ on 2 shuffled controls |
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | Periodic retraining on recent rows | slowly | no, new model to re-audit | keep the old file | retrain | +8.9% LogLoss |
 | Periodic retraining on all rows | slowly | no, new model to re-audit | keep the old file | retrain | −9% (better) |
 | In-place refit (`LGBM.refit`) | yes | no | no | no | +21.2% |
-| Streaming ensemble (River ARF) | yes | replaces it | no | no | +57.9% |
-| **Residual Memory Adapter** | **yes** | **yes** | **`disable()`** | **`evict(ids)`** | **−0.8% (better)** |
+| Streaming ensemble (River ARF) | yes | replaces it | no | no | +57.9%* |
+| **Residual Memory Adapter** | **yes** | **yes** | **`disable()`** | **memory buffer (`evict(ids)`)** | **−0.8% (better)** |
 
-The harm column is the mean LogLoss change against the frozen model on two zero-drift controls (`house_16H`, 118-feature `nomao`). Retraining on all rows is the strongest option when nothing drifts, and the adapter can sit on top of it: see [With and without retraining](#with-and-without-retraining).
+<sub>*The last column is the mean LogLoss change against the frozen LightGBM model on two shuffled zero-drift controls (`house_16H`, 118-feature `nomao`). Note two important caveats: (1) River ARF is a separate online Hoeffding forest trained from a 5,000-row warm start, so `+57.9%` reflects batch GBDT vs. online forest capacity rather than "harm from adapting"; and (2) "no harm" on these two shuffled controls did not generalize to European card fraud, where default lag tempering caused a 17× LogLoss regression (`0.144` vs `0.0085`; fixed by `lag_anchor="frozen"`). Retraining on all rows is the strongest option when nothing drifts, and the adapter can sit on top of it: see [With and without retraining](#with-and-without-retraining).*</sub>
 
-The adapter is in the same family as LoRA adapters and kNN-LM. Like an adapter, it sits beside a frozen model and can be removed. Like kNN-LM, it reads a memory at prediction time. Unlike either, it needs no gradient training. It is nonparametric and closed-form, and it runs on CPU.
+The adapter combines established online-learning components around a frozen model: recency-weighted online Platt/affine recalibration (cf. Gupta & Ramdas, ICML 2023), tree-leaf / feature-space residual smoothing (cf. Breiman 2001; IBUG 2022; MoDeVa 2.0 `residual_gnw`, 2026), sliding-window nearest-neighbor voting (cf. SAM-kNN, Losing et al. 2016), and discounted Fixed-Share mixing (Herbster & Warmuth 1998; Raftery et al. 2010). It needs no gradient training and runs on CPU.
 
 ## How it works
 
@@ -86,45 +91,48 @@ flowchart TD
   W --> P[Prediction]
 ```
 
-1. **Memory.** Every labelled row goes into a bounded window as a residual against the frozen model. `evict(ids)` deletes rows from that window. Nothing is ever written into the model.
-2. **Two scales of correction.** A global recalibrator removes shifts that affect everyone, such as a changed base rate. A local fit then corrects only the neighbourhood of the query. Neighbours come from the frozen model's own leaf co-occurrence and gain-weighted distance. Two "escape" experts also use plain isotropic distance, for drift that rotates away from the model's original splits.
-3. **Abstention.** The frozen model is one of the experts. A tempered fixed-share mixture (SafeBayes) moves weight away from it only when the corrections have been earning it. When nothing has drifted, the frozen model keeps the weight, which is why the zero-drift controls show no harm.
-4. **Late labels.** When labels lag behind queries, the adapter widens its uncertainty in proportion to recent drift speed (MacKay's probit approximation). The result is exactly unchanged when there is no lag or no drift.
+1. **Memory.** Every labelled row goes into a bounded window as a residual against the frozen model. `evict(ids)` deletes rows from that window without touching the base model (note: in `online.py`, eviction does not undo prior mixer-weight updates; see [Limits](#limits)).
+2. **Two scales of correction.** A global recalibrator removes shifts that affect everyone, such as a changed base rate. A local fit then corrects only the neighbourhood of the query. Neighbours come from the frozen model's own leaf co-occurrence and gain-weighted distance. Two "escape" experts also use plain isotropic distance, ignoring the frozen model when its splits become irrelevant.
+3. **Abstention.** The frozen model is one of the experts. A **tempered Fixed-Share mixture** (fixed learning rate $\eta = 0.15$; earlier docs misnamed this "SafeBayes", which learns $\eta$ from data) moves weight away from the frozen model only when corrections earn lower recent loss.
+4. **Late labels.** When labels lag behind queries, the adapter widens its uncertainty using MacKay's (1992) probit formula plugged with a heuristic disagreement variance between two recalibrators. The result is unchanged at zero lag or zero drift, but this heuristic destabilized rare-event fraud logs (17× worse LogLoss before setting `lag_anchor="frozen"`).
 
 ## Guarantees
 
-- **Classification loss budget.** Wrap a binary adapter in `FrozenAdaptiveMixture` when labels arrive one at a time with no delay. Its cumulative log loss is then at most ln 2 nats above whichever of the frozen model and the adapter did better over the same prefix. The bound is proven in Lean and checked in CI. It does not cover delayed or batched labels. [API example and switch-recovery experiment](theory/README.md#a-loss-budget-for-immediate-feedback-classification).
-- **Delayed and batched safety wrapper (`DelayedSafetyEnvelope`).** Generalizes `FrozenAdaptiveMixture` to delayed, batched binary and regression streams via SafeBayes tempering and continuous-time Fixed-Share wake-up. Reduces to the exact Bayesian rule at `eta=1.0`, `fixed_share_rate=0.0`, `bs=1` with zero delay (empirical safety wrapper; Lean proof under delay is next).
-- **Regression.** When a local correction is worth the label noise it adds, and how much error delayed feedback can force: [bounds and Lean proofs](theory/README.md).
-- **Design bounds (not used by the adapter yet).** Optimal shrinkage, neighbor weights, expert mixing from error products, and when a trend expert pays off: [design bounds](theory/design-bounds.md). These are proven but not implemented.
+- **Classification loss budget.** Wrap a binary adapter in `FrozenAdaptiveMixture` when labels arrive one at a time with no delay. Its cumulative log loss is then at most ln 2 nats above whichever of the frozen model and the adapter did better over the same prefix. The bound is a standard Bayesian two-expert mixture identity checked in Lean over exact rationals in CI. It does not cover delayed or batched labels, nor the deployed 12-expert IRLS/Fixed-Share mixer. [API example and switch-recovery experiment](theory/README.md#a-loss-budget-for-immediate-feedback-classification).
+- **Delayed and batched safety wrapper (`DelayedSafetyEnvelope`).** Empirically extends `FrozenAdaptiveMixture` to delayed, batched binary and regression streams via fixed tempering and continuous-time Fixed-Share wake-up. Reduces to the exact Bayesian rule at `eta=1.0`, `fixed_share_rate=0.0`, `bs=1` with zero delay (no formal delayed-regret proof for this wrapper).
+- **Regression.** Single-expert rational-arithmetic bias–variance and delay-floor identities: [bounds and Lean proofs](theory/README.md).
+- **Design bounds (not used by the adapter yet).** Optimal shrinkage, neighbor weights, expert mixing from error products, and when a trend expert pays off: [design bounds](theory/design-bounds.md). These are algebraic identities checked in Lean, not implemented in the default adapter.
 
 [Which proofs describe which code, and how CI checks each link](theory/README.md#how-the-proofs-connect-to-the-code).
 
 ## Where the gain comes from
 
-Most of the improvement comes from the simple global recalibration, and the local memory adds the rest. Across the 9 binary streams, global recalibration alone takes mean LogLoss from `0.5524` to about `0.40`, and the full adapter reaches `0.3379`. That puts roughly 70% of the gain at the global scale.
+Most of the reported improvement comes from simple 2-parameter global recalibration, and on classification the remaining gain comes mostly from base-model-free recency kNN rather than tree-leaf residual memory:
 
-The local memory matters most where drift is local:
+- Across the 9 binary streams, bare frozen LightGBM averages `0.5524` LogLoss (worse than predicting recent label frequency on 4 of 6 drifting streams). Global recalibration alone reaches `~0.40` (~70% of the headline drop), and the full adapter reaches `0.3379`.
+- **Classification ablation gap:** Across the 8 non-synthetic binary streams, removing all 7 residual experts (leaving only frozen, 2 recalibrators, and 2 escape experts) moves mean LogLoss from `0.3283` to `0.3332` (**+1.5%**). On `covertype`, `insects_abrupt`, and `insects_gradual`, a plain 1,000-row sliding-window kNN with *no base model* recovers `79%`, `89%`, and `108%` of the adapter's gain over recalibration.
+- **Where residual memory actually does work (Regression):** On the 7 regression streams, unanchored escape experts perform poorly and the residual experts drive a real **1%–16% (median ~5%) RMSE gain** over global recalibration.
 
-| Stream | Frozen | Global only | Full adapter | What drifted |
+| Stream | Frozen | Global only | Full adapter | Context / caveat |
 | :--- | :---: | :---: | :---: | :--- |
-| `covertype` | 0.6276 | 0.4247 | **0.2322** | one region of a spatial transect |
-| `insects_abrupt` | 0.7141 | 0.4750 | **0.3816** | sudden temperature change |
-| `electricity` | 0.6375 | 0.4994 | **0.4558** | 30-minute market prices |
-| `bank_marketing` | 0.5620 | 0.2664 | **0.2498** | mostly a global base-rate shift |
+| `covertype` | 0.6276 | 0.4247 | **0.2322** | UCI file-order artifact (97.2% consecutive label autocorrelation after row 15,120); plain kNN-1k gets `0.2731`, River AMF gets `0.2267` |
+| `insects_abrupt` | 0.7141 | 0.4750 | **0.3816** | sudden temperature change; plain kNN-1k (no base model) gets `0.3922` |
+| `electricity` | 0.6375 | 0.4994 | **0.4558** | 30-minute market prices; real −8.7% gain over recalibration |
+| `bank_marketing` | 0.5620 | 0.2664 | **0.2498** | mostly global base-rate shift; real −6.2% gain over recalibration |
 
-The tree-leaf similarity helps, but only modestly. On the static benchmarks it beats plain kNN on residuals by 0.003 to 0.009 LogLoss, and it loses on `kin8nm`.
+The tree-leaf similarity helps only modestly on static benchmarks (0.003 to 0.009 LogLoss over residual kNN, losing on `kin8nm`).
 
 ## Results
 
-On the published NYC flight dataset, retraining plus RMA found 10,195 late flights at 40,658 review slots, versus 9,781 for global recalibration. Our evidence-based challenge rule gained 3.90%, below its 10% target. On European payment cards, setting `lag_anchor="frozen"` reduced RMA's delayed-feedback log loss from .14406 to .00789. The original frozen tree with transaction-only inputs still found the most frauds at fixed review capacity. [Methods, independent BankSim transfer and all comparisons](benchmarks/queues/README.md).
+On the published NYC flight dataset, retraining plus RMA found 10,195 late flights at 40,658 review slots, versus 9,781 for global recalibration (+3.6% for plain RMA). Our evidence-based challenge rule gained 3.90%, below its 10% target. On European payment cards, default RMA scored `0.14406` LogLoss vs. `0.0085` for the frozen model (17× worse); setting `lag_anchor="frozen"` post-hoc brought it to `.00789`, and the original frozen tree still found the most frauds at fixed review capacity. Independent BankSim transfer missed its target. [Methods, independent BankSim transfer and all comparisons](benchmarks/queues/README.md).
 
-Can RMA choose which label to verify early? On two timestamped UCI archives, expedited labels improved later decisions slightly, but purchasing one every bin cost more than the errors avoided. A simple price threshold did better in the occupancy replay. [Protocol, comparisons, proofs and reproduction](benchmarks/acquisition/README.md).
+Can RMA choose which label to verify early? On two timestamped UCI archives, expedited labels improved later decisions slightly, but purchasing one every bin cost more than the errors avoided (missed the −10% target on both). A simple price threshold did better in the occupancy replay. [Protocol, comparisons, proofs and reproduction](benchmarks/acquisition/README.md).
 
+All numbers below use one default configuration developed on these same streams (development data, not held-out tests; single seed except where noted). Raw logs are in [`benchmarks/streaming/`](benchmarks/streaming/) and [`benchmarks/finance/`](benchmarks/finance/).
 
-All numbers use one default configuration with no tuning, evaluated prequentially. Raw logs are in [`benchmarks/streaming/`](benchmarks/streaming/) and [`benchmarks/finance/`](benchmarks/finance/).
+### Binary classification, 9 development streams (LogLoss, lower is better)
 
-### Binary classification, 9 real streams (LogLoss, lower is better)
+<sub>*Caveats: `covertype` in file order is a known ordering artifact; `churn_burst` injects a synthetic label flip; River ARF/SRP/AMF log-losses are evaluated on raw uncalibrated probabilities clipped at `1e-6` while the adapter includes a calibration layer (on AUC, gaps are small). In the repo's full River logs, `AMF` (`0.2267`) beats the adapter on `covertype` and `SRP` (`0.3789`) beats it on `insects_gradual`. Missing baselines: SAM-kNN and online logistic regression on frozen score + features.*</sub>
 
 | Stream | Frozen LGBM | `LGBM.refit` | River ARF | **Adapter** |
 | :--- | :---: | :---: | :---: | :---: |
@@ -133,8 +141,8 @@ All numbers use one default configuration with no tuning, evaluated prequentiall
 | `bank_marketing` | 0.5620 | 0.2674 | 0.2738 | **0.2498** |
 | `insects_abrupt` | 0.7141 | 0.4089 | 0.3907 | **0.3816** |
 | `insects_gradual` | 0.8896 | 0.4652 | **0.3818** | 0.3853 |
-| `covertype` | 0.6276 | 0.3997 | 0.4020 | **0.2322** |
-| `churn_burst` | 0.5761 | 0.4318 | 0.4225 | **0.4151** |
+| `covertype` *(file order)* | 0.6276 | 0.3997 | 0.4020 | **0.2322** |
+| `churn_burst` *(synthetic flip)* | 0.5761 | 0.4318 | 0.4225 | **0.4151** |
 | `house_16H` (no drift) | 0.2547 | 0.2810 | 0.3433 | **0.2535** |
 | `nomao` (no drift, 118 features) | 0.0956 | 0.1262 | 0.1730 | **0.0945** |
 | **Mean** | 0.5524 | 0.3836 | 0.3849 | **0.3379** |
@@ -145,7 +153,9 @@ All numbers use one default configuration with no tuning, evaluated prequentiall
 
 ### Regression, 7 real temporal streams (RMSE, lower is better)
 
-On all 7, the adapter beats River ARF, SRP and AMF, periodic retraining on recent rows, and global linear recalibration. LightGBM retrained on **all** labels so far beats the frozen-base adapter on `Elevators` (by 3–7%) and slightly on `King_County_Houses`; the adapter on top of that retrained model beats both. See [With and without retraining](#with-and-without-retraining).
+On all 7, the adapter beats River ARF, SRP and AMF, periodic retraining on recent rows, and global linear recalibration (by **1%–16%, median ~5%** over recalibration). LightGBM retrained on **all** labels so far beats the frozen-base adapter on `Elevators` (by 3–7%) and slightly on `King_County_Houses`; the adapter on top of that retrained model beats both. See [With and without retraining](#with-and-without-retraining).
+
+<sub>*Caveats: three streams (`Bike_Sharing_Demand`, `UK_Air_Quality_PM10`, `Toulouse_Bikes`) are hourly demand/sensor series whose frozen model has no lagged features (standard forecasting models with lags are not yet benchmarked). On shuffled `Elevators`, the −4.3% gain comes from a 4,000-row rolling window of extra labels the frozen model never trained on, not drift adaptation.*</sub>
 
 | Stream | Frozen LGBM | Best other method | **Adapter** | vs frozen |
 | :--- | :---: | :---: | :---: | :---: |
@@ -153,23 +163,25 @@ On all 7, the adapter beats River ARF, SRP and AMF, periodic retraining on recen
 | `NYC_Yellow_Taxis` | 5.407 | 4.856 (global recal) | **4.401** | −18.6% |
 | `UK_Air_Quality_PM10` | 7.532 | 7.238 (River AMF) | **6.165** | −18.2% |
 | `Toulouse_Bikes` | 6.244 | 5.912 (River SRP) | **5.378** | −13.9% |
-| `Elevators` (no drift) | 2.563 | 2.551 (global recal) | **2.454** | −4.3% |
+| `Elevators` (no drift, extra data) | 2.563 | 2.551 (global recal) | **2.454** | −4.3% |
 | `Online_News_Popularity` | 0.921 | 0.894 (global recal) | **0.885** | −4.0% |
 | `King_County_Houses` | 135.72 | 133.93 (global recal) | **130.96** | −3.5% |
 
-### Real financial markets, 7 chronological streams (2010–2026, exact settlement lag)
+### Real financial markets, 7 chronological streams (exact settlement lag)
 
-Every target is held back until physical settlement (5 trading days for US equities / macro credit / FRED OAS; 24 hours / 96 overlapping rows for Binance hourly crypto). Under real settlement delay and low SNR, mutating/streaming tree baselines (`Wt-Retrain`, `LGBM.refit`, River `ARF`/`SRP`/`AMF`, and Java CapyMOA `SGBR`/`SOKNL`/`SGBT`) degrade +5% to +39% worse than the frozen model.
+Every target is held back until physical settlement (5 trading days for US equities / macro credit / FRED OAS; 24 hours / 96 overlapping rows for Binance hourly crypto).
 
-| Real financial stream | Frozen LGBM | River `SRP` | Java CapyMOA (Colab) | **Adapter** | **`+ DelayedSafetyEnvelope`** |
+<sub>*Caveats: earlier text claimed all streaming tree baselines degraded +5% to +39% worse than frozen — that was inaccurate on 2 of 7 rows: River `AMF` (`0.5049`) beats frozen (`0.5157`) on `equity_tail_risk_alert`, and all three River models beat frozen on `fred_credit_spread_macro` (where River `ARF` scores **`0.2703`**, beating the adapter's `0.3222` on 540 evaluation rows from 2024–2026). CapyMOA `SGBT`'s `2.9354` / `3.3826` log-losses reflect uncalibrated probabilities clipped at `1e-6` rather than ranking failure. Gains on the other streams are small (1%–3% vs frozen, ~1%–1.5% vs recalibration), single-seed with no confidence intervals, and lack standard HAR/EWMA volatility baselines.*</sub>
+
+| Real financial stream | Frozen LGBM | River `SRP` / Best River | Java CapyMOA (Colab) | **Adapter** | **`+ DelayedSafetyEnvelope`** |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | `us_equities_vol_panel` *(5d, RMSE ↓)* | 0.4684 | 0.4946 | `SGBR 0.5199` / `SOKNL 0.5317` | **0.4545 (−3.0%)** | 0.4569 (−2.5%) |
 | `macro_credit_bonds_vol` *(5d, RMSE ↓)* | 0.4413 | 0.4841 | `SGBR 0.5046` / `SOKNL 0.5264` | 0.4313 (−2.3%) | **0.4309 (−2.4%)** |
 | `crypto_hourly_vol` *(24h lag, RMSE ↓)* | 0.4358 | 0.6043 | — | 0.4409 (+1.2%) | **0.4299 (−1.4%)** |
-| `fred_credit_spread_macro` *(5d, RMSE ↓)* | 0.3512 | 0.3273 | — | **0.3222 (−8.3%)** | 0.3360 (−4.3%) |
-| `equity_tail_risk_alert` *(5d, LL ↓ / AUC ↑)* | 0.5157 / .767 | 0.5262 | `SGBT 2.9354 / .697` | **0.5039 / .774** | 0.5042 / **.774** *(ECE .0135)* |
+| `fred_credit_spread_macro` *(5d, 2024–26, RMSE ↓)* | 0.3512 | `SRP 0.3273` / **`ARF 0.2703`** | — | 0.3222 (−8.3%) | 0.3360 (−4.3%) |
+| `equity_tail_risk_alert` *(5d, LL ↓ / AUC ↑)* | 0.5157 / .767 | `SRP 0.5262` / `AMF 0.5049` | `SGBT 2.9354* / .697` | **0.5039 / .774** | 0.5042 / **.774** *(ECE .0135)* |
 | `crypto_extreme_move_alert` *(24h, LL ↓)* | **0.4111** | 0.5527 | — | 0.4261 (+3.6%) | 0.4144 (+0.8%) |
-| `equity_cross_sectional_alpha` *(low-SNR, LL ↓)* | **0.6929** | 0.7435 | `SGBT 3.3826 / .499` | 0.6984 (+0.79%) | **0.6931 (+0.02%)** |
+| `equity_cross_sectional_alpha` *(low-SNR, LL ↓)* | **0.6929** | 0.7435 | `SGBT 3.3826* / .499` | 0.6984 (+0.79%) | **0.6931 (+0.02%)** |
 
 <p align="center"><img alt="Suite F: Real financial markets under exact physical settlement lag" src="assets/benchmarks/online_mnmk_finance_overview.png" width="830"></p>
 
@@ -183,7 +195,7 @@ An eight-instrument transfer test compared the delayed binary loss budget with f
 <p align="center"><img alt="Delayed-feedback sweep with lag tempering" src="assets/benchmarks/rma_regression_and_delay.png" width="830"></p>
 <p align="center"><img alt="Model-agnostic parity across LightGBM, CatBoost and XGBoost, and the component ablation" src="assets/benchmarks/rma_model_agnostic_ablation.png" width="830"></p>
 
-Across LightGBM, CatBoost and XGBoost base models, the adapter improves on the frozen model in 12 of 12 binary, 9 of 9 temporal regression, and 6 of 6 financial market runs. Full tables and the ablation are in [`docs/PAPER_OUTLINE.md`](docs/PAPER_OUTLINE.md).
+Across LightGBM, CatBoost and XGBoost base models, the adapter improves on each bare frozen model in 12 of 12 binary, 9 of 9 temporal regression, and 6 of 6 financial market runs (note: these repeat the same development streams across three similar GBDT libraries, so they verify wrapper parity rather than independent dataset wins). Historical tables and ablations are in [`docs/PAPER_OUTLINE.md`](docs/PAPER_OUTLINE.md).
 
 </details>
 
@@ -191,7 +203,10 @@ Across LightGBM, CatBoost and XGBoost base models, the adapter improves on the f
 
 The fair question is not "adapter or retraining" but whether the adapter helps whatever retraining you already do. We ran LightGBM and the adapter under three policies: never retrain, retrain every 10 batches on all labels so far, and retrain every 10 batches on the most recent window. Each adapter arm wraps exactly the model its LightGBM arm uses; disabling the adapter reproduces that model's predictions, and the benchmark asserts it at every retrain.
 
-16 streams (the 9 binary and 7 regression streams above), frozen model trained on the first 25% or 50% of each stream, seeds 42 and 73: 4 configurations, 64 runs per comparison. A **material** difference is at least 3% with a 95% paired block-bootstrap interval that excludes zero, a threshold fixed before the runs.
+> [!NOTE]
+> **Missing middle arm:** In the matrix below, the bare retrained LightGBM arm receives **zero** label feedback between retrains, while the adapter updates every batch. In an independent rerun on the 8 non-synthetic classification streams (`init 25%, seed 42`), giving the same retrained LightGBM a 2-parameter online recalibrator between retrains cuts the adapter's median gain from **−27.9% to −8.7%**, with the largest remaining margins again concentrated on `covertype` (−44.1%) and `insects` (−25.0% / −28.7%).
+
+16 development streams (the 9 binary and 7 regression streams above), frozen model trained on the first 25% or 50% of each stream, seeds 42 and 73: 4 configurations, 64 runs per comparison. A **material** difference is at least 3% with a 95% paired block-bootstrap interval that excludes zero, a threshold fixed before the runs.
 
 | Comparison | Adapter wins | Ties | Adapter losses | Median change |
 | :--- | :---: | :---: | :---: | :---: |
@@ -202,7 +217,7 @@ The fair question is not "adapter or retraining" but whether the adapter helps w
 | Adapter (never retrained) vs LightGBM retrained on all labels | 39 | 16 | 9 | −15% |
 | Adapter on a retrained model vs adapter on the frozen model | 18 | 44 | 2 | −1% |
 
-- Given the same retraining, the adapter never loses materially, and the median gain stays around 15–18%. It is not a substitute for retraining; it adds to it.
+- Given the same uncalibrated retraining schedule, the adapter never loses materially across these 16 development streams; adding online recalibration to the retrained baseline substantially narrows the margin on classification.
 - The 9 losses in the fifth row are the three calm streams (`nomao`, `house_16H`, `Elevators`), where a model retrained on more labels keeps improving and local corrections cannot match that. Retrain the base and keep the adapter on top.
 - Retraining the model under the adapter changes the adapter's error by only about 1% (median); most of what retraining adds, the adapter already captures.
 
@@ -220,15 +235,16 @@ These 16 streams were also used to develop the method, so they are development d
 ## Limits
 
 - **Calm streams without retraining.** On streams that do not drift, a LightGBM retrained on all labels beats the adapter on a never-retrained model by 1–16%. Retrain the base and use `rebase`.
-- **Two zero-drift controls is thin evidence** for "no harm" in the default adapter. The proven ln 2 budget applies only to the `FrozenAdaptiveMixture` wrapper with immediate labels. More stationary and mildly drifting controls are the next benchmark to add.
-- **Rotating decision boundaries.** On `insects_gradual`, River ARF, which rebuilds its trees, still edges out the frozen adapter (`0.3818` vs `0.3853`). Retraining periodically and then wrapping the result (`Wt-Retrain + adapter`) gets `0.3753`.
+- **Zero-harm does not hold universally in the default adapter.** While the two shuffled controls (`house_16H`, `nomao`) showed no harm, default lag tempering caused a 17× LogLoss regression on European card fraud (`0.144` vs frozen `0.0085`). The Lean-checked ln 2 budget applies only to `FrozenAdaptiveMixture` (immediate feedback) or `BinaryLossBudget` (delayed tickets), not the unwrapped default adapter.
+- **Rotating decision boundaries.** On `insects_gradual`, River ARF and SRP still edge out the frozen adapter (`0.3818` / `0.3789` vs `0.3853`). Retraining periodically and then wrapping the result (`Wt-Retrain + adapter`) gets `0.3753`.
 - **Very late labels.** At a 2,500-row label lag on `bank_marketing`, `LGBM.refit` is better (`0.3135` vs `0.3235`).
-- **Unlearning covers the memory only.** `evict(ids)` removes rows from the adapter. If the frozen model itself was trained on revoked data, retraining the base is still needed.
+- **Unlearning scope & meta-weight caveat.** `evict(ids)` never modifies the frozen base model (if the base itself was trained on revoked data, retrain it). In `ResidualMemoryAdapter` (`online.py`), `evict(ids)` removes rows from the memory buffer exactly, **but does not undo prior mixture-weight or drift-EMA updates** (leaving up to ~0.40 served probability shift after interleaved poisoning unless the mixer is reset). In experimental `RepresentationAdapter` (`universal.py`), `evict(..., exact_interleaved=True)` causally replays surviving post-eviction batch prefixes at $O(B_{\text{post}} \cdot W)$ worst-case cost.
+- **Held-out generalization.** Non-development tests on card fraud, BankSim, Beijing PM2.5 / ETT sensors, 8 market direction instruments, and SECOM/occupancy acquisition were mostly null or negative (see [`docs/STANDARDS_AND_GAPS.md`](docs/STANDARDS_AND_GAPS.md)).
 - **Latency.** 0.24–0.60 ms per row on one CPU core, against about 0.001 ms for the bare GBDT.
 
 ## Offline use: the static adapter
 
-The same idea also works as a one-time post-processor on a fitted K-fold ensemble. It applies a local correction learned from out-of-fold residuals, behind a Diebold–Mariano test that turns it into an exact no-op when the evidence is weak.
+The same idea also works as a one-time post-processor on a fitted K-fold ensemble (closely related to MoDeVa 2.0's July 2026 GBDT Leaf Kernel `residual_gnw` head). It applies a local correction learned from out-of-fold residuals, behind a Diebold–Mariano test that turns it into an exact no-op when the evidence is weak.
 
 ```python
 from residual_memory_adapter import StaticResidualAdapter
@@ -244,9 +260,9 @@ probs = adapter.predict_proba(X_test)  # identical to the base model if the gate
 ```
 
 <details>
-<summary>Static benchmark: 8 unseen OpenML datasets, 5-fold CV LogLoss</summary>
+<summary>Static benchmark: 8 OpenML datasets, 5-fold CV LogLoss (3 wins, 5 ties, Wilcoxon p = 0.125 vs untuned base models)</summary>
 
-The gate activated on 3 of 8 datasets and stayed off on the other 5. Result: 3 wins, 5 ties and 0 losses against the base model, with 0 of 5 false activations on pure noise.
+The gate activated on 3 of 8 datasets and stayed off on the other 5. Result: 3 wins, 5 ties and 0 losses against untuned default base models (Wilcoxon $p = 0.125$), with 0 of 5 false activations on pure noise. Note that protocol, code, and results were committed together in the initial commit.
 
 In parentheses: how many of the 5 outer folds the gate turned the adapter on.
 
@@ -274,11 +290,17 @@ On `elevators`, where the adapter stayed off, `TKRClassifier`'s gain comes entir
 
 </details>
 
-## Paper and research notes
+## Documentation, paper drafts, and epistemic map
 
-- Paper draft: [`paper/main.tex`](paper/main.tex), with a Markdown mirror in [`paper/article.md`](paper/article.md)
-- Streaming results and method write-up: [`docs/PAPER_OUTLINE.md`](docs/PAPER_OUTLINE.md)
-- Audit, positioning and falsification experiments: [`docs/RESEARCH_PROGRAM.md`](docs/RESEARCH_PROGRAM.md)
+See [`docs/INDEX.md`](docs/INDEX.md) for the full repository organization by verification status:
+
+- **Current audit & raised standards:** [`docs/STANDARDS_AND_GAPS.md`](docs/STANDARDS_AND_GAPS.md)
+- **Verified technical notes:** [`docs/gram-regression.md`](docs/gram-regression.md), [`theory/README.md`](theory/README.md)
+- **Paper drafts *(preserved — not ready for submission)*:**
+  - Static GBDT draft (`v0.1`): [`paper/main.tex`](paper/main.tex) / [`paper/article.md`](paper/article.md)
+  - Universal foundation-model draft (`v0.5`, needs major revision): [`paper/universal_rma_draft.md`](paper/universal_rma_draft.md)
+  - Decision-model draft (`v0.6`, missing flagship runner code): [`paper/decision_models/draft_paper.md`](paper/decision_models/draft_paper.md)
+- **Historical research programs & logs *(preserved)*:** [`docs/PAPER_OUTLINE.md`](docs/PAPER_OUTLINE.md), [`docs/RESEARCH_PROGRAM.md`](docs/RESEARCH_PROGRAM.md), [`docs/DECISION_MODEL_RMA_PROGRAM.md`](docs/DECISION_MODEL_RMA_PROGRAM.md), [`docs/UNIFIED_RMA_PROGRAM.md`](docs/UNIFIED_RMA_PROGRAM.md)
 
 The project was previously named MNMK. Old import paths (`mnmk`, `tree_kernel_newton`, `OnlineMNMK`, `MNMKernel`) still work.
 

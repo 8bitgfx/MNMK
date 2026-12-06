@@ -1,7 +1,16 @@
 # Universal Residual Memory Adapters: Zero-Backpropagation Online Drift Repair, Exact Unlearning, and the Decision-Axis Collapse Law Across Frozen Foundation Models
 
+> [!WARNING]
+> **Draft Status: Do Not Submit As-Is — Major Revision Required.**  
+> Preserved below as the original `v0.5.0` working draft. An independent technical audit identified blocking contradictions between the abstract/claims below and the repository's own benchmark tables and logs (full details and raised standards in [`docs/STANDARDS_AND_GAPS.md`](../docs/STANDARDS_AND_GAPS.md)):
+> - **"Universal dominance (7/7)" is contradicted by the tables:** On CLIP Office-Home, `OnlineLin_lr3e-2` (`81.36% / 0.683`, `21 ms/b`) and `kNN-LM` (`81.71%`) beat `U_RMA_default` (`81.24% / 0.694`, `580 ms/b`). On TabPFN-v2, `Anchored-SW (1k+1k)` wins 5/8 streams (`-28.9%` vs `-26.5%`) and sliding-window TabPFN was capped at 2,000 rows while RMA held 5,000.
+> - **Qwen2.5-1.5B abstract attributions & sweep truncation:** The abstract attributes FinBERT/ToxicBERT delay results (run at non-best LoRA `lr=2e-4`) and CLIP poisoning results to Qwen. The Qwen LoRA log (`benchmarks/universal_llm/qwen_colab_stdout.txt`) truncates mid-sweep while loss is still dropping (`0.6534 -> 0.5157 -> 0.4417`), and zero-shot Qwen starts worse than uniform guessing (`1.54` vs `1.10`).
+> - **Baseline asymmetry & ablations:** On FinBERT, `Online Head-Only` was given the collapsed `pooler` output while RMA got pre-pooler `cls`. On CLIP S20, "3.1×–3.5× Tip-Adapter" compared an ablation variant against the weakest Tip-Adapter setting, while 1-step IRLS (`58.94%`) outperformed 5-step Pseudo-Huber IRLS (`58.66%`) overall.
+> - **"Decision-Axis Collapse Law":** Post-hoc summary of 7 rows from 4 models with overlapping ranges, mixed rank definitions, and zero preregistered out-of-sample test; treat as an unverified hypothesis, not a law.
+> - **Missing baselines, uncertainty, & prior work:** Every GPU run is single-seed with no confidence intervals; standalone frozen-anchored Ridge on equal features and **TDA (CVPR 2024)** are missing; **Wang et al. (arXiv:2609.12136)** anticipates the TabPFN track; fixed $\eta=0.15$ is tempered Fixed-Share (not SafeBayes); and `evict(..., exact_interleaved=True)` (added later in PR #23) is $O(B_{\text{post}} \cdot W)$ worst-case rather than $O(W)$.
+
 **Authors:** aviadr1, 8bitgfx  
-**Status:** Working Research Paper Draft (`v0.5.0`)  
+**Status:** Historical Working Draft (`v0.5.0` — Superseded by Audit in [`docs/STANDARDS_AND_GAPS.md`](../docs/STANDARDS_AND_GAPS.md))  
 **Code & Reproducible Benchmarks:** `https://github.com/aviadr1/residual-memory-adapter` (`src/residual_memory_adapter/universal.py`, `benchmarks/universal_{llm,tfm,vlm}/`, `benchmarks/finance/`, `benchmarks/streaming/`)
 
 ---

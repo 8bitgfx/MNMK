@@ -1,5 +1,9 @@
 # Unified Residual Memory Adapter Research Program (`v0.6.0` Roadmap)
 
+> [!NOTE]
+> **Historical Merge Plan (`PR #23` / `v0.6.0` Engineering Changelog) — Epistemic Audit & Known Gaps:**  
+> Preserved below as the engineering unification record for [`src/residual_memory_adapter/universal.py`](../src/residual_memory_adapter/universal.py). Note that the "Signature Empirical Proof" and "Core Cross-Pollination Learnings" sections carry forward unverified or overstated claims from PRs #20–#22 (including the post-hoc "Decision-Axis Collapse Law", single-seed/asymmetric LLM and VLM comparisons, and unreproducible `Laya` Phase 2 numbers), and `evict(..., exact_interleaved=True)` is $O(B_{\text{post}} \cdot W)$ worst-case rather than $O(W)$. Furthermore, adding Scale 2 frozen-anchored Ridge linear residuals inside `UNIVERSAL_3SCALE_EXPERTS` makes standalone **Frozen-Anchored Ridge** a mandatory baseline for all future evaluations. See [`docs/STANDARDS_AND_GAPS.md`](STANDARDS_AND_GAPS.md) and [`docs/INDEX.md`](INDEX.md).
+
 **Unifying PR #21 (Cross-Modality U-RMA: LLMs, TFMs, VLMs, GBDTs) & PR #20/#22 (System 1.5 Decision Models: 3-Scale RMA v2, Agentic Routing/Verifiers & Delayed Loss Budgeting)**
 
 > **Purpose of this document:** Record all cross-track learnings, exact technical gaps, high-leverage opportunities, and a sequenced execution plan *before* merging and extending code—so neither track loses hard-won invariants, benchmarks, or theoretical findings.
