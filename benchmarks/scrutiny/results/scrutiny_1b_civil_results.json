@@ -1,0 +1,186 @@
+{
+  "bleed_same_style": {
+    "internal_toxicbert_mean": {
+      "top64_cos_self": 0.9465,
+      "top64_cos_cross": 0.8982,
+      "cos_gap_self_minus_cross": 0.0483,
+      "kernel_mass_self": 33.393,
+      "kernel_mass_cross": 20.052,
+      "bleed_ratio_Wcross_over_Wself": 0.6005
+    },
+    "decoupled_BGE_33M": {
+      "top64_cos_self": 0.7102,
+      "top64_cos_cross": 0.7226,
+      "cos_gap_self_minus_cross": -0.0124,
+      "kernel_mass_self": 1.4505,
+      "kernel_mass_cross": 1.4516,
+      "bleed_ratio_Wcross_over_Wself": 1.0008
+    },
+    "decoupled_MiniLM_22M": {
+      "top64_cos_self": 0.3644,
+      "top64_cos_cross": 0.3677,
+      "cos_gap_self_minus_cross": -0.0033,
+      "kernel_mass_self": 0.0153,
+      "kernel_mass_cross": 0.0382,
+      "bleed_ratio_Wcross_over_Wself": 2.4995
+    },
+    "hybrid_int_plus_BGE": {
+      "top64_cos_self": 0.8124,
+      "top64_cos_cross": 0.7793,
+      "cos_gap_self_minus_cross": 0.0331,
+      "kernel_mass_self": 5.171,
+      "kernel_mass_cross": 3.2313,
+      "bleed_ratio_Wcross_over_Wself": 0.6249
+    }
+  },
+  "pareto": {
+    "internal_toxicbert_mean": [
+      {
+        "lam_scale": 0.25,
+        "p2_nll": 0.2412,
+        "p2_auc": 0.7709,
+        "ho_tgt_auc": 0.8012,
+        "ho_std_auc": 0.8725
+      },
+      {
+        "lam_scale": 0.5,
+        "p2_nll": 0.2415,
+        "p2_auc": 0.7698,
+        "ho_tgt_auc": 0.7995,
+        "ho_std_auc": 0.8863
+      },
+      {
+        "lam_scale": 1.0,
+        "p2_nll": 0.2436,
+        "p2_auc": 0.767,
+        "ho_tgt_auc": 0.7981,
+        "ho_std_auc": 0.9027
+      },
+      {
+        "lam_scale": 2.5,
+        "p2_nll": 0.2504,
+        "p2_auc": 0.7599,
+        "ho_tgt_auc": 0.7923,
+        "ho_std_auc": 0.9278
+      },
+      {
+        "lam_scale": 6.0,
+        "p2_nll": 0.2592,
+        "p2_auc": 0.7437,
+        "ho_tgt_auc": 0.7649,
+        "ho_std_auc": 0.9386
+      }
+    ],
+    "decoupled_BGE_33M": [
+      {
+        "lam_scale": 0.25,
+        "p2_nll": 0.25,
+        "p2_auc": 0.7701,
+        "ho_tgt_auc": 0.781,
+        "ho_std_auc": 0.8931
+      },
+      {
+        "lam_scale": 0.5,
+        "p2_nll": 0.2517,
+        "p2_auc": 0.766,
+        "ho_tgt_auc": 0.7852,
+        "ho_std_auc": 0.9078
+      },
+      {
+        "lam_scale": 1.0,
+        "p2_nll": 0.2549,
+        "p2_auc": 0.7596,
+        "ho_tgt_auc": 0.789,
+        "ho_std_auc": 0.9253
+      },
+      {
+        "lam_scale": 2.5,
+        "p2_nll": 0.2607,
+        "p2_auc": 0.7467,
+        "ho_tgt_auc": 0.781,
+        "ho_std_auc": 0.9392
+      },
+      {
+        "lam_scale": 6.0,
+        "p2_nll": 0.2654,
+        "p2_auc": 0.734,
+        "ho_tgt_auc": 0.7548,
+        "ho_std_auc": 0.9385
+      }
+    ],
+    "decoupled_MiniLM_22M": [
+      {
+        "lam_scale": 0.25,
+        "p2_nll": 0.2572,
+        "p2_auc": 0.7427,
+        "ho_tgt_auc": 0.7907,
+        "ho_std_auc": 0.905
+      },
+      {
+        "lam_scale": 0.5,
+        "p2_nll": 0.2585,
+        "p2_auc": 0.7397,
+        "ho_tgt_auc": 0.7853,
+        "ho_std_auc": 0.9138
+      },
+      {
+        "lam_scale": 1.0,
+        "p2_nll": 0.2609,
+        "p2_auc": 0.7355,
+        "ho_tgt_auc": 0.7774,
+        "ho_std_auc": 0.9243
+      },
+      {
+        "lam_scale": 2.5,
+        "p2_nll": 0.265,
+        "p2_auc": 0.7285,
+        "ho_tgt_auc": 0.7564,
+        "ho_std_auc": 0.9319
+      },
+      {
+        "lam_scale": 6.0,
+        "p2_nll": 0.2676,
+        "p2_auc": 0.7228,
+        "ho_tgt_auc": 0.7417,
+        "ho_std_auc": 0.934
+      }
+    ],
+    "hybrid_int_plus_BGE": [
+      {
+        "lam_scale": 0.25,
+        "p2_nll": 0.2425,
+        "p2_auc": 0.7677,
+        "ho_tgt_auc": 0.8082,
+        "ho_std_auc": 0.8845
+      },
+      {
+        "lam_scale": 0.5,
+        "p2_nll": 0.2431,
+        "p2_auc": 0.7646,
+        "ho_tgt_auc": 0.8098,
+        "ho_std_auc": 0.8947
+      },
+      {
+        "lam_scale": 1.0,
+        "p2_nll": 0.2458,
+        "p2_auc": 0.7604,
+        "ho_tgt_auc": 0.8114,
+        "ho_std_auc": 0.9093
+      },
+      {
+        "lam_scale": 2.5,
+        "p2_nll": 0.2535,
+        "p2_auc": 0.7526,
+        "ho_tgt_auc": 0.805,
+        "ho_std_auc": 0.9297
+      },
+      {
+        "lam_scale": 6.0,
+        "p2_nll": 0.2616,
+        "p2_auc": 0.7377,
+        "ho_tgt_auc": 0.7678,
+        "ho_std_auc": 0.9368
+      }
+    ]
+  }
+}
