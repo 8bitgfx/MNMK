@@ -1,0 +1,11 @@
+{
+ "frozen": 115.72,
+ "rma": 58.31,
+ "seasonal_naive": 116.21,
+ "frozen_plus_lag": 83.09,
+ "recal_hl50": 63.2,
+ "recal_hl168": 63.89,
+ "recal_hl500": 66.77,
+ "y_mean_init": 125.5,
+ "y_mean_eval": 210.8
+}

@@ -9,6 +9,7 @@ This directory holds active project standards, verified technical notes, and pre
 | Document | Purpose |
 | :--- | :--- |
 | [`standards-and-gaps.md`](standards-and-gaps.md) | Independent gap ledger, missing prior work, and the **10 mandatory standards** for any future claim or submission. |
+| [`../review/README.md`](../review/README.md) | The independent technical review behind the gap ledger: referee report, author response, reviewer reply, a peer review of the tabular core, and the reviewer's rerun scripts and outputs. |
 | [`opportunities.md`](opportunities.md) | Post-audit research opportunities, ROI triage, and 2-week preregistered kill-test plan. |
 | [`gram-regression.md`](gram-regression.md) | Verified paired regression-mixture note (`regression_mixture="gram"`) on five held-out regression streams with block-bootstrap CIs. |
 | [`../README.md`](../README.md) | Repository overview, quickstart, architecture, and honest summary of verified vs. open claims. |

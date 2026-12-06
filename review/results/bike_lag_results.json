@@ -1,0 +1,28 @@
+{
+ "plain_frozen": {
+  "bare": 115.72,
+  "recal_fast": 64.17,
+  "recal_med": 68.69,
+  "adapter": 58.31
+ },
+ "plain_retrained": {
+  "bare": 83.99,
+  "recal_fast": 58.79,
+  "recal_med": 62.25,
+  "adapter": 54.4
+ },
+ "lag_frozen": {
+  "bare": 94.85,
+  "recal_fast": 75.41,
+  "recal_med": 75.55,
+  "adapter": 68.61
+ },
+ "lag_retrained": {
+  "bare": 79.42,
+  "recal_fast": 67.01,
+  "recal_med": 67.57,
+  "adapter": 61.27
+ },
+ "ridge_on_lags": 67.09,
+ "same_hour_last_week": 116.21
+}
