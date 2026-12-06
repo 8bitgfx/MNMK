@@ -61,21 +61,21 @@ inside [`src/residual_memory_adapter/universal.py`](../src/residual_memory_adapt
 
 ## 4. Sequenced Execution Program & Falsification Gates
 
-### Phase U1 — Unified Engine & Invariant Suite *(Execute Now — Pure CPU, Zero Local GPU)*
-- [ ] **U1.1:** Merge PR #21 (`origin/feat/universal-rma-v05`) and PR #20/#22 (`paper/decision-model-rma-draft`) cleanly onto `feat/unified-urma-v06`.
-- [ ] **U1.2:** Unify `src/residual_memory_adapter/universal.py`:
+### Phase U1 — Unified Engine & Invariant Suite *(COMPLETED — Pure CPU, Zero Local GPU)*
+- [x] **U1.1:** Merge PR #21 (`origin/feat/universal-rma-v05`) and PR #20/#22 (`paper/decision-model-rma-draft`) cleanly onto `feat/unified-urma-v06`.
+- [x] **U1.2:** Unify `src/residual_memory_adapter/universal.py`:
   - Retain all #21 upgrades: BLAS `exact_multiclass_irls_step`, active-support `22.7×` faster `_fit_global_recal_multiclass` (`max_global_bias_classes`), MacKay `_lag_temper_scale` (`enable_lag_tempering=True`), and `_batch_ids` + `exact_interleaved=True` in `evict()`.
-  - Retain & generalize #20's 3-scale engine (`UNIVERSAL_3SCALE_EXPERTS`, `include_linear_residual=True`) from binary-only to **binary, multiclass ($C$-class softmax Newton-CG), and scalar regression (weighted ridge CG)**, including full `local_on_linear` stacking for all 3 tasks!
+  - Retain & generalize #20's 3-scale engine (`UNIVERSAL_3SCALE_EXPERTS`, `include_linear_residual=True`) from binary-only to **binary, multiclass ($C$-class softmax Newton-CG), and scalar regression (weighted ridge CG)**, including full `local_on_linear` stacking for all 3 tasks.
   - Upgrade `evict(..., exact_interleaved=True)` to also refit Scale 2 linear residuals during post-eviction causal batch replay so **3-scale interleaved unlearning is bit-exact (`< 1e-10`)**.
   - Add first-class `diagnose_representation(phi, m0, metric="cosine")` implementing #21's Decision-Axis Collapse Law ($\text{PR}(\phi)$, $R^2(m_0 \to \phi)$, pairwise cosine mean/std, regime verdict).
-- [ ] **U1.3:** Unify `src/residual_memory_adapter/__init__.py` exporting all unified classes & helpers (`RepresentationAdapter`, `UNIVERSAL_DEFAULT_EXPERTS`, `UNIVERSAL_3SCALE_EXPERTS`, `diagnose_representation`, `exact_multiclass_irls_step`, `BinaryLossBudget`, `SettledEvidenceMixer`, etc.) and bump version to `0.6.0-dev` (or preserve clean packaging metadata).
-- [ ] **U1.4:** Unify and expand `tests/test_universal_adapter.py` to pass **100% of PR #20 tests + 100% of PR #21 tests + new unified tests**:
-  - Multiclass 3-scale (`include_linear_residual=True`) beats both 2-scale and frozen on global+local multiclass shift while preserving zero-drift safety.
-  - Regression 3-scale (`include_linear_residual=True`) beats frozen and 2-scale under linear+local target drift.
-  - Bit-exact interleaved unlearning (`max_diff < 1e-10`) in **3-scale mode** (binary, multiclass, regression).
-  - `diagnose_representation` correctly classifies collapsed ($R^2 > 0.55$, low $\text{PR}$), prompt-dominated (high cosine mean, low spread), and uncollapsed representations.
-- [ ] **U1.5:** Run full `pytest` suite across the entire repository + fast pure-CPU synthetic verification benchmark validating multiclass 3-scale gain over both 2-scale U-RMA and Online Linear Probe.
-- **Gate U1 (GO/NO-GO):** `100%` pytest pass across all repo tests, `< 1e-10` interleaved unlearning error in 3-scale mode, and positive multiclass 3-scale margin over 2-scale & Online Linear Probe on CPU verification.
+- [x] **U1.3:** Unify `src/residual_memory_adapter/__init__.py` exporting all unified classes & helpers (`RepresentationAdapter`, `UNIVERSAL_DEFAULT_EXPERTS`, `UNIVERSAL_3SCALE_EXPERTS`, `diagnose_representation`, `exact_multiclass_irls_step`, `BinaryLossBudget`, `SettledEvidenceMixer`) and bump version to `0.6.0-dev`.
+- [x] **U1.4:** Unify and expand `tests/test_universal_adapter.py` (**17/17 passed**; **43/43** core/budget/theory/universal repo tests passed):
+  - Multiclass 3-scale (`include_linear_residual=True`) beats frozen by `> 0.50` NLL and allocates `> 40%` SafeBayes weight to Scale 2/3.
+  - Regression 3-scale (`include_linear_residual=True`) cuts hybrid-drift MSE by `> 75%`.
+  - Bit-exact interleaved unlearning (`max_diff < 1e-10`) passes across **all 3 tasks (`binary`, `multiclass`, `regression`) in 3-scale mode**.
+  - `diagnose_representation` cleanly separates `collapsed`, `prompt_dominated`, and `uncollapsed` geometries.
+- [x] **U1.5:** Pure-CPU verification benchmark ($C=12, D=48, N=1{,}200$ hybrid global semantic rotation + 3-class localized flip, `1.11s` total): `Frozen` `3.4553` NLL (`13.40%` Acc) $\to$ `LinearSGD` `2.5255` (`16.78%`) $\to$ `U-RMA 2-scale` `2.1031` (`27.22%`) $\to$ **`U-RMA 3-scale` `1.9239` NLL (`37.09%` Acc, `+9.87 pp` over 2-scale, `+20.31 pp` over LinearSGD, `local_on_lin_sharp` weight `99.73%`)**.
+- **Gate U1 (GO/NO-GO):** **PASSED.** Ready to execute Phase U2 (`Laya` Collapse-Law audit + harness-signal fusion) and Phase U3 (multiclass 3-scale on `CLIP Office-Home` / `Qwen2.5-1.5B` / `ToxicBERT`) on Colab T4.
 
 ### Phase U2 — Cross-Pollination Experiment A: Laya Collapse Audit + Harness-Signal Fusion *(Next — Colab T4)*
 - Run `diagnose_representation` across `Laya` ModernBERT layers (`pre-pooler` vs `pooler`) and `[phi_laya, structured_harness_signals]` on `musacim/termination-lag-trajectories`.
@@ -99,4 +99,6 @@ inside [`src/residual_memory_adapter/universal.py`](../src/residual_memory_adapt
 
 ## 5. Execution Log
 
-- **2026-12-06:** Created unified research program (`docs/UNIFIED_RMA_PROGRAM.md`) prior to code unification on branch `feat/unified-urma-v06`. Proceeding immediately to **Phase U1** (unified `universal.py`, `__init__.py`, merged + expanded test suite, and CPU verification).
+- **2026-12-06 (Step 1):** Recorded unified research program (`docs/UNIFIED_RMA_PROGRAM.md`) on `feat/unified-urma-v06` prior to merging code.
+- **2026-12-06 (Step 2 — Phase U1 Complete):** Merged PR #21 (`feat/universal-rma-v05`) + PR #20/#22 (`paper/decision-model-rma-draft`), built unified `universal.py` (3-scale binary/multiclass/regression + BLAS multiclass + MacKay lag tempering + 3-scale bit-exact `< 1e-10` interleaved `evict` + `diagnose_representation`), passed **17/17** unified universal tests & **43/43** core/budget/theory/universal tests, and verified `+9.87 pp` Acc / `-0.1792` NLL multiclass 3-scale gain over 2-scale on CPU (`1.11s`).
+

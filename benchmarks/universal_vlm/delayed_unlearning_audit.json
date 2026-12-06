@@ -1,0 +1,49 @@
+{
+  "tail_eviction": {
+    "oracle_acc": 0.734,
+    "oracle_nll": 1.008510452333404,
+    "poisoned_acc": 0.374,
+    "poisoned_nll": 2.356601490691366,
+    "evicted_acc": 0.734,
+    "evicted_nll": 1.008510452335416,
+    "max_abs_diff": 5.932618285520164e-11,
+    "evict_ms": 80.24310000473633
+  },
+  "delayed_interleaved_eviction": {
+    "post_poison_clean_rows": 512,
+    "oracle_acc": 0.733,
+    "oracle_nll": 1.0050285651388602,
+    "before_evict_acc": 0.73,
+    "before_evict_nll": 1.0699198508980967,
+    "evicted_acc": 0.732,
+    "evicted_nll": 1.0299872596652526,
+    "per_expert_preds_max_abs_diff": 3.507077961373284e-11,
+    "meta_weights_l1_diff": 1.4738775715217796,
+    "combined_pred_max_abs_diff": 0.19389999335814928,
+    "evict_ms": 125.33230002736673,
+    "oracle_weights": {
+      "frozen_base": 0.0008,
+      "global_fast": 0.0033,
+      "global_med": 0.0039,
+      "local_raw_sharp_fast": 0.0476,
+      "local_raw_broad_med": 0.1844,
+      "local_hier_sharp_fast": 0.0826,
+      "local_hier_mid_med": 0.5064,
+      "local_hier_broad_slow": 0.1708,
+      "escape_fast": 0.0001,
+      "escape_med": 0.0001
+    },
+    "evicted_weights": {
+      "frozen_base": 0.002,
+      "global_fast": 0.0013,
+      "global_med": 0.0009,
+      "local_raw_sharp_fast": 0.1754,
+      "local_raw_broad_med": 0.7923,
+      "local_hier_sharp_fast": 0.0057,
+      "local_hier_mid_med": 0.0087,
+      "local_hier_broad_slow": 0.0134,
+      "escape_fast": 0.0001,
+      "escape_med": 0.0001
+    }
+  }
+}
