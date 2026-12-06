@@ -45,11 +45,21 @@ Every prior adaptation method—`Online LoRA`, `ER-LoRA`, `TENT`, `kNN-LM`, `Tip
    - **Task-Aligned Orthogonal ($\text{PR} \in [8, 50],\; R^2 \in [0.12, 0.50]$):** Peak in-domain accuracy (`FinBERT cls`, `Qwen2.5 last_token`, `Hybrid [Internal + BGE-33M]`).
    - **Decoupled General-Purpose ($\text{PR} \in [83, 126],\; R^2 \in [0.006, 0.03]$):** Zero target access, beats white-box LoRA/Head-Only, and delivers `5.6x–10.9x` lower cross-style bleed.
 
+![Figure 2: Matched-Plasticity Anti-Forgetting Audit](figures/fig2_pareto_antiforgetting_audit.png)
+
+![Figure 3: Two-Sided Goldilocks Decision-Axis Collapse Law](figures/fig3_two_sided_collapse_law.png)
+
+*(Raw JSON data & scripts: [`benchmarks/scrutiny/results/scrutiny_1a_fintwit_results.json`](../benchmarks/scrutiny/results/scrutiny_1a_fintwit_results.json), [`benchmarks/scrutiny/results/scrutiny_1b_civil_results.json`](../benchmarks/scrutiny/results/scrutiny_1b_civil_results.json), and [`benchmarks/scrutiny/scrutiny_gauntlet_1_antiforgetting.py`](../benchmarks/scrutiny/scrutiny_gauntlet_1_antiforgetting.py).)*
+
 ---
 
 ## 1.2 Black-Box Instruction-Tuned LLM Showdown (`Qwen/Qwen2.5-3B-Instruct`): `RAG-ICL` vs. `Global-Recal` vs. `Decoupled U-RMA` (Gauntlet 2)
 
 To answer the primary frontier-LLM objection (*"why not just retrieve top-5 past examples via BGE and stuff them into the LLM prompt?"*), we evaluated **`Qwen/Qwen2.5-3B-Instruct` (BF16, RTX 3090)** accessed **purely via black-box next-token verbalizer logprobs** (zero hidden states, zero weights), using the **exact same `BGE-33M` retriever** for `RAG-ICL` (both cosine and recency-weighted `hl=400`, `k=5`) and `Decoupled U-RMA`.
+
+![Figure 1: Pure Black-Box Qwen2.5-3B-Instruct Showdown](figures/fig1_blackbox_rag_icl_showdown.png)
+
+*(Raw JSON & runner: [`benchmarks/scrutiny/results/scrutiny_2_rag_icl_results.json`](../benchmarks/scrutiny/results/scrutiny_2_rag_icl_results.json), [`benchmarks/scrutiny/scrutiny_gauntlet_2_rag_icl_vs_urma.py`](../benchmarks/scrutiny/scrutiny_gauntlet_2_rag_icl_vs_urma.py); full peer-review defense in [`docs/v05_paper_proposal.md`](v05_paper_proposal.md).)*
 
 #### Table P1-C: Same-Style Implicit Policy Switch (`google/civil_comments`, P1 `n=256` $\to$ P2 `n=768`, Holdout `n=320`; pos base rates `6.25% / 7.55% / 5.00%`)
 
@@ -75,7 +85,25 @@ To answer the primary frontier-LLM objection (*"why not just retrieve top-5 past
 | **`Decoupled U-RMA (BGE-33M)`** | **`79.50%`** | **`0.7422`** | **`0.5206`** | **`0.0225`** | **`78.25%`** (**`+4.0 pp`** vs Global) | **`0.5097`** | **`68` (`0` extra)** | **`14.8 ms/q` (`2.9x` faster)** |
 | **`Hybrid RAG-ICL + U-RMA`** | **`79.75%`** | **`0.7598`** *(best F1)* | `0.5310` | `0.0283` | `72.50%` *(-5.8 pp ret)* | `0.6575` | `298` | `45.6 ms/q` |
 
-- **Takeaway:** Raw `RAG-ICL` severely miscalibrates `Qwen2.5-3B` (`NLL 2.19`, `Acc 65.62%`) at `4.4x` token cost. `Decoupled U-RMA` beats both `Global-Recal-Only` and `RAG-ICL` on **every** metric with zero extra prompt tokens while lifting `Auditor` retention above Frozen (`78.25%` vs `76.50%`). Notably, `Hybrid RAG-ICL + U-RMA` rescues RAG-ICL's calibration collapse to reach the highest `FinTwit F1` (`0.7598`), demonstrating that U-RMA can also serve as a **post-hoc calibrator for RAG-ICL** when prompt budget is abundant.
+- **Takeaway:** Raw `RAG-ICL` severely miscalibrates `Qwen2.5-3B` (`NLL 2.19`, `Acc 65.62%`) at `4.4x` token cost. `Decoupled U-RMA` beats both `Global-Recal-Only` and `RAG-ICL` on **every** metric with zero extra prompt tokens while lifting `Auditor` retention above Frozen (`78.25%` vs `76.50%`). Notably, `Hybrid RAG-ICL + U-RMA` rescues RAG-ICL's calibration collapse to reach the highest `FinTwit F1` (`0.7598`), demonstrating that U-RMA can also serve as a **post-hoc calibrator for RAG-ICL** when prompt budget is abundant. *(Peer-review caveats recorded in `v05_negative_results.md` N9: 3B scale, missing `RAG-ICL + Global-Recal` calibration ablation, small `n=320` holdout positive count, and pending archival of RTX 3090 scripts/JSON.)*
+
+---
+
+## 1.3 Cross-Validation from PR #25 (Colab T4, `benchmarks/socratic_killtest_results.json`): Guardrail Hot-Patching, 4th-Model Black-Box Sidecar & Prospective 2/2 Collapse Law
+
+Executing the Socratic Tier-1 Kill-Test suite on Google Colab Tesla T4 independently corroborated PR #24's decoupled black-box breakthrough on a **4th model / 3rd architecture family** and turned the retrospective Collapse Law (`N3`) into a **prospective zero-label layer selector** (`PR(phi_perp)` + `auto_select_layer()` in `src/residual_memory_adapter/universal.py`):
+
+1. **Production Guardrail Hot-Patching (`ProtectAI/deberta-v3-base-prompt-injection-v2`, Gate `T1.2` — PASS):**
+   - Across Phase P2 (zero-day indirect attack wrappers) + Phase P3 (tenant SecOps false-positive whitelist), `U-RMA_3scale` achieves **`0.2163` P2+P3 NLL / `0.9652` F1 / `0.00 pp` P1 forgetting** vs. `OnlineLoRA_best` (`lr=5e-4`, `r=8`, `2` steps/batch: `0.5935` NLL / `0.8179` F1 / **`38.67 pp` forgetting**) and `ER-LoRA_256` (`0.6193` NLL / `0.8254` F1 / `0.00 pp` forgetting) — a **`2.74x–2.86x` NLL improvement** (`+14.0–14.7 pp` F1).
+   - **Phase P4 Bit-Exact Unlearning:** Evicting `160` interleaved poisoned appeals (`evict(160)`) restores holdout accuracy from **`82.1% -> 100.0%`** matching the clean oracle to **`max_diff = 0.00e+00`** in `2.45 s`.
+2. **4th-Model Zero-Access Black-Box Proof (`BAAI/bge-small-en-v1.5` 33M + Frozen Guardrail `m0` ONLY, Gate `T1.3` — PASS):**
+   - `U-RMA_BlackBox_33M` reaches **`0.2293` P2+P3 NLL / `0.9592` F1 / `0.00 pp` P1 forgetting** = **`99.65%` gain retention** vs. white-box U-RMA (beating both `OnlineLoRA` and `ER-LoRA` by `2.6x–2.7x` with zero weight or hidden-state access).
+   - *Honest scope (per `N7` & `N9`):* Because P2/P3 use template-wrapped real payloads (`ZERO_DAY_WRAPPERS`, `TENANT_FP_TEMPLATES`), this validates **cross-style / template-shift guardrail hot-patching**; organic non-template same-style jailbreak streams and a matched 2-scale ablation (`N1`) remain required before claiming universality.
+3. **Prospective Orthogonal Collapse Law (`2/2` Unseen Encoders, Gate `T1.4A` — PASS):**
+   - Upgrading raw `PR(phi)` to orthogonal-residual **`PR(phi_perp)`** + DoF-adjusted `adj_orthogonal_var_frac` (`auto_select_layer()`, zero drift labels):
+     - **Encoder 1 (`ProtectAI DeBERTa-v3`):** Predicted `layer_-8` (`0.21634` NLL) vs. oracle `layer_-4` (`0.21612`), gap **`+0.00022 nats`** (flagged collapsed `pooler` = `0.27891`).
+     - **Encoder 2 (`convaiinnovations/laya` ModernBERT, 4,530 ckpts):** Predicted `layer_-1` (`0.56140` NLL / `0.7163` AUROC) = **exact #1 oracle (`+0.00000 nats` gap, exact 4/4 Spearman $\rho = +1.000$)** vs. collapsed `pooler` (`0.60994` / `0.6095` AUROC).
+   - *Reconciliation with PR #24 Goldilocks Band:* Scope `auto_select_layer()` strictly to **intra-encoder layer selection**; comparing an internal layer (`PR ~ 4–38`) against an external sidecar (`BGE-33M`, `PR ~ 85–126`) still requires task-alignment verification or `Hybrid [Internal + BGE]`.
 
 ---
 
