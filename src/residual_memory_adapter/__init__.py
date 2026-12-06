@@ -27,9 +27,11 @@ from .mixture import BatchForecastTicket, DelayedSafetyEnvelope, FrozenAdaptiveM
 from .multiscale import TKRClassifier
 from .online import DEFAULT_EXPERTS, ResidualMemoryAdapter, exact_local_irls_step
 from .universal import (
+    UNIVERSAL_3SCALE_EXPERTS,
     UNIVERSAL_DEFAULT_EXPERTS,
     RepresentationAdapter,
     UniversalExpertSpec,
+    diagnose_representation,
     exact_multiclass_irls_step,
 )
 
@@ -44,6 +46,8 @@ __all__ = [
     "RepresentationAdapter",
     "UniversalExpertSpec",
     "UNIVERSAL_DEFAULT_EXPERTS",
+    "UNIVERSAL_3SCALE_EXPERTS",
+    "diagnose_representation",
     "StaticResidualAdapter",
     "FrozenAdaptiveMixture",
     "DelayedSafetyEnvelope",
@@ -62,4 +66,4 @@ __all__ = [
     "MNMKernel",
     "TreeKernelNewton",
 ]
-__version__ = "0.4.0"
+__version__ = "0.6.0-dev"

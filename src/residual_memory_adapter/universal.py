@@ -1,29 +1,37 @@
 """Universal Residual Memory Adapter (RepresentationAdapter).
 
-Model-agnostic nonparametric drift-repair memory operating on ANY frozen pretrained
-predictor that exposes ``(phi(x), m0(x))``:
+Model-agnostic nonparametric + linear-residual drift-repair memory operating on ANY
+frozen pretrained predictor that exposes ``(phi(x), m0(x))``:
   - Vision-Language Models (CLIP, SigLIP, DINOv2): ``phi`` = normalized image embedding,
     ``m0`` = zero-shot / linear-probe class logits.
-  - Large Language Models / Encoders (DeBERTa-v3, Qwen2.5, Llama): ``phi`` = pooled hidden
-    state, ``m0`` = frozen classification / reward-head logits.
-  - Tabular Foundation Models (TabPFN-v2, TabICL): ``phi`` = standardized features or
+  - Large Language Models & Encoders (Qwen2.5, FinBERT, ToxicBERT, ModernBERT / Laya):
+    ``phi`` = pre-pooler or last-token hidden state, ``m0`` = frozen head logits.
+  - Tabular Foundation Models (TabPFN-v2, TabICL): ``phi`` = raw standardized features or
     internal representation, ``m0`` = frozen in-context logits / predictions.
-  - Any frozen GBDT, neural net, or black-box API with embeddings + base predictions.
+  - Any frozen GBDT, neural net, or black-box System 1 decision API.
 
-Core properties inherited and generalized from ``ResidualMemoryAdapter``:
+Unified v0.6 capabilities (combining Cross-Modality U-RMA + 3-Scale Decision RMA):
   1. 100% frozen backbone & head (zero backpropagation, instant ``disable()`` rollback).
   2. Multi-task support: ``"binary"``, ``"multiclass"``, and ``"regression"``.
-  3. Hierarchical Global-Local decomposition: recency-weighted online global recalibration
-     (temperature + class bias for multiclass, Platt for binary, affine ridge for regression)
-     strips global shift before localized representation-space repair.
-  4. Strictly convex Pseudo-Huber exact vectorized multi-step local IRLS (binary & multiclass)
-     fixing confident wrong margins (e.g., ``m0 = [-6, +6]``) where linear kNN / Tip-Adapter
-     and 1-step Newton stall.
-  5. Unanchored local-empirical escape-hatch experts (``escape_*``) for severe domain shift
-     where the frozen head ``m0`` is inverted or uninformative.
-  6. SafeBayes-tempered Discounted Fixed-Share aggregation with the frozen base as an explicit
-     expert vertex (provably bounded stationary harm) plus exact O(W) selective unlearning
-     (``evict(sample_ids)``) covering memory, global recalibrators, and meta-weights.
+  3. 3-Scale Hierarchical Residual Architecture (``include_linear_residual=True``):
+       Scale 0: Frozen base anchor ``m0`` (zero-drift safety vertex).
+       Scale 1: Recency-weighted global recalibration (fast active-support temperature +
+                optional class bias for multiclass, Platt for binary, affine ridge for
+                regression).
+       Scale 2: Frozen-anchored recency-weighted Ridge-Logistic / Ridge-Softmax / Ridge
+                linear semantic residual solved via pure-NumPy Jacobi-preconditioned
+                Newton-CG (all 3 tasks).
+       Scale 3: Strictly convex Pseudo-Huber exact vectorized multi-step local IRLS
+                (BLAS-accelerated for multiclass) stacked on top of Scale 2, Scale 1, or
+                Scale 0, plus unanchored ``escape_*`` experts for severe domain inversion.
+  4. MacKay Bayesian predictive lag tempering (``enable_lag_tempering=True``) for
+     delayed-feedback blind windows (exact no-op at zero lag or zero drift).
+  5. SafeBayes-tempered Discounted Fixed-Share aggregation + bit-exact O(W) selective
+     unlearning (``evict(sample_ids, exact_interleaved=True)``) covering memory, global
+     recalibrators, Scale 2 linear residuals, and interleaved post-eviction meta-scores.
+  6. Cross-Modality Decision-Axis Collapse Law diagnostic (``diagnose_representation``)
+     measuring effective rank ``PR(phi)``, decision-axis collapse ``R^2(m0 -> phi)``, and
+     pairwise cosine concentration before deployment.
 """
 
 from __future__ import annotations
@@ -47,11 +55,13 @@ class UniversalExpertSpec:
     """Configuration for a single expert inside ``RepresentationAdapter``."""
 
     name: str
-    kind: str  # "frozen", "global", "local", "escape"
+    kind: str  # "frozen", "global", "linear", "local", "local_on_linear", "escape"
     global_hl: float = 0.0
     local_hl: float = 0.0
     kappa: float = 15.0
     lam: float = 1.0
+    linear_hl: float = 0.0
+    linear_l2: float = 4.0
 
 
 UNIVERSAL_DEFAULT_EXPERTS: tuple[UniversalExpertSpec, ...] = (
@@ -71,6 +81,28 @@ UNIVERSAL_DEFAULT_EXPERTS: tuple[UniversalExpertSpec, ...] = (
 )
 
 
+UNIVERSAL_3SCALE_EXPERTS: tuple[UniversalExpertSpec, ...] = (
+    UniversalExpertSpec("frozen_base", "frozen"),
+    UniversalExpertSpec("global_fast", "global", global_hl=200.0),
+    UniversalExpertSpec("global_med", "global", global_hl=800.0),
+    # Scale 2: Frozen-anchored recency-weighted Ridge linear semantic residuals
+    UniversalExpertSpec("lin_sharp", "linear", linear_hl=250.0, linear_l2=1.0),
+    UniversalExpertSpec("lin_fast", "linear", linear_hl=500.0, linear_l2=2.5),
+    UniversalExpertSpec("lin_med", "linear", linear_hl=1600.0, linear_l2=6.0),
+    # Scale 3: Exact Pseudo-Huber local IRLS stacked ON TOP of linear semantic residuals
+    UniversalExpertSpec(
+        "local_on_lin_sharp", "local_on_linear", linear_hl=250.0, linear_l2=1.0, local_hl=150.0, kappa=22.0, lam=1.2
+    ),
+    UniversalExpertSpec(
+        "local_on_lin_med", "local_on_linear", linear_hl=1600.0, linear_l2=6.0, local_hl=600.0, kappa=14.0, lam=1.5
+    ),
+    # Raw & global-anchored local + unanchored escape experts
+    UniversalExpertSpec("local_raw_sharp_fast", "local", global_hl=0.0, local_hl=200.0, kappa=25.0, lam=0.8),
+    UniversalExpertSpec("local_hier_mid_med", "local", global_hl=500.0, local_hl=500.0, kappa=15.0, lam=1.2),
+    UniversalExpertSpec("escape_fast", "escape", local_hl=250.0, kappa=20.0, lam=1.0),
+)
+
+
 def _softmax(logits: np.ndarray) -> np.ndarray:
     """Numerically stable softmax along the last axis."""
     z = np.asarray(logits, dtype=np.float64)
@@ -86,6 +118,460 @@ def _normalize_rows(X: np.ndarray) -> np.ndarray:
         X = X[:, None]
     norms = np.linalg.norm(X, axis=1, keepdims=True)
     return X / np.maximum(norms, np.float32(1e-8))
+
+
+def diagnose_representation(
+    phi: np.ndarray,
+    m0: np.ndarray,
+    metric: str = "cosine",
+    max_cosine_samples: int = 512,
+) -> dict[str, Any]:
+    """Diagnose a frozen representation via the Cross-Modality Decision-Axis Collapse Law.
+
+    Measures whether ``phi(x)`` preserves sufficient variance orthogonal to the frozen
+    decision axis ``m0(x)`` to support localized Pseudo-Huber IRLS repair:
+      - ``participation_ratio``: Effective rank ``PR(phi) = (sum lambda_k)^2 / sum lambda_k^2``.
+      - ``r2_phi_from_m0``: Fraction of ``phi`` variance linearly explained by ``m0``
+        (``R^2(m0 -> phi)``; high values ``>= 0.55`` with low ``PR`` indicate decision-axis collapse).
+      - ``r2_m0_from_phi``: Linear predictability of ``m0`` from ``phi`` (ridge-regularized).
+      - ``mean_pairwise_cosine`` / ``std_pairwise_cosine``: Anisotropy / prompt dominance
+        on L2-normalized embeddings (high mean ``>= 0.90`` with tiny std ``< 0.05`` indicates
+        prompt-dominated collapse such as mean-pooled decoder prompts).
+
+    Returns a dictionary including ``regime`` in ``{"uncollapsed", "collapsed",
+    "prompt_dominated"}`` and an actionable ``recommendation``.
+    """
+    X = np.asarray(phi, dtype=np.float64)
+    if X.ndim == 1:
+        X = X[:, None]
+    M = np.asarray(m0, dtype=np.float64)
+    if M.ndim == 1:
+        M = M[:, None]
+    n, d = X.shape
+    if n < 3:
+        raise ValueError(f"diagnose_representation requires at least 3 samples, got {n}")
+    if M.shape[0] != n:
+        raise ValueError(f"Mismatched sample counts: phi has {n}, m0 has {M.shape[0]}")
+
+    X_eval = _normalize_rows(X).astype(np.float64) if metric == "cosine" else X
+    Xc = X_eval - np.mean(X_eval, axis=0, keepdims=True)
+    Mc = M - np.mean(M, axis=0, keepdims=True)
+
+    # 1) Participation-ratio effective rank PR(phi) from singular values of centered phi
+    s = np.linalg.svd(Xc, full_matrices=False, compute_uv=False)
+    eig = s * s
+    eig_sum = float(np.sum(eig))
+    eig_sq_sum = float(np.sum(eig * eig))
+    pr = float((eig_sum * eig_sum) / max(eig_sq_sum, 1e-18)) if eig_sum > 1e-15 else 0.0
+
+    # 2) R^2(m0 -> phi): fraction of phi's variance linearly explained by m0
+    #    Solve min_B ||Mc B - Xc||_F^2 + reg * ||B||_F^2 via small (C x C) normal equations
+    c_dim = Mc.shape[1]
+    reg_m = 1e-6 * max(float(np.sum(Mc * Mc)) / max(c_dim, 1), 1e-12)
+    gram_m = Mc.T @ Mc + reg_m * np.eye(c_dim, dtype=np.float64)
+    B_m2x = np.linalg.solve(gram_m, Mc.T @ Xc)
+    X_hat = Mc @ B_m2x
+    ss_tot_x = max(float(np.sum(Xc * Xc)), 1e-18)
+    ss_res_x = float(np.sum((Xc - X_hat) ** 2))
+    r2_phi_from_m0 = float(np.clip(1.0 - ss_res_x / ss_tot_x, 0.0, 1.0))
+
+    # 3) R^2(phi -> m0): ridge-regularized linear predictability of m0 from phi
+    ss_tot_m = max(float(np.sum(Mc * Mc)), 1e-18)
+    reg_x = 1e-3 * max(ss_tot_x / max(min(n, d), 1), 1e-12)
+    if n >= d:
+        gram_x = Xc.T @ Xc + reg_x * np.eye(d, dtype=np.float64)
+        M_hat = Xc @ np.linalg.solve(gram_x, Xc.T @ Mc)
+    else:
+        gram_n = Xc @ Xc.T + reg_x * np.eye(n, dtype=np.float64)
+        M_hat = (Xc @ Xc.T) @ np.linalg.solve(gram_n, Mc)
+    ss_res_m = float(np.sum((Mc - M_hat) ** 2))
+    r2_m0_from_phi = float(np.clip(1.0 - ss_res_m / ss_tot_m, 0.0, 1.0))
+
+    # 4) Pairwise cosine spread (deterministic strided subsample for O(1) cost)
+    mean_cos = float("nan")
+    std_cos = float("nan")
+    if metric == "cosine":
+        if n > max_cosine_samples:
+            step = max(n // max_cosine_samples, 1)
+            Xu = X_eval[::step][:max_cosine_samples]
+        else:
+            Xu = X_eval
+        G = Xu @ Xu.T
+        iu = np.triu_indices(G.shape[0], k=1)
+        off = G[iu]
+        mean_cos = float(np.mean(off))
+        std_cos = float(np.std(off))
+
+    # 5) Regime classification per Cross-Modality Decision-Axis Collapse Law
+    if r2_phi_from_m0 >= 0.55 and pr < 5.0:
+        regime = "collapsed"
+        recommendation = (
+            "Representation is collapsed onto the frozen decision axis m0 "
+            "(high R^2(m0->phi), low PR). Tap an upstream pre-pooler hidden layer "
+            "or concatenate orthogonal raw/structured input features."
+        )
+    elif metric == "cosine" and mean_cos >= 0.90 and std_cos < 0.05:
+        regime = "prompt_dominated"
+        recommendation = (
+            "Embeddings are tightly clustered in a narrow cosine cone (high mean cosine, "
+            "tiny spread). Switch from mean-pooling to last-token / content-token pooling "
+            "or apply causal source-mean centering."
+        )
+    else:
+        regime = "uncollapsed"
+        recommendation = (
+            "Representation preserves orthogonal variance beyond m0; suitable for full "
+            "3-scale linear + localized Pseudo-Huber IRLS residual adaptation."
+        )
+
+    return {
+        "n_samples": int(n),
+        "dim": int(d),
+        "n_outputs": int(c_dim),
+        "metric": metric,
+        "participation_ratio": pr,
+        "r2_phi_from_m0": r2_phi_from_m0,
+        "r2_m0_from_phi": r2_m0_from_phi,
+        "mean_pairwise_cosine": mean_cos,
+        "std_pairwise_cosine": std_cos,
+        "regime": regime,
+        "recommendation": recommendation,
+    }
+
+
+def _fit_linear_residual_binary(
+    phi_ref: np.ndarray,
+    phi_sq_ref: np.ndarray,
+    m0_ref: np.ndarray,
+    y_ref: np.ndarray,
+    t_ref: np.ndarray,
+    half_life: float = 500.0,
+    lam_w: float = 2.5,
+    lam_a: float = 2.0,
+    lam_b: float = 0.5,
+    init_state: tuple[np.ndarray, float, float] | None = None,
+    n_newton: int = 1,
+    n_cg: int = 5,
+) -> tuple[np.ndarray, float, float]:
+    """Recency-weighted Ridge-Logistic linear semantic residual anchored at frozen ``m0``.
+
+    Minimizes the strictly convex objective over ``(w, a, b)``:
+        sum_i wt_i * BCE(y_i, a * m0_i + b + w^T phi_i)
+        + 0.5 * lam_w * ||w||^2 + 0.5 * lam_a * (a - 1)^2 + 0.5 * lam_b * b^2
+
+    Uses Jacobi-preconditioned Newton-CG in pure NumPy. Warm-starting from the previous
+    batch converges in 1 Newton step; passing ``init_state=None`` with ``n_newton=5``
+    refits strictly from scratch for exact ``evict(sample_ids)`` unlearning.
+    """
+    n, d = phi_ref.shape
+    if n < 20:
+        return np.zeros(d, dtype=np.float32), 1.0, 0.0
+
+    decay = math.log(2.0) / max(half_life, 1.0)
+    t_now = float(np.max(t_ref))
+    wt = np.exp(-decay * np.maximum(t_now - t_ref, 0.0)).astype(np.float64)
+    if float(wt.sum()) < 1e-9:
+        return np.zeros(d, dtype=np.float32), 1.0, 0.0
+
+    X = np.asarray(phi_ref, dtype=np.float32)
+    X2 = np.asarray(phi_sq_ref, dtype=np.float32)
+    m0 = np.asarray(m0_ref, dtype=np.float64)
+    y = np.asarray(y_ref, dtype=np.float64)
+
+    if init_state is None:
+        w = np.zeros(d, dtype=np.float64)
+        a = 1.0
+        b = 0.0
+    else:
+        w = np.asarray(init_state[0], dtype=np.float64).copy()
+        a = float(init_state[1])
+        b = float(init_state[2])
+
+    for _ in range(n_newton):
+        z = (X @ w.astype(np.float32)).astype(np.float64) + a * m0 + b
+        p = sigmoid(z)
+        diff = wt * (p - y)
+        s = np.maximum(wt * p * (1.0 - p), 1e-8)
+
+        gw = (X.T @ diff.astype(np.float32)).astype(np.float64) + lam_w * w
+        ga = float(np.dot(diff, m0)) + lam_a * (a - 1.0)
+        gb = float(np.sum(diff)) + lam_b * b
+        if float(np.dot(gw, gw)) + ga * ga + gb * gb < 1e-10:
+            break
+
+        s32 = s.astype(np.float32)
+        inv_dw = 1.0 / np.maximum((s32 @ X2).astype(np.float64) + lam_w, 1e-8)
+        inv_da = 1.0 / max(float(np.dot(s, m0 * m0)) + lam_a, 1e-8)
+        inv_db = 1.0 / max(float(np.sum(s)) + lam_b, 1e-8)
+
+        dw = np.zeros(d, dtype=np.float64)
+        da = 0.0
+        db = 0.0
+        rw, ra, rb = -gw, -ga, -gb
+        zw, za, zb = rw * inv_dw, ra * inv_da, rb * inv_db
+        pw, pa, pb = zw.copy(), za, zb
+        rz_old = float(np.dot(rw, zw) + ra * za + rb * zb)
+
+        for _ in range(n_cg):
+            if rz_old < 1e-12:
+                break
+            u = (X @ pw.astype(np.float32)).astype(np.float64) + pa * m0 + pb
+            su = s * u
+            hpw = (X.T @ su.astype(np.float32)).astype(np.float64) + lam_w * pw
+            hpa = float(np.dot(su, m0)) + lam_a * pa
+            hpb = float(np.sum(su)) + lam_b * pb
+            pHp = float(np.dot(pw, hpw) + pa * hpa + pb * hpb)
+            if pHp <= 1e-12:
+                break
+            alpha = rz_old / pHp
+            dw += alpha * pw
+            da += alpha * pa
+            db += alpha * pb
+            rw -= alpha * hpw
+            ra -= alpha * hpa
+            rb -= alpha * hpb
+            zw, za, zb = rw * inv_dw, ra * inv_da, rb * inv_db
+            rz_new = float(np.dot(rw, zw) + ra * za + rb * zb)
+            beta = rz_new / max(rz_old, 1e-15)
+            pw = zw + beta * pw
+            pa = za + beta * pa
+            pb = zb + beta * pb
+            rz_old = rz_new
+
+        step_norm = math.sqrt(float(np.dot(dw, dw)) + da * da + db * db)
+        scale = min(1.0, 3.0 / max(step_norm, 1e-12))
+        w = w + scale * dw
+        a = float(np.clip(a + scale * da, 0.1, 4.0))
+        b = float(np.clip(b + scale * db, -6.0, 6.0))
+
+    return w.astype(np.float32), a, b
+
+
+def _fit_linear_residual_multiclass(
+    phi_ref: np.ndarray,
+    phi_sq_ref: np.ndarray,
+    m0_ref: np.ndarray,
+    y_ref: np.ndarray,
+    t_ref: np.ndarray,
+    n_classes: int,
+    half_life: float = 500.0,
+    lam_w: float = 2.5,
+    lam_a: float = 2.0,
+    lam_b: float = 0.5,
+    init_state: tuple[np.ndarray, float, np.ndarray] | None = None,
+    n_newton: int = 1,
+    n_cg: int = 5,
+) -> tuple[np.ndarray, float, np.ndarray]:
+    """Recency-weighted Ridge-Softmax linear semantic residual anchored at frozen ``m0``.
+
+    Minimizes the strictly convex objective over ``(W in R^{d x C}, a in R, b in R^C)``:
+        sum_i wt_i * CE(y_i, a * m0_i + b + phi_i^T W)
+        + 0.5 * lam_w * ||W||_F^2 + 0.5 * lam_a * (a - 1)^2 + 0.5 * lam_b * ||b||_2^2
+
+    Solved via pure-NumPy BLAS Jacobi-preconditioned Newton-CG with exact full softmax
+    Fisher-Hessian-vector products ``(diag(p) - p p^T) u`` and active recency pruning.
+    """
+    n, d = phi_ref.shape
+    C = int(n_classes)
+    if n < 20:
+        return np.zeros((d, C), dtype=np.float32), 1.0, np.zeros(C, dtype=np.float64)
+
+    decay = math.log(2.0) / max(half_life, 1.0)
+    t_now = float(np.max(t_ref))
+    wt = np.exp(-decay * np.maximum(t_now - t_ref, 0.0)).astype(np.float64)
+    w_max = float(np.max(wt))
+    if w_max <= 1e-15 or float(wt.sum()) < 1e-9:
+        return np.zeros((d, C), dtype=np.float32), 1.0, np.zeros(C, dtype=np.float64)
+
+    active = wt >= (1e-6 * w_max)
+    if int(np.sum(active)) >= 20:
+        wt = wt[active]
+        X = np.asarray(phi_ref[active], dtype=np.float32)
+        X2 = np.asarray(phi_sq_ref[active], dtype=np.float32)
+        m0 = np.asarray(m0_ref[active], dtype=np.float64)
+        y_int = np.asarray(y_ref[active], dtype=np.int64)
+    else:
+        X = np.asarray(phi_ref, dtype=np.float32)
+        X2 = np.asarray(phi_sq_ref, dtype=np.float32)
+        m0 = np.asarray(m0_ref, dtype=np.float64)
+        y_int = np.asarray(y_ref, dtype=np.int64)
+
+    n_act = X.shape[0]
+    row_ar = np.arange(n_act)
+
+    if init_state is None:
+        W = np.zeros((d, C), dtype=np.float64)
+        a = 1.0
+        b = np.zeros(C, dtype=np.float64)
+    else:
+        W = np.asarray(init_state[0], dtype=np.float64).copy()
+        a = float(init_state[1])
+        b = np.asarray(init_state[2], dtype=np.float64).copy()
+
+    for _ in range(n_newton):
+        Z = (X @ W.astype(np.float32)).astype(np.float64) + a * m0 + b[None, :]
+        P = _softmax(Z)
+        Diff = P.copy()
+        Diff[row_ar, y_int] -= 1.0
+        Diff *= wt[:, None]
+
+        gW = (X.T @ Diff.astype(np.float32)).astype(np.float64) + lam_w * W
+        ga = float(np.sum(Diff * m0)) + lam_a * (a - 1.0)
+        gb = np.sum(Diff, axis=0) + lam_b * b
+        if float(np.sum(gW * gW)) + ga * ga + float(np.dot(gb, gb)) < 1e-10:
+            break
+
+        # Exact diagonal Jacobi preconditioner
+        Dp = wt[:, None] * np.maximum(P * (1.0 - P), 1e-8)
+        inv_dW = 1.0 / np.maximum((X2.T @ Dp.astype(np.float32)).astype(np.float64) + lam_w, 1e-8)
+        Em = np.sum(P * m0, axis=1)
+        Em2 = np.sum(P * (m0 * m0), axis=1)
+        var_m = np.maximum(Em2 - Em * Em, 1e-8)
+        inv_da = 1.0 / max(float(np.sum(wt * var_m)) + lam_a, 1e-8)
+        inv_db = 1.0 / np.maximum(np.sum(Dp, axis=0) + lam_b, 1e-8)
+
+        dW = np.zeros((d, C), dtype=np.float64)
+        da = 0.0
+        db = np.zeros(C, dtype=np.float64)
+        rW, ra, rb = -gW, -ga, -gb
+        zW, za, zb = rW * inv_dW, ra * inv_da, rb * inv_db
+        pW, pa, pb = zW.copy(), za, zb.copy()
+        rz_old = float(np.sum(rW * zW) + ra * za + np.dot(rb, zb))
+
+        for _ in range(n_cg):
+            if rz_old < 1e-12:
+                break
+            U = (X @ pW.astype(np.float32)).astype(np.float64) + pa * m0 + pb[None, :]
+            Pu = np.sum(P * U, axis=1, keepdims=True)
+            SU = wt[:, None] * (P * (U - Pu))
+            HpW = (X.T @ SU.astype(np.float32)).astype(np.float64) + lam_w * pW
+            Hpa = float(np.sum(SU * m0)) + lam_a * pa
+            Hpb = np.sum(SU, axis=0) + lam_b * pb
+            pHp = float(np.sum(pW * HpW) + pa * Hpa + np.dot(pb, Hpb))
+            if pHp <= 1e-12:
+                break
+            alpha = rz_old / pHp
+            dW += alpha * pW
+            da += alpha * pa
+            db += alpha * pb
+            rW -= alpha * HpW
+            ra -= alpha * Hpa
+            rb -= alpha * Hpb
+            zW, za, zb = rW * inv_dW, ra * inv_da, rb * inv_db
+            rz_new = float(np.sum(rW * zW) + ra * za + np.dot(rb, zb))
+            beta = rz_new / max(rz_old, 1e-15)
+            pW = zW + beta * pW
+            pa = za + beta * pa
+            pb = zb + beta * pb
+            rz_old = rz_new
+
+        step_norm = math.sqrt(float(np.sum(dW * dW)) + da * da + float(np.dot(db, db)))
+        max_step = 3.0 * math.sqrt(float(C))
+        scale = min(1.0, max_step / max(step_norm, 1e-12))
+        W = W + scale * dW
+        W -= np.mean(W, axis=1, keepdims=True)
+        a = float(np.clip(a + scale * da, 0.1, 4.0))
+        b = np.clip(b + scale * db, -6.0, 6.0)
+        b -= float(np.mean(b))
+
+    return W.astype(np.float32), a, b
+
+
+def _fit_linear_residual_regression(
+    phi_ref: np.ndarray,
+    phi_sq_ref: np.ndarray,
+    m0_ref: np.ndarray,
+    y_ref: np.ndarray,
+    t_ref: np.ndarray,
+    half_life: float = 500.0,
+    lam_w: float = 2.5,
+    lam_a: float = 2.0,
+    lam_b: float = 0.5,
+    init_state: tuple[np.ndarray, float, float] | None = None,
+    n_cg: int = 12,
+) -> tuple[np.ndarray, float, float]:
+    """Recency-weighted Ridge linear semantic residual for scalar regression anchored at ``m0``.
+
+    Minimizes the strictly convex quadratic objective over ``(w, a, b)``:
+        0.5 * sum_i wt_i * (a * m0_i + b + w^T phi_i - y_i)^2
+        + 0.5 * lam_w * ||w||^2 + 0.5 * lam_a * (a - 1)^2 + 0.5 * lam_b * b^2
+    """
+    n, d = phi_ref.shape
+    if n < 20:
+        return np.zeros(d, dtype=np.float32), 1.0, 0.0
+
+    decay = math.log(2.0) / max(half_life, 1.0)
+    t_now = float(np.max(t_ref))
+    wt = np.exp(-decay * np.maximum(t_now - t_ref, 0.0)).astype(np.float64)
+    w_max = float(np.max(wt))
+    if w_max <= 1e-15 or float(wt.sum()) < 1e-9:
+        return np.zeros(d, dtype=np.float32), 1.0, 0.0
+
+    X = np.asarray(phi_ref, dtype=np.float32)
+    X2 = np.asarray(phi_sq_ref, dtype=np.float32)
+    m0 = np.asarray(m0_ref, dtype=np.float64)
+    y = np.asarray(y_ref, dtype=np.float64)
+
+    if init_state is None:
+        w = np.zeros(d, dtype=np.float64)
+        a = 1.0
+        b = 0.0
+    else:
+        w = np.asarray(init_state[0], dtype=np.float64).copy()
+        a = float(init_state[1])
+        b = float(init_state[2])
+
+    pred = (X @ w.astype(np.float32)).astype(np.float64) + a * m0 + b
+    diff = wt * (pred - y)
+    gw = (X.T @ diff.astype(np.float32)).astype(np.float64) + lam_w * w
+    ga = float(np.dot(diff, m0)) + lam_a * (a - 1.0)
+    gb = float(np.sum(diff)) + lam_b * b
+    if float(np.dot(gw, gw)) + ga * ga + gb * gb < 1e-12:
+        return w.astype(np.float32), a, b
+
+    wt32 = wt.astype(np.float32)
+    inv_dw = 1.0 / np.maximum((wt32 @ X2).astype(np.float64) + lam_w, 1e-8)
+    inv_da = 1.0 / max(float(np.dot(wt, m0 * m0)) + lam_a, 1e-8)
+    inv_db = 1.0 / max(float(np.sum(wt)) + lam_b, 1e-8)
+
+    dw = np.zeros(d, dtype=np.float64)
+    da = 0.0
+    db = 0.0
+    rw, ra, rb = -gw, -ga, -gb
+    zw, za, zb = rw * inv_dw, ra * inv_da, rb * inv_db
+    pw, pa, pb = zw.copy(), za, zb
+    rz_old = float(np.dot(rw, zw) + ra * za + rb * zb)
+
+    for _ in range(n_cg):
+        if rz_old < 1e-14:
+            break
+        u = (X @ pw.astype(np.float32)).astype(np.float64) + pa * m0 + pb
+        su = wt * u
+        hpw = (X.T @ su.astype(np.float32)).astype(np.float64) + lam_w * pw
+        hpa = float(np.dot(su, m0)) + lam_a * pa
+        hpb = float(np.sum(su)) + lam_b * pb
+        pHp = float(np.dot(pw, hpw) + pa * hpa + pb * hpb)
+        if pHp <= 1e-14:
+            break
+        alpha = rz_old / pHp
+        dw += alpha * pw
+        da += alpha * pa
+        db += alpha * pb
+        rw -= alpha * hpw
+        ra -= alpha * hpa
+        rb -= alpha * hpb
+        zw, za, zb = rw * inv_dw, ra * inv_da, rb * inv_db
+        rz_new = float(np.dot(rw, zw) + ra * za + rb * zb)
+        beta = rz_new / max(rz_old, 1e-18)
+        pw = zw + beta * pw
+        pa = za + beta * pa
+        pb = zb + beta * pb
+        rz_old = rz_new
+
+    w = w + dw
+    a = float(np.clip(a + da, 0.1, 4.0))
+    b = float(b + db)
+    return w.astype(np.float32), a, b
 
 
 def _exact_topk_cosine(
@@ -129,9 +615,9 @@ def _exact_topk_euclidean(
     for s in range(0, nq, bs):
         e = min(s + bs, nq)
         m = e - s
-        Qq = Q[s:e]
-        sq_q = np.sum(Qq * Qq, axis=1)
-        D2 = np.maximum(sq_q[:, None] + sq_ref[None, :] - 2.0 * (Qq @ Ref.T), 0.0) / dim
+        Qb = Q[s:e]
+        sq_q = np.sum(Qb * Qb, axis=1)
+        D2 = np.maximum(sq_q[:, None] + sq_ref[None, :] - 2.0 * (Qb @ Ref.T), 0.0) / dim
         if kk >= nref:
             cands = np.broadcast_to(np.arange(nref, dtype=np.int32)[None, :], (m, nref))
         else:
@@ -151,74 +637,44 @@ def exact_multiclass_irls_step(
     n_iter: int = 5,
     clip_r: float = 9.0,
     tau: float = 1.5,
+    batch_size: int = 256,
 ) -> np.ndarray:
-    """Vectorized damped multiclass local-likelihood IRLS with Pseudo-Huber prior.
+    """Vectorized damped exact multiclass local-likelihood IRLS with Pseudo-Huber prior.
 
-    Solves for each query row ``q``:
-        min_{r in R^C} sum_i W_{q,i} * CE(y_{q,i}, m_{q,i} + r)
-                       + lam * tau^2 * sum_c (sqrt(1 + (r_c / tau)^2) - 1)
+    Solves for each query ``q`` over class-residual vector ``r in R^C``:
+        min_r  sum_i W_{qi} * CE(y_{qi}, m_{qi} + r)
+               + sum_c lam * tau^2 * (sqrt(1 + (r_c / tau)^2) - 1)
+        subject to  mean(r) = 0  (gauge invariance of softmax).
 
-    Uses diagonal softmax Fisher information ``sum_i W_{q,i} * p_{q,i,c} * (1 - p_{q,i,c})``
-    plus exact Pseudo-Huber curvature, with zero-sum centering at every iteration for
-    identifiability. Automatically batches queries when ``nq * k * C`` is large.
-
-    Parameters
-    ----------
-    W : ndarray of shape (nq, k)
-        Nonnegative neighbor kernel weights.
-    y_nb : ndarray of shape (nq, k)
-        Integer class labels in ``0..n_classes-1``.
-    m_nb : ndarray of shape (nq, k, n_classes)
-        Base model (or globally recalibrated) class logits for each neighbor.
-    n_classes : int
-        Number of classes ``C``.
-    lam : float, default=1.0
-        Pseudo-Huber shrinkage strength.
-    n_iter : int, default=5
-        Number of damped Newton iterations.
-    clip_r : float, default=9.0
-        Maximum absolute per-class logit residual.
-    tau : float, default=1.5
-        Pseudo-Huber linear-transition scale.
-
-    Returns
-    -------
-    r : ndarray of shape (nq, n_classes)
-        Zero-sum centered local logit residual vector per query.
+    Uses BLAS matmul reductions and diagonal Fisher-Newton updates in mini-batches so
+    memory stays bounded even when ``n_classes >= 100`` (e.g. CIFAR-100 / Office-Home).
     """
-    nq, k = W.shape
+    nq = W.shape[0]
     C = int(n_classes)
-    if nq == 0:
-        return np.zeros((0, C), dtype=np.float64)
-
-    # Batch over queries to cap peak temporary tensor size around ~32 MB
-    max_elems = 4_000_000
-    bs = max(1, min(nq, max_elems // max(k * C, 1)))
     r_out = np.zeros((nq, C), dtype=np.float64)
     inv_t2 = 1.0 / max(tau * tau, 1e-6)
-    y_int = np.asarray(y_nb, dtype=np.int64)
 
-    for s in range(0, nq, bs):
-        e = min(s + bs, nq)
+    for s in range(0, nq, batch_size):
+        e = min(s + batch_size, nq)
         m = e - s
-        Wb = np.asarray(W[s:e], dtype=np.float64)       # (m, k)
-        yb = y_int[s:e]                                  # (m, k)
-        mb = np.asarray(m_nb[s:e], dtype=np.float64)     # (m, k, C)
+        Wb = W[s:e]  # (m, k)
+        yb = y_nb[s:e]  # (m, k) int
+        mb = m_nb[s:e]  # (m, k, C)
 
-        # Precompute weighted empirical class counts Wy[q, c] = sum_{i: y_qi == c} W_{q,i}
+        # Weighted empirical class counts per query: Wy[q, c] = sum_{i: y_qi == c} W_qi
         Wy = np.zeros((m, C), dtype=np.float64)
-        rows = np.broadcast_to(np.arange(m)[:, None], (m, k))
+        rows = np.broadcast_to(np.arange(m)[:, None], Wb.shape)
         np.add.at(Wy, (rows, yb), Wb)
 
         r = np.zeros((m, C), dtype=np.float64)
+        Wb_3d = Wb[:, None, :]
         for _ in range(n_iter):
-            z = mb + r[:, None, :]                       # (m, k, C)
+            z = mb + r[:, None, :]  # (m, k, C)
             z -= np.max(z, axis=-1, keepdims=True)
             exp_z = np.exp(np.clip(z, -60.0, 0.0))
             p = exp_z / np.sum(exp_z, axis=-1, keepdims=True)  # (m, k, C)
 
             # Weighted expected probabilities & diagonal Fisher info via BLAS matmul
-            Wb_3d = Wb[:, None, :]
             Wp = np.matmul(Wb_3d, p)[:, 0, :]
             Wh = np.matmul(Wb_3d, np.maximum(p * (1.0 - p), 1e-4))[:, 0, :]
 
@@ -357,12 +813,15 @@ class RepresentationAdapter:
         Number of top representation-space neighbors retrieved per query.
     n_irls : int, default=5
         Number of vectorized Pseudo-Huber IRLS iterations (binary & multiclass).
-    meta_eta : float, default=0.15
+    meta_eta : float, optional
         SafeBayes tempering learning rate for Discounted Fixed-Share aggregation.
-    meta_forgetting : float, default=0.996
+        Defaults to ``0.45`` when linear residual experts are enabled, else ``0.15``.
+    meta_forgetting : float, optional
         Per-sample exponential discounting factor in meta-weight updates.
-    fixed_share_rate : float, default=1e-4
+        Defaults to ``0.9985`` when linear residual experts are enabled, else ``0.996``.
+    fixed_share_rate : float, optional
         Per-sample Fixed-Share switching hazard (batch-size invariant).
+        Defaults to ``2e-4`` when linear residual experts are enabled, else ``1e-4``.
     min_mem_size : int, default=16
         Minimum stored rows before activating local/global adaptation (falls back to
         frozen base before reaching ``min_mem_size``).
@@ -370,15 +829,21 @@ class RepresentationAdapter:
         For ``metric="cosine"``, queries whose maximum neighbor cosine similarity falls
         below this floor have local residuals smoothly damped toward zero.
     max_global_bias_classes : int, default=20
-        For ``task="multiclass"``, fit full per-class global biases when
-        ``n_classes <= max_global_bias_classes`` and fast 1D temperature scaling only
-        when ``n_classes > max_global_bias_classes`` (prevents high-C overfitting and
-        eliminates O(W*C) update bottlenecks).
+        For ``task="multiclass"``, global recalibration fits per-class bias terms only
+        when ``n_classes <= max_global_bias_classes``; for larger ``C`` (e.g. 65/100) it
+        uses fast 1D temperature scaling.
     enable_lag_tempering : bool, default=True
-        MacKay Bayesian predictive drift-diffusion tempering when labels lag queries
-        (exact no-op when ``dt_stale == 0`` or the stream is stationary).
+        Apply MacKay Bayesian predictive tempering when query timestamps lag behind the
+        latest observed label timestamp under active drift (exact no-op at zero lag or
+        zero drift).
     experts : tuple of UniversalExpertSpec, optional
-        Custom multi-horizon expert bank; defaults to ``UNIVERSAL_DEFAULT_EXPERTS``.
+        Custom multi-horizon expert bank; defaults to ``UNIVERSAL_3SCALE_EXPERTS`` when
+        ``include_linear_residual=True`` else ``UNIVERSAL_DEFAULT_EXPERTS``.
+    include_linear_residual : bool, default=False
+        When ``True``, enables the 3-scale hierarchy
+        (Frozen -> Global -> Frozen-Anchored Linear Semantic Residual -> Local IRLS)
+        across ``"binary"``, ``"multiclass"``, and ``"regression"`` tasks using
+        ``UNIVERSAL_3SCALE_EXPERTS``.
     """
 
     def __init__(
@@ -389,14 +854,15 @@ class RepresentationAdapter:
         window_size: int = 5000,
         k_neighbors: int = 64,
         n_irls: int = 5,
-        meta_eta: float = 0.15,
-        meta_forgetting: float = 0.996,
-        fixed_share_rate: float = 1e-4,
+        meta_eta: float | None = None,
+        meta_forgetting: float | None = None,
+        fixed_share_rate: float | None = None,
         min_mem_size: int = 16,
         ood_cosine_floor: float = 0.20,
         max_global_bias_classes: int = 20,
         enable_lag_tempering: bool = True,
         experts: tuple[UniversalExpertSpec, ...] | None = None,
+        include_linear_residual: bool = False,
     ):
         if task not in ("binary", "multiclass", "regression"):
             raise ValueError(f"Unsupported task={task!r}; expected 'binary', 'multiclass', or 'regression'")
@@ -411,19 +877,32 @@ class RepresentationAdapter:
         self.window_size = int(window_size)
         self.k_neighbors = int(k_neighbors)
         self.n_irls = int(n_irls)
-        self.meta_eta = float(meta_eta)
-        self.meta_forgetting = float(meta_forgetting)
-        self.fixed_share_rate = float(fixed_share_rate)
+        self.include_linear_residual = bool(include_linear_residual)
+        if experts is not None:
+            self.experts = experts
+        elif self.include_linear_residual:
+            self.experts = UNIVERSAL_3SCALE_EXPERTS
+        else:
+            self.experts = UNIVERSAL_DEFAULT_EXPERTS
+
+        has_lin = any(e.kind in ("linear", "local_on_linear") for e in self.experts)
+        self.meta_eta = float(meta_eta if meta_eta is not None else (0.45 if has_lin else 0.15))
+        self.meta_forgetting = float(
+            meta_forgetting if meta_forgetting is not None else (0.9985 if has_lin else 0.996)
+        )
+        self.fixed_share_rate = float(
+            fixed_share_rate if fixed_share_rate is not None else (2e-4 if has_lin else 1e-4)
+        )
         self.min_mem_size = int(min_mem_size)
         self.ood_cosine_floor = float(ood_cosine_floor)
         self.max_global_bias_classes = int(max_global_bias_classes)
         self.enable_lag_tempering = bool(enable_lag_tempering)
-        self.experts = experts if experts is not None else UNIVERSAL_DEFAULT_EXPERTS
         self.enabled = True
 
         # Lazily allocated once embedding dimension D (and n_classes) are known
         self._dim: int | None = None
         self._phi: np.ndarray | None = None
+        self._phi_sq: np.ndarray | None = None
         self._y: np.ndarray | None = None
         self._m0: np.ndarray | None = None
         self._t: np.ndarray | None = None
@@ -446,6 +925,12 @@ class RepresentationAdapter:
         self.global_params_: dict[float, Any] = {}
         self._init_global_params()
         self._drift_var_ema = 0.0
+
+        # Linear semantic residual parameters per distinct (linear_hl, linear_l2)
+        self._linear_keys: list[tuple[float, float]] = sorted(
+            {(e.linear_hl, e.linear_l2) for e in self.experts if e.kind in ("linear", "local_on_linear")}
+        )
+        self.linear_params_: dict[tuple[float, float], Any] = {}
 
         # Meta-weights initialized with slight prior preference for frozen base (expert 0)
         self.expert_weights_ = self._initial_expert_weights()
@@ -482,6 +967,8 @@ class RepresentationAdapter:
             cap = self.window_size
             n_exp = len(self.experts)
             self._phi = np.empty((cap, self._dim), dtype=np.float32)
+            if self._linear_keys:
+                self._phi_sq = np.empty((cap, self._dim), dtype=np.float32)
             self._y = np.empty(cap, dtype=np.int64 if self.task == "multiclass" else np.float64)
             if self.task == "multiclass":
                 assert self.n_classes is not None
@@ -505,12 +992,12 @@ class RepresentationAdapter:
                 self._euclid_med = med
                 self._euclid_scale = sc
         elif phi.shape[1] != self._dim:
-            raise ValueError(f"Expected phi dim {self._dim}, got {phi.shape[1]}")
+            raise ValueError(f"Expected phi dim={self._dim}, got {phi.shape[1]}")
 
     def _transform_phi(self, phi: np.ndarray) -> np.ndarray:
         X = np.asarray(phi, dtype=np.float32)
         if X.ndim == 1:
-            X = X[:, None]
+            X = X[None, :]
         if self.metric == "cosine":
             return _normalize_rows(X)
         assert self._euclid_med is not None and self._euclid_scale is not None
@@ -525,15 +1012,15 @@ class RepresentationAdapter:
             if arr.ndim == 1:
                 arr = arr[None, :]
             return arr
-        return arr.ravel()
+        return arr.reshape(-1)
 
     def disable(self) -> "RepresentationAdapter":
-        """Instant feature-flag rollback: returns exact frozen base predictions."""
+        """Instant feature-flag rollback: bypasses memory and returns exact frozen base."""
         self.enabled = False
         return self
 
     def enable(self) -> "RepresentationAdapter":
-        """Re-enable online residual memory adaptation."""
+        """Re-enable residual memory adaptation."""
         self.enabled = True
         return self
 
@@ -544,15 +1031,19 @@ class RepresentationAdapter:
         return int(np.sum(self._alive[: self._count]))
 
     def _active_view(self):
-        if self._phi is None or self._count == 0:
+        if self._phi is None or self._alive is None or self._count == 0:
             return None
-        assert self._alive is not None and self._y is not None and self._m0 is not None and self._t is not None
         mask = self._alive[: self._count]
         if not np.any(mask):
             return None
+        assert self._y is not None and self._m0 is not None and self._t is not None
         if np.all(mask):
-            c = self._count
-            return self._phi[:c], self._y[:c], self._m0[:c], self._t[:c]
+            return (
+                self._phi[: self._count],
+                self._y[: self._count],
+                self._m0[: self._count],
+                self._t[: self._count],
+            )
         return (
             self._phi[: self._count][mask],
             self._y[: self._count][mask],
@@ -565,14 +1056,14 @@ class RepresentationAdapter:
             return sigmoid(m0)
         if self.task == "multiclass":
             return _softmax(m0)
-        return m0.copy()
+        return np.asarray(m0, dtype=np.float64)
 
     def _apply_global(self, m0: np.ndarray, hl: float) -> np.ndarray:
         if self.task == "multiclass":
             a, b = self.global_params_[hl]
-            return a * m0 + b
-        ab = self.global_params_[hl]
-        return ab[0] * m0 + ab[1]
+            return a * m0 + b[None, :]
+        a, b = self.global_params_[hl]
+        return a * m0 + b
 
     def _refit_global_recals(self, reset_init: bool = False) -> None:
         view = self._active_view()
@@ -628,9 +1119,11 @@ class RepresentationAdapter:
         """Compute per-row per-expert score matrix of shape (m, n_exp) for SafeBayes updates."""
         n_exp = len(self.experts)
         m = len(y)
+        if m == 0:
+            return np.zeros((0, n_exp), dtype=np.float64)
         if self.task == "binary":
-            p_c = np.clip(expert_preds, 1e-6, 1.0 - 1e-6)  # (n_exp, m)
-            ll = y[None, :] * np.log(p_c) + (1.0 - y[None, :]) * np.log(1.0 - p_c)
+            p = np.clip(expert_preds, 1e-6, 1.0 - 1e-6)  # (n_exp, m)
+            ll = y[None, :] * np.log(p) + (1.0 - y[None, :]) * np.log(1.0 - p)
             return (self.meta_eta * ll).T  # (m, n_exp)
         if self.task == "multiclass":
             y_int = np.asarray(y, dtype=np.int64)
@@ -675,7 +1168,6 @@ class RepresentationAdapter:
         if not np.any(mask):
             return
         scores = self._meta_scores[: self._count][mask]
-        # Replay row-by-row with exact Fixed-Share dynamics (fast: ~0.05 ms per 1000 rows)
         w = self.expert_weights_.copy()
         rho = self.meta_forgetting
         eps = self.fixed_share_rate
@@ -720,6 +1212,8 @@ class RepresentationAdapter:
         if m >= cap:
             s = m - cap
             self._phi[:] = phi_t[s:]
+            if self._phi_sq is not None:
+                self._phi_sq[:] = phi_t[s:] * phi_t[s:]
             self._y[:] = y[s:]
             self._m0[:] = m0[s:]
             self._t[:] = t[s:]
@@ -743,6 +1237,8 @@ class RepresentationAdapter:
             if keep_old > 0:
                 idx_alive = np.flatnonzero(alive_mask)[-keep_old:]
                 self._phi[:keep_old] = self._phi[idx_alive]
+                if self._phi_sq is not None:
+                    self._phi_sq[:keep_old] = self._phi_sq[idx_alive]
                 self._y[:keep_old] = self._y[idx_alive]
                 self._m0[:keep_old] = self._m0[idx_alive]
                 self._t[:keep_old] = self._t[idx_alive]
@@ -757,6 +1253,8 @@ class RepresentationAdapter:
 
         c = self._count
         self._phi[c : c + m] = phi_t
+        if self._phi_sq is not None:
+            self._phi_sq[c : c + m] = phi_t * phi_t
         self._y[c : c + m] = y
         self._m0[c : c + m] = m0
         self._t[c : c + m] = t
@@ -772,6 +1270,73 @@ class RepresentationAdapter:
             self._meta_valid[c : c + m] = False
         self._count = c + m
 
+    def _refit_linear_residuals(self, reset_init: bool = False) -> None:
+        if not self._linear_keys:
+            return
+        view = self._active_view()
+        if view is None or self._phi_sq is None or self._alive is None:
+            self.linear_params_ = {}
+            return
+        phi_ref, y_ref, m0_ref, t_ref = view
+        mask = self._alive[: self._count]
+        phi_sq_ref = self._phi_sq[: self._count] if np.all(mask) else self._phi_sq[: self._count][mask]
+        for key in self._linear_keys:
+            hl, lam_w = key
+            init_state = None if reset_init else self.linear_params_.get(key)
+            if self.task == "binary":
+                n_newton = 5 if init_state is None else 1
+                self.linear_params_[key] = _fit_linear_residual_binary(
+                    phi_ref,
+                    phi_sq_ref,
+                    m0_ref,
+                    y_ref,
+                    t_ref,
+                    half_life=hl,
+                    lam_w=lam_w,
+                    init_state=init_state,
+                    n_newton=n_newton,
+                    n_cg=5,
+                )
+            elif self.task == "multiclass":
+                assert self.n_classes is not None
+                n_newton = 5 if init_state is None else 1
+                self.linear_params_[key] = _fit_linear_residual_multiclass(
+                    phi_ref,
+                    phi_sq_ref,
+                    m0_ref,
+                    y_ref,
+                    t_ref,
+                    n_classes=self.n_classes,
+                    half_life=hl,
+                    lam_w=lam_w,
+                    init_state=init_state,
+                    n_newton=n_newton,
+                    n_cg=5,
+                )
+            else:
+                n_cg = 25 if init_state is None else 10
+                self.linear_params_[key] = _fit_linear_residual_regression(
+                    phi_ref,
+                    phi_sq_ref,
+                    m0_ref,
+                    y_ref,
+                    t_ref,
+                    half_life=hl,
+                    lam_w=lam_w,
+                    init_state=init_state,
+                    n_cg=n_cg,
+                )
+
+    def _apply_linear(self, phi_t: np.ndarray, m0: np.ndarray, key: tuple[float, float]) -> np.ndarray:
+        st = self.linear_params_.get(key)
+        if st is None:
+            return m0.copy()
+        if self.task == "multiclass":
+            W, a, b = st
+            return (phi_t @ W).astype(np.float64) + a * m0 + b[None, :]
+        w, a, b = st
+        return (phi_t @ w).astype(np.float64) + a * m0 + b
+
     def evict(
         self,
         sample_ids: np.ndarray | list[int],
@@ -780,12 +1345,13 @@ class RepresentationAdapter:
     ) -> int:
         """Exact O(W) selective unlearning of specific sample IDs.
 
-        Removes all target rows from memory, refits global recalibrators from scratch
-        on the surviving rows, and (when ``replay_meta=True``) replays SafeBayes
-        meta-weights strictly over surviving rows. When ``exact_interleaved=True``,
-        any surviving batches scored *after* an evicted batch also have their causal
-        prequential ``_meta_scores`` recomputed against the clean surviving prefix so
-        delayed/interleaved unlearning matches a clean oracle bit-exactly.
+        Removes all target rows from memory, refits global recalibrators and Scale 2
+        linear semantic residuals from scratch on surviving rows, and (when
+        ``replay_meta=True``) replays SafeBayes meta-weights strictly over surviving
+        rows. When ``exact_interleaved=True``, any surviving batches scored *after* an
+        evicted batch also have their causal prefix states (global recalibrators, Scale 2
+        linear residuals, and prequential ``_meta_scores``) recomputed cleanly so
+        delayed/interleaved unlearning matches a clean oracle bit-exactly (``< 1e-10``).
         """
         if (
             self._alive is None
@@ -810,53 +1376,56 @@ class RepresentationAdapter:
         min_evict_batch = int(np.min(self._batch_ids[:c][hit]))
         self._alive[:c][hit] = False
 
-        # Recompute post-eviction causal meta-scores for interleaved surviving batches
+        # Recompute post-eviction causal prefix state & meta-scores for interleaved surviving batches
         if replay_meta and exact_interleaved:
-            surv_after = self._alive[:c] & self._meta_valid[:c] & (self._batch_ids[:c] > min_evict_batch)
-            if np.any(surv_after):
-                full_alive = self._alive[:c].copy()
-                post_batches = np.unique(self._batch_ids[:c][surv_after])
-                # For regression, replay _reg_var_ema cleanly over surviving batches
+            full_alive = self._alive[:c].copy()
+            all_surv_batches = np.unique(self._batch_ids[:c][full_alive])
+            surv_after = full_alive & self._meta_valid[:c] & (self._batch_ids[:c] > min_evict_batch)
+            need_replay = bool(np.any(surv_after)) or bool(self._linear_keys and len(all_surv_batches) > 0)
+            if need_replay:
+                post_batches = set(np.unique(self._batch_ids[:c][surv_after]).tolist())
+                self._init_global_params()
+                self.linear_params_ = {}
+                self._drift_var_ema = 0.0
                 if self.task == "regression":
-                    all_surv_batches = np.unique(self._batch_ids[:c][full_alive & self._meta_valid[:c]])
                     self._reg_var_ema = 1.0
-                    first_b = True
-                    for b_id in all_surv_batches:
-                        b_idx = np.flatnonzero(full_alive & self._meta_valid[:c] & (self._batch_ids[:c] == b_id))
-                        if len(b_idx) == 0:
-                            continue
-                        mse0 = float(np.mean((self._m0[b_idx] - self._y[b_idx]) ** 2))
-                        if first_b:
-                            self._reg_var_ema = max(mse0, 1e-6)
-                            first_b = False
-                        else:
-                            self._reg_var_ema = 0.9 * self._reg_var_ema + 0.1 * max(mse0, 1e-6)
+                first_reg_b = True
+
+                for b_id in all_surv_batches:
+                    b_mask = full_alive & (self._batch_ids[:c] == b_id)
+                    b_meta_idx = np.flatnonzero(b_mask & self._meta_valid[:c])
+
+                    # 1) Pre-ingestion evaluation strictly on surviving prefix < b_id
+                    if len(b_meta_idx) > 0:
+                        if self.task == "regression":
+                            mse0 = float(np.mean((self._m0[b_meta_idx] - self._y[b_meta_idx]) ** 2))
+                            if first_reg_b:
+                                self._reg_var_ema = max(mse0, 1e-6)
+                                first_reg_b = False
+                            else:
+                                self._reg_var_ema = 0.9 * self._reg_var_ema + 0.1 * max(mse0, 1e-6)
                         if b_id in post_batches:
                             self._alive[:c] = full_alive & (self._batch_ids[:c] < b_id)
-                            self._refit_global_recals(reset_init=True)
                             exp_p, _ = self._evaluate_experts(
-                                self._phi[b_idx], self._m0[b_idx], self._t[b_idx]
+                                self._phi[b_meta_idx], self._m0[b_meta_idx], self._t[b_meta_idx]
                             )
-                            self._meta_scores[b_idx] = self._compute_row_meta_scores(
-                                exp_p, self._y[b_idx], update_var_ema=False
+                            self._meta_scores[b_meta_idx] = self._compute_row_meta_scores(
+                                exp_p, self._y[b_meta_idx], update_var_ema=False
                             )
-                else:
-                    for b_id in post_batches:
-                        b_idx = np.flatnonzero(full_alive & self._meta_valid[:c] & (self._batch_ids[:c] == b_id))
-                        if len(b_idx) == 0:
-                            continue
-                        self._alive[:c] = full_alive & (self._batch_ids[:c] < b_id)
-                        self._refit_global_recals(reset_init=True)
-                        exp_p, _ = self._evaluate_experts(
-                            self._phi[b_idx], self._m0[b_idx], self._t[b_idx]
-                        )
-                        self._meta_scores[b_idx] = self._compute_row_meta_scores(
-                            exp_p, self._y[b_idx], update_var_ema=False
-                        )
+
+                    # 2) Post-ingestion refit strictly on surviving prefix <= b_id
+                    #    (matches clean oracle warm-start trajectory bit-exactly!)
+                    self._alive[:c] = full_alive & (self._batch_ids[:c] <= b_id)
+                    self._refit_global_recals(reset_init=False)
+                    self._refit_linear_residuals(reset_init=False)
+
                 self._alive[:c] = full_alive
+                self._replay_meta_weights_exact()
+                return n_removed
 
         self._drift_var_ema = 0.0
         self._refit_global_recals(reset_init=True)
+        self._refit_linear_residuals(reset_init=True)
         if replay_meta:
             self._replay_meta_weights_exact()
         return n_removed
@@ -879,6 +1448,7 @@ class RepresentationAdapter:
         has_mem = view is not None and len(view[1]) >= self.min_mem_size
 
         idx = sim_or_d2 = dt = y_nb = m0_nb = ood_env = None
+        phi_ref = m0_ref = None
         n_eff_out = np.zeros(nq, dtype=np.float64)
         dt_stale = 0.0
 
@@ -905,6 +1475,15 @@ class RepresentationAdapter:
             if has_mem and m0_nb is not None:
                 cal_nb[hl] = self._apply_global(m0_nb, hl)
 
+        # Precompute linear semantic residual margins per unique (linear_hl, linear_l2)
+        lin_q: dict[tuple[float, float], np.ndarray] = {}
+        lin_nb: dict[tuple[float, float], np.ndarray] = {}
+        if has_mem and self._linear_keys and phi_ref is not None and m0_ref is not None and idx is not None:
+            for key in self._linear_keys:
+                lin_q[key] = self._apply_linear(phi_t, m0_q, key)
+                lin_all = self._apply_linear(phi_ref, m0_ref, key)
+                lin_nb[key] = lin_all[idx]
+
         base_pred = self._base_pred(m0_q)
         dom_idx = int(np.argmax(self.expert_weights_))
 
@@ -914,6 +1493,9 @@ class RepresentationAdapter:
                 continue
             if spec.kind == "global":
                 expert_preds[ei] = self._base_pred(cal_q[spec.global_hl])
+                continue
+            if spec.kind == "linear":
+                expert_preds[ei] = self._base_pred(lin_q[(spec.linear_hl, spec.linear_l2)])
                 continue
 
             assert sim_or_d2 is not None and dt is not None and y_nb is not None and m0_nb is not None and ood_env is not None
@@ -941,6 +1523,22 @@ class RepresentationAdapter:
                     prior_reg = cal_q[self._global_hls[-1]] if self._global_hls else m0_q
                     pred_loc = (np.sum(W * y_nb, axis=1) + spec.lam * prior_reg) / (w_sum + spec.lam)
                     expert_preds[ei] = ood_env * pred_loc + (1.0 - ood_env) * prior_reg
+            elif spec.kind == "local_on_linear":
+                key = (spec.linear_hl, spec.linear_l2)
+                m_base_q = lin_q[key]
+                m_base_nb = lin_nb[key]
+                if self.task == "binary":
+                    r = exact_local_irls_step(W, y_nb, m_base_nb, lam=spec.lam, n_iter=self.n_irls)
+                    expert_preds[ei] = sigmoid(m_base_q + r * ood_env)
+                elif self.task == "multiclass":
+                    assert self.n_classes is not None
+                    r = exact_multiclass_irls_step(
+                        W, y_nb, m_base_nb, n_classes=self.n_classes, lam=spec.lam, n_iter=self.n_irls
+                    )
+                    expert_preds[ei] = _softmax(m_base_q + r * ood_env[:, None])
+                else:
+                    r = np.sum(W * (y_nb - m_base_nb), axis=1) / (np.sum(W, axis=1) + spec.lam)
+                    expert_preds[ei] = m_base_q + r * ood_env
             else:
                 m_base_q = cal_q[spec.global_hl] if spec.global_hl > 0.0 else m0_q
                 m_base_nb = cal_nb[spec.global_hl] if spec.global_hl > 0.0 else m0_nb
@@ -951,25 +1549,24 @@ class RepresentationAdapter:
                 elif self.task == "multiclass":
                     assert self.n_classes is not None
                     r = exact_multiclass_irls_step(
-                        W, y_nb, m_base_nb, self.n_classes, lam=spec.lam, n_iter=self.n_irls
+                        W, y_nb, m_base_nb, n_classes=self.n_classes, lam=spec.lam, n_iter=self.n_irls
                     )
                     expert_preds[ei] = _softmax(m_base_q + r * ood_env[:, None])
                 else:
                     r = np.sum(W * (y_nb - m_base_nb), axis=1) / (np.sum(W, axis=1) + spec.lam)
                     expert_preds[ei] = m_base_q + r * ood_env
 
-            if ei == dom_idx:
+            if ei == dom_idx or (dom_idx < 3 and ei == len(self.experts) - 1):
                 w_sum = np.sum(W, axis=1)
-                w_sq = np.sum(W * W, axis=1) + 1e-12
-                n_eff_out = (w_sum * w_sum) / w_sq
+                w_sq = np.sum(W * W, axis=1)
+                n_eff_out = (w_sum * w_sum) / np.maximum(w_sq, 1e-12)
 
-        diag = {
+        return expert_preds, {
             "n_eff": n_eff_out,
             "dt_stale": dt_stale,
-            "top_idx": idx[:, :5] if idx is not None else None,
-            "top_sim_or_d2": sim_or_d2[:, :5] if sim_or_d2 is not None else None,
+            "top_idx": idx,
+            "top_sim_or_d2": sim_or_d2,
         }
-        return expert_preds, diag
 
     def _combine_experts(self, expert_preds: np.ndarray) -> np.ndarray:
         if self.task == "multiclass":
@@ -979,7 +1576,7 @@ class RepresentationAdapter:
     def _lag_temper_scale(self, dt_stale: float) -> float:
         """MacKay Bayesian probit-logistic predictive tempering under delayed feedback.
 
-        Exact no-op (`1.0`) when feedback is instant (`dt_stale <= 0`) or stationary.
+        Exact no-op (``1.0``) when feedback is instant (``dt_stale <= 0``) or stationary.
         """
         if (
             not self.enable_lag_tempering
@@ -999,32 +1596,27 @@ class RepresentationAdapter:
         m0: np.ndarray,
         t: np.ndarray | float | None = None,
     ) -> tuple[np.ndarray, dict[str, Any]]:
-        """Predict adapted probabilities/values with full regime and neighborhood diagnostics."""
-        phi_arr = np.asarray(phi, dtype=np.float32)
-        if phi_arr.ndim == 1:
-            phi_arr = phi_arr[:, None]
+        """Predict adapted probabilities/values and return full causal diagnostics."""
         m0_q = self._format_m0(m0)
-        nq = phi_arr.shape[0]
-        if m0_q.shape[0] != nq:
-            raise ValueError(f"Mismatched batch sizes: phi has {nq} rows, m0 has {m0_q.shape[0]} rows")
-
-        base_pred = self._base_pred(m0_q)
+        nq = m0_q.shape[0]
         if not self.enabled or self._phi is None:
-            return base_pred, {
+            return self._base_pred(m0_q), {
                 "enabled": self.enabled,
-                "m0": m0_q,
-                "base_pred": base_pred,
+                "n_stored": self.n_stored,
                 "expert_weights": self.report_weights(),
                 "dominant_expert": self.experts[int(np.argmax(self.expert_weights_))].name,
+                "n_eff": np.zeros(nq, dtype=np.float64),
+                "dt_stale": 0.0,
+                "lag_temper_scale": 1.0,
             }
 
-        phi_t = self._transform_phi(phi_arr)
+        phi_t = self._transform_phi(phi)
         if t is None:
             t_query = self._next_t + np.arange(nq, dtype=np.float64)
         elif np.ndim(t) == 0:
             t_query = np.full(nq, float(t), dtype=np.float64)
         else:
-            t_query = np.asarray(t, dtype=np.float64).ravel()
+            t_query = np.asarray(t, dtype=np.float64).reshape(-1)
 
         expert_preds, diag = self._evaluate_experts(phi_t, m0_q, t_query)
         pred = self._combine_experts(expert_preds)
@@ -1039,9 +1631,7 @@ class RepresentationAdapter:
 
         return pred, {
             "enabled": True,
-            "m0": m0_q,
-            "base_pred": base_pred,
-            "delta_pred": pred - base_pred,
+            "n_stored": self.n_stored,
             "expert_preds": expert_preds,
             "expert_weights": self.report_weights(),
             "dominant_expert": self.experts[int(np.argmax(self.expert_weights_))].name,
@@ -1059,15 +1649,13 @@ class RepresentationAdapter:
         m0: np.ndarray,
         t: np.ndarray | float | None = None,
     ) -> np.ndarray:
-        """Predict calibrated class probabilities: (N, 2) for binary, (N, C) for multiclass."""
+        """Return class probability predictions (``(N, 2)`` for binary, ``(N, C)`` for multiclass)."""
         if self.task == "regression":
-            raise ValueError("predict_proba is not valid for task='regression'")
-        out, _ = self.predict_with_diagnostics(phi, m0, t=t)
+            raise ValueError("predict_proba is not defined for task='regression'; use predict()")
+        pred, _ = self.predict_with_diagnostics(phi, m0, t=t)
         if self.task == "binary":
-            p1 = np.clip(out, 1e-12, 1.0 - 1e-12)
-            return np.column_stack([1.0 - p1, p1])
-        p = np.clip(out, 1e-12, 1.0)
-        return p / np.sum(p, axis=-1, keepdims=True)
+            return np.column_stack([1.0 - pred, pred])
+        return pred
 
     def predict(
         self,
@@ -1075,13 +1663,13 @@ class RepresentationAdapter:
         m0: np.ndarray,
         t: np.ndarray | float | None = None,
     ) -> np.ndarray:
-        """Predict class labels (binary/multiclass) or scalar targets (regression)."""
-        out, _ = self.predict_with_diagnostics(phi, m0, t=t)
+        """Return argmax class indices (classification) or continuous values (regression)."""
+        pred, _ = self.predict_with_diagnostics(phi, m0, t=t)
         if self.task == "binary":
-            return (out >= 0.5).astype(np.int64)
+            return (pred >= 0.5).astype(np.int64)
         if self.task == "multiclass":
-            return np.argmax(out, axis=-1).astype(np.int64)
-        return out
+            return np.argmax(pred, axis=-1).astype(np.int64)
+        return pred
 
     def update(
         self,
@@ -1093,50 +1681,45 @@ class RepresentationAdapter:
         expert_preds: np.ndarray | None = None,
         update_meta: bool = True,
     ) -> np.ndarray:
-        """Strictly causal prequential update: score experts BEFORE ingesting rows into memory.
+        """Ingest newly observed labeled rows into memory and update SafeBayes meta-weights.
 
-        Returns
-        -------
-        assigned_ids : ndarray of int64
-            Sample IDs stored in memory (pass to ``evict(sample_ids)`` for exact unlearning).
+        Returns the assigned ``sample_ids`` array (which can later be passed to ``evict``).
         """
+        m0_obs = self._format_m0(m0)
+        y_obs = np.asarray(y, dtype=np.int64 if self.task == "multiclass" else np.float64).reshape(-1)
         phi_arr = np.asarray(phi, dtype=np.float32)
         if phi_arr.ndim == 1:
-            phi_arr = phi_arr[:, None]
-        m0_obs = self._format_m0(m0)
-        y_obs = np.asarray(y, dtype=np.int64 if self.task == "multiclass" else np.float64).ravel()
+            phi_arr = phi_arr[None, :]
         m = len(y_obs)
         if m == 0:
             return np.empty(0, dtype=np.int64)
-        if phi_arr.shape[0] != m or m0_obs.shape[0] != m:
-            raise ValueError(
-                f"Mismatched batch sizes: phi={phi_arr.shape[0]}, m0={m0_obs.shape[0]}, y={m}"
-            )
 
         self._ensure_initialized(phi_arr, m0_obs)
         phi_t = self._transform_phi(phi_arr)
 
         if t is None:
             t_obs = self._next_t + np.arange(m, dtype=np.float64)
+            self._next_t += float(m)
         elif np.ndim(t) == 0:
             t_obs = np.full(m, float(t), dtype=np.float64)
+            self._next_t = max(self._next_t, float(t) + 1.0)
         else:
-            t_obs = np.asarray(t, dtype=np.float64).ravel()
-        self._next_t = max(self._next_t, float(np.max(t_obs)) + 1.0)
+            t_obs = np.asarray(t, dtype=np.float64).reshape(-1)
+            self._next_t = max(self._next_t, float(np.max(t_obs)) + 1.0)
 
         if sample_ids is None:
             ids = np.arange(self._next_id, self._next_id + m, dtype=np.int64)
             self._next_id += m
         else:
-            ids = np.asarray(sample_ids, dtype=np.int64).ravel()
+            ids = np.asarray(sample_ids, dtype=np.int64).reshape(-1)
             self._next_id = max(self._next_id, int(np.max(ids)) + 1)
 
-        meta_scores = None
+        meta_scores: np.ndarray | None = None
         if update_meta:
             if expert_preds is None:
                 exp_p, _ = self._evaluate_experts(phi_t, m0_obs, t_obs)
             else:
-                exp_p = np.asarray(expert_preds, dtype=np.float64)
+                exp_p = expert_preds
             meta_scores = self._compute_row_meta_scores(exp_p, y_obs)
             self._apply_meta_scores(meta_scores)
 
@@ -1144,9 +1727,10 @@ class RepresentationAdapter:
         self._next_batch_id += 1
         self._compact_and_append(phi_t, y_obs, m0_obs, t_obs, ids, batch_id, meta_scores)
         self._refit_global_recals(reset_init=False)
+        self._refit_linear_residuals(reset_init=False)
         self.n_updates_ += m
         return ids
 
     def report_weights(self) -> dict[str, float]:
-        """Return current human-readable multi-horizon expert weights."""
-        return {spec.name: round(float(w), 4) for spec, w in zip(self.experts, self.expert_weights_)}
+        """Return a mapping of expert name -> current SafeBayes probability weight."""
+        return {spec.name: float(w) for spec, w in zip(self.experts, self.expert_weights_)}
