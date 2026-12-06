@@ -20,6 +20,7 @@ import pytest
 from residual_memory_adapter import (
     UNIVERSAL_3SCALE_EXPERTS,
     RepresentationAdapter,
+    auto_select_layer,
     diagnose_representation,
     exact_multiclass_irls_step,
 )
@@ -497,7 +498,76 @@ def test_diagnose_representation_collapse_law():
     diag_rich = diagnose_representation(phi_rich, m0_rich, metric="cosine")
     assert diag_rich["regime"] == "uncollapsed"
     assert diag_rich["participation_ratio"] > 10.0
+    assert diag_rich["orthogonal_pr"] > 10.0
+    assert diag_rich["adj_orthogonal_var_frac"] > 0.80
     assert diag_rich["r2_phi_from_m0"] < 0.20
+
+
+def test_diagnose_representation_eliminates_high_c_confound():
+    """High-C (C=80, CLIP-like) uncollapsed embeddings stay uncollapsed while true high-C bottlenecks fail."""
+    rng = np.random.default_rng(2028)
+    n, d, C = 320, 128, 80
+
+    # Uncollapsed CLIP-like visual embeddings: C=80 random class heads + rich orthogonal intra-class structure
+    phi_clip = rng.normal(size=(n, d)).astype(np.float32)
+    phi_clip /= np.linalg.norm(phi_clip, axis=1, keepdims=True)
+    W_clip = rng.normal(size=(d, C))
+    m0_clip = (phi_clip @ W_clip).astype(np.float64) + 0.25 * rng.normal(size=(n, C))
+    diag_clip = diagnose_representation(phi_clip, m0_clip, metric="cosine")
+    # Raw R^2(m0->phi) is mechanically inflated (>0.50) by C=80, yet orthogonal subspace is rich!
+    assert diag_clip["r2_phi_from_m0"] > 0.50
+    assert diag_clip["orthogonal_pr"] > 20.0
+    assert diag_clip["adj_orthogonal_var_frac"] > 0.35
+    assert diag_clip["regime"] == "uncollapsed"
+
+    # True high-C bottleneck: phi lives almost entirely inside span(m0) + tiny 2% noise
+    W_proj = rng.normal(size=(C, d))
+    phi_bottleneck = (m0_clip @ W_proj + 0.02 * rng.normal(size=(n, d))).astype(np.float32)
+    diag_bn = diagnose_representation(phi_bottleneck, m0_clip, metric="euclidean")
+    assert diag_bn["adj_orthogonal_var_frac"] < 0.15
+    assert diag_bn["regime"] == "collapsed"
+
+
+def test_auto_select_layer_picks_semantically_aligned_uncollapsed_layer():
+    """auto_select_layer prefers an uncollapsed pre-pooler layer over collapsed, cone, and pure-noise layers."""
+    rng = np.random.default_rng(777)
+    n, d = 300, 48
+    z_sem = rng.normal(size=(n, d)).astype(np.float64)
+    w_head = rng.normal(size=d)
+    w_head /= np.linalg.norm(w_head)
+    m0 = 3.0 * (z_sem @ w_head)
+
+    # Candidate 1: Collapsed pooler (aligned with m0, tiny orthogonal variance)
+    v_col = rng.normal(size=d)
+    v_col /= np.linalg.norm(v_col)
+    phi_pooler = (m0[:, None] * v_col[None, :] + 0.04 * rng.normal(size=(n, d))).astype(np.float32)
+
+    # Candidate 2: Prompt-dominated cosine cone
+    anchor = np.zeros(d, dtype=np.float32)
+    anchor[0] = 1.0
+    phi_mean_pool = (anchor[None, :] + 0.04 * rng.normal(size=(n, d))).astype(np.float32)
+
+    # Candidate 3: Pure random early-layer noise (uncollapsed, but zero alignment with m0)
+    phi_noise = rng.normal(size=(n, d)).astype(np.float32)
+
+    # Candidate 4: Goldilocks pre-pooler layer (encodes m0 strongly AND preserves orthogonal semantics)
+    phi_pre_pooler = z_sem.astype(np.float32)
+
+    sel = auto_select_layer(
+        {
+            "pooler": phi_pooler,
+            "mean_pool_cone": phi_mean_pool,
+            "layer_0_noise": phi_noise,
+            "layer_-4_pre_pooler": phi_pre_pooler,
+        },
+        m0,
+        metric="cosine",
+    )
+    assert sel["best_layer"] == "layer_-4_pre_pooler"
+    assert sel["best_regime"] == "uncollapsed"
+    assert sel["diagnostics"]["pooler"]["regime"] == "collapsed"
+    assert sel["diagnostics"]["mean_pool_cone"]["regime"] == "prompt_dominated"
+    assert sel["diagnostics"]["layer_-4_pre_pooler"]["layer_score"] > sel["diagnostics"]["layer_0_noise"]["layer_score"]
 
 
 def test_adapter_validation_errors():
@@ -507,3 +577,6 @@ def test_adapter_validation_errors():
         RepresentationAdapter(metric="manhattan")
     with pytest.raises(ValueError, match="n_classes must be >= 2"):
         RepresentationAdapter(task="multiclass", n_classes=1)
+    with pytest.raises(ValueError, match="non-empty dict"):
+        auto_select_layer({}, np.zeros(10))
+

@@ -100,5 +100,55 @@ inside [`src/residual_memory_adapter/universal.py`](../src/residual_memory_adapt
 ## 5. Execution Log
 
 - **2026-12-06 (Step 1):** Recorded unified research program (`docs/UNIFIED_RMA_PROGRAM.md`) on `feat/unified-urma-v06` prior to merging code.
-- **2026-12-06 (Step 2 — Phase U1 Complete):** Merged PR #21 (`feat/universal-rma-v05`) + PR #20/#22 (`paper/decision-model-rma-draft`), built unified `universal.py` (3-scale binary/multiclass/regression + BLAS multiclass + MacKay lag tempering + 3-scale bit-exact `< 1e-10` interleaved `evict` + `diagnose_representation`), passed **17/17** unified universal tests & **43/43** core/budget/theory/universal tests, and verified `+9.87 pp` Acc / `-0.1792` NLL multiclass 3-scale gain over 2-scale on CPU (`1.11s`).
+- **2026-12-06 (Step 2 — Phase U1 Complete):** Merged PR #21 (`feat/universal-rma-v05`), PR #22 (`paper/decision-model-rma-draft`), PR #20 (`feat/decision-model-rma-phase1`), and PR #23 (`feat/unified-urma-v06`) cleanly into `main`. Unified `universal.py` (`v0.6.0-dev`) passes 17/17 unified universal tests & 43/43 core/budget/theory/universal tests.
+- **2026-12-06 (Step 3 — Socratic Crystallization & Part A/B/C):** Conducted an adversarial Socratic audit across Q1–Q5 (below), upgraded `diagnose_representation` with Orthogonal-Subspace Effective Rank ($\text{PR}(\phi_\perp)$) and DoF-adjusted orthogonal variance fraction (`adj_orthogonal_var_frac`) to eliminate the high-$C$ confound, added unsupervised `auto_select_layer(...)` (19/19 tests passing), and built the self-contained Tier-1 Colab T4 Kill-Test Suite (`notebooks/socratic_guardrail_and_laya_colab.ipynb`).
+
+---
+
+## 6. Socratic Crystallization (Post-PR #23 Strategic Reset)
+
+After unifying PR #20, #21, #22, and #23 into `main`, we subjected the entire roadmap to an adversarial Socratic critique across five core assumptions. The audit sharpened the value proposition, killed low-ROI distractions, and established strict pre-registered **Go/Kill gates** for all subsequent Colab experiments.
+
+### 6.1 Adversarial Audit (Q1–Q5)
+
+| Question | Critical Vulnerability Identified | Actionable Resolution |
+| :--- | :--- | :--- |
+| **Q1 (`Laya` Early-Stop ROI)** | Text-only `Laya` early stopping loses `-2.1` to `-4.5 pp` resolve rate to save `5%–9%` steps (negative ROI vs. `NoEarlyStop`); `RMA v2B` slightly trailed `RMA v1` on `Laya` while `PlainKNN` tied/beat `RMA` on B3. | Run a mandatory **`Harness-Only` (8 telemetry signals, no Laya)** ablation + threshold sweep $\tau \in \{0.65, 0.75, 0.85, 0.90\}$. If `Laya + Harness + RMA` does not beat **both** `NoEarlyStop` and `Harness-Only`, demote early-stopping from the flagship headline. |
+| **Q2 (`RouterBench` Margins & Missing `LoRA`)** | Standalone `lin_sharp` (`0.5655`) nearly tied full 11-expert `RMA v2B` (`0.5654`) on `RouterBench`. Real value is **minimax cross-regime adaptivity** + **localized confident flips** + **multi-tenant isolation** + **bit-exact `evict()`**, not cherry-picking 0.0001 nats on one clean stream. | Always benchmark against **`Online LoRA` (3-LR sweep)** and **`ER-LoRA`** on new encoder tracks, emphasizing zero-day localized shifts, stationary zero-harm, and multi-tenant unlearning. |
+| **Q3 (`BinaryLossBudget` Positioning)** | On clean drift streams, `BinaryLossBudget` adds a `+5` to `+21 mnats` conservatism tax while unbudgeted RMA already exhibits near-zero stationary harm. | Position `BinaryLossBudget` honestly where it *saves* production deployments: **adversarial label-poisoning bursts, low-SNR appeal streams, and regulated compliance envelopes**—not as a clean-drift accuracy booster. |
+| **Q4 (`diagnose_representation` $C$-Confound)** | Raw `r2_phi_from_m0` mechanically grows with output dimension $C$ (`CLIP` $C=100$ hit `0.534–0.649 > 0.55` despite being uncollapsed). | **Fixed in `universal.py`:** Project out $m_0$ first ($\phi_\perp = (I - P_{m_0})\phi_c$) and classify via **orthogonal effective rank** $\text{PR}(\phi_\perp)$ + **DoF-adjusted orthogonal variance fraction** $1 - R^2_{\text{adj}}(m_0 \to \phi)$, plus `auto_select_layer(...)`. Validate **prospectively** on 2 unseen encoders before calling it a Law. |
+| **Q5 (10× Value Prop & Scope)** | Spreading across 7+ tracks (`CLIP`, `140k Arena`, multi-arm bandits, `Hybrid LoRA`, `Laya`, `RouterBench`) dilutes focus and hides the single unmistakable killer wedge. | Crystallize one unmistakable 10× wedge (below), prune low-ROI tracks, and adopt **Modified Option B** publication sequencing. |
+
+### 6.2 Crystallized 10× Value Proposition Wedge
+
+> **Hot-Patchable Episodic Memory (System 1.5) for frozen, shared, high-QPS neural decision models and guardrails:** turning one immutable 22M–1.5B GPU/ONNX/API model into thousands of isolated ~5 MB per-tenant CPU memories that fix confident localized failures (`2.5×–3.5×` over LoRA/Tip-Adapter), preserve zero-harm stationary accuracy, bound worst-case poisoning loss (`BinaryLossBudget` $\le \ln 2$), and bit-exactly unlearn poisoned or GDPR-revoked labels (`< 1e-10` in `< 90 ms`) with **zero backpropagation**.
+
+### 6.3 Pruned / Killed Bets vs. Promoted Tier-1 Targets
+
+- **Pruned / Killed / Deferred:**
+  - **KILL** further `CLIP ViT-B-32` Office-Home tuning (keep existing results as a 1-table honest falsification boundary).
+  - **KILL** `lmarena-ai/arena-human-preference-140k` (slow, weak signal vs. our core Systems/Guardrail wedge).
+  - **DEMOTE** multi-arm bandit expansion (`tblite`/`tau2`) and audit-budgeted UCB exploration until Tier-1 gates clear.
+  - **DEFER** Hybrid `U-RMA + Slow-Loop LoRA` handoff to `v0.7.0`.
+  - **PRUNE** Phase U3 to `ToxicBERT` + `Qwen2.5-1.5B` only (skip `CLIP` & `TabPFN` re-runs unless needed for Paper 1 camera-ready).
+
+- **Promoted Tier-1 Execution Targets (All in `notebooks/socratic_guardrail_and_laya_colab.ipynb`, ~15 min Colab T4, \$0 LLM cost):**
+  1. **T1.1 — Orthogonal Collapse-Law Upgrade & `auto_select_layer` *(DONE — CPU Verified)***: Eliminates high-$C$ confound via $\text{PR}(\phi_\perp)$ and `adj_orthogonal_var_frac` (`19/19` unit tests passing).
+  2. **T1.2 — Guardrail Hot-Patching Kill-Test *(Colab T4)***: Frozen prompt-injection guardrail (`meta-llama/Llama-Prompt-Guard-2-86M` with automatic ungated fallback `ProtectAI/deberta-v3-base-prompt-injection-v2`) across 4 causal phases (*P1 Stationary Benign/Standard Attacks → P2 Zero-Day Indirect Attack Cluster → P3 Tenant-Specific False-Positive Whitelist Cluster → P4 Adversarial Appeal Poisoning + bit-exact `evict()`*) head-to-head against `Frozen`, `GlobalRecal`, `LinearProbe`, `kNN-LM`, **`Online LoRA` (3-LR sweep)**, **`ER-LoRA`**, `U-RMA 3-scale`, and `U-RMA + BinaryLossBudget`.
+  3. **T1.3 — Decoupled Black-Box Hosted API Proof *(Colab T4)***: Pair frozen guardrail logits $m_0(x)$ (treated as an opaque API output) with an independent 22M–33M CPU embedder (`BAAI/bge-small-en-v1.5` / `all-MiniLM-L6-v2`) touching **zero internal weights or layers**.
+  4. **T1.4 — Prospective Orthogonal Collapse-Law Validation + Tightened `Laya` `Harness-Only` Ablation *(Colab T4)***: Predict the winning layer *a priori* via `auto_select_layer` on **both** unseen encoders (`Guardrail` layers + `convaiinnovations/laya` ModernBERT layers `pooler`, `L-1`, `L-4`, `L-8`), and evaluate `Laya + Harness` vs. mandatory `Harness-Only` ablation across $\tau \in \{0.65, 0.75, 0.85, 0.90\}$ on `musacim/termination-lag-trajectories`.
+
+### 6.4 Pre-Registered Go / Kill Gates
+
+| Target | Pre-Registered GO Gate | KILL / Pivot Action if Failed |
+| :--- | :--- | :--- |
+| **T1.2 Guardrail Hot-Patching** | `U-RMA 3-scale` beats best `Online LoRA` / `ER-LoRA` on **P2+P3 combined NLL/F1** with **$< 0.5$ pp** P1 forgetting, `BinaryLossBudget` caps P4 poison drawdown vs. unbudgeted baselines, and `evict()` recovers `< 1e-10` clean state. | If `ER-LoRA` beats `U-RMA` across P1–P3 without forgetting, pivot wedge strictly to black-box API / zero-GPU-backprop / bit-exact GDPR unlearning compliance. |
+| **T1.3 Decoupled Black-Box API** | `m0_blackbox + phi_22M_cpu` retains **$\ge 85\%$** of white-box `U-RMA` NLL gain over `Frozen` on P2+P3. | If `< 85%`, scope hosted-API claim to white-box/ONNX sidecars where penultimate activations are exposed. |
+| **T1.4A Prospective Collapse Law** | `auto_select_layer` predicts the empirically best-performing layer (within `0.01` NLL of oracle layer) on **2/2 unseen encoders** (`Guardrail` + `Laya`). | If `< 2/2`, demote Collapse Law from a predictive law to a heuristic diagnostic warning. |
+| **T1.4B `Laya` Early-Stop ROI** | `Laya + Harness + RMA` saves **$\ge 10\%$ steps** at **$\le 1.0$ pp resolve-rate drop** vs. `NoEarlyStop` **AND** strictly beats `Harness-Only`. | Demote agent early-stopping from flagship headline; focus Paper 1 on Guardrails + Decoupled API + Cross-Modality U-RMA and scope Paper 2 to Routing/Verifiers. |
+
+### 6.5 Publication Strategy (Modified Option B)
+- **Paper 1 (NeurIPS / ICLR — Methods + Systems):** *Hot-Patchable Episodic Memory for Frozen Neural Decision Models & Guardrails* — unified 3-scale U-RMA, Guardrail Hot-Patching vs. Online/ER-LoRA, Decoupled Black-Box API (`m0 + 22M CPU phi`), Prospective Orthogonal Collapse Law (`PR(phi_perp)` + `auto_select_layer`), bit-exact `< 1e-10` interleaved `evict()`, and Lean 4 `BinaryLossBudget` under adversarial label poisoning.
+- **Paper 2 (MLSys / COLM — Agentic System 1.5):** `RouterBench` + `OpenSWE` + `Laya` (gated on T1.4B passing positive ROI over `NoEarlyStop` and `Harness-Only`).
+
 

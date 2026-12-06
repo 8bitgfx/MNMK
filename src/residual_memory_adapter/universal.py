@@ -126,17 +126,23 @@ def diagnose_representation(
     metric: str = "cosine",
     max_cosine_samples: int = 512,
 ) -> dict[str, Any]:
-    """Diagnose a frozen representation via the Cross-Modality Decision-Axis Collapse Law.
+    """Diagnose a frozen representation via the Orthogonal Decision-Axis Collapse Law.
 
-    Measures whether ``phi(x)`` preserves sufficient variance orthogonal to the frozen
-    decision axis ``m0(x)`` to support localized Pseudo-Huber IRLS repair:
+    Measures whether ``phi(x)`` preserves sufficient variance and effective rank *orthogonal*
+    to the frozen decision axis ``m0(x)`` to support localized Pseudo-Huber IRLS repair,
+    controlling for output dimension ``C`` via projection onto ``phi_perp = (I - P_{m0}) phi``:
       - ``participation_ratio``: Effective rank ``PR(phi) = (sum lambda_k)^2 / sum lambda_k^2``.
-      - ``r2_phi_from_m0``: Fraction of ``phi`` variance linearly explained by ``m0``
-        (``R^2(m0 -> phi)``; high values ``>= 0.55`` with low ``PR`` indicate decision-axis collapse).
+      - ``orthogonal_pr``: Effective rank ``PR(phi_perp)`` of the residual subspace orthogonal
+        to ``m0`` (invariant to the raw ``C``-dimensional class-mean span).
+      - ``r2_phi_from_m0``: Raw fraction of ``phi`` variance linearly explained by ``m0``.
+      - ``orthogonal_var_frac``: Raw orthogonal variance fraction ``1 - R^2(m0 -> phi)``.
+      - ``adj_orthogonal_var_frac``: Degrees-of-freedom-adjusted orthogonal variance fraction
+        ``1 - R^2_adj(m0 -> phi)``, removing mechanical variance absorption ``rank(m0)/(n-1)``.
       - ``r2_m0_from_phi``: Linear predictability of ``m0`` from ``phi`` (ridge-regularized).
       - ``mean_pairwise_cosine`` / ``std_pairwise_cosine``: Anisotropy / prompt dominance
         on L2-normalized embeddings (high mean ``>= 0.90`` with tiny std ``< 0.05`` indicates
         prompt-dominated collapse such as mean-pooled decoder prompts).
+      - ``layer_score``: Unsupervised a priori suitability score for U-RMA layer selection.
 
     Returns a dictionary including ``regime`` in ``{"uncollapsed", "collapsed",
     "prompt_dominated"}`` and an actionable ``recommendation``.
@@ -164,16 +170,41 @@ def diagnose_representation(
     eig_sq_sum = float(np.sum(eig * eig))
     pr = float((eig_sum * eig_sum) / max(eig_sq_sum, 1e-18)) if eig_sum > 1e-15 else 0.0
 
-    # 2) R^2(m0 -> phi): fraction of phi's variance linearly explained by m0
+    # 2) Project phi orthogonal to span(m0): phi_perp = Xc - X_hat(Mc)
     #    Solve min_B ||Mc B - Xc||_F^2 + reg * ||B||_F^2 via small (C x C) normal equations
     c_dim = Mc.shape[1]
+    s_m = np.linalg.svd(Mc, full_matrices=False, compute_uv=False)
+    m_tol = 1e-6 * float(s_m[0]) if len(s_m) > 0 and s_m[0] > 0.0 else 0.0
+    m_rank = int(np.sum(s_m > m_tol)) if m_tol > 0.0 else 0
+    m_rank_eff = min(m_rank, max(n - 2, 0))
+
     reg_m = 1e-6 * max(float(np.sum(Mc * Mc)) / max(c_dim, 1), 1e-12)
     gram_m = Mc.T @ Mc + reg_m * np.eye(c_dim, dtype=np.float64)
     B_m2x = np.linalg.solve(gram_m, Mc.T @ Xc)
     X_hat = Mc @ B_m2x
+    X_perp = Xc - X_hat
     ss_tot_x = max(float(np.sum(Xc * Xc)), 1e-18)
-    ss_res_x = float(np.sum((Xc - X_hat) ** 2))
+    ss_res_x = float(np.sum(X_perp * X_perp))
     r2_phi_from_m0 = float(np.clip(1.0 - ss_res_x / ss_tot_x, 0.0, 1.0))
+    orthogonal_var_frac = float(np.clip(ss_res_x / ss_tot_x, 0.0, 1.0))
+
+    # Degrees-of-freedom-adjusted orthogonal variance fraction: removes mechanical C/(n-1) bias
+    dof_denom = max(n - 1 - m_rank_eff, 1)
+    adj_orthogonal_var_frac = float(
+        np.clip((ss_res_x / dof_denom) / (ss_tot_x / max(n - 1, 1)), 0.0, 1.0)
+    )
+    adj_r2_phi_from_m0 = float(np.clip(1.0 - adj_orthogonal_var_frac, 0.0, 1.0))
+
+    # Effective rank PR(phi_perp) of the orthogonal residual subspace
+    s_perp = np.linalg.svd(X_perp, full_matrices=False, compute_uv=False)
+    eig_perp = s_perp * s_perp
+    eig_perp_sum = float(np.sum(eig_perp))
+    eig_perp_sq = float(np.sum(eig_perp * eig_perp))
+    orthogonal_pr = (
+        float((eig_perp_sum * eig_perp_sum) / max(eig_perp_sq, 1e-18))
+        if eig_perp_sum > 1e-15
+        else 0.0
+    )
 
     # 3) R^2(phi -> m0): ridge-regularized linear predictability of m0 from phi
     ss_tot_m = max(float(np.sum(Mc * Mc)), 1e-18)
@@ -202,13 +233,32 @@ def diagnose_representation(
         mean_cos = float(np.mean(off))
         std_cos = float(np.std(off))
 
-    # 5) Regime classification per Cross-Modality Decision-Axis Collapse Law
-    if r2_phi_from_m0 >= 0.55 and pr < 5.0:
+    # 5) Unsupervised a priori suitability score for layer selection
+    if metric == "cosine" and math.isfinite(mean_cos):
+        cone_factor = float(np.clip((1.0 - max(mean_cos, 0.0)) / 0.10, 0.05, 1.0))
+    else:
+        cone_factor = 1.0
+    layer_score = float(
+        adj_orthogonal_var_frac
+        * math.log1p(max(orthogonal_pr, 0.0))
+        * (0.25 + 0.75 * r2_m0_from_phi)
+        * cone_factor
+    )
+
+    # 6) Regime classification per Orthogonal Decision-Axis Collapse Law
+    #    Controls for output dimension C: high-C uncollapsed representations retain large
+    #    adj_orthogonal_var_frac & orthogonal_pr even when raw R^2(m0->phi) is elevated.
+    is_collapsed = (
+        adj_orthogonal_var_frac < 0.15
+        or (adj_orthogonal_var_frac < 0.45 and pr < 5.0)
+        or (orthogonal_pr < 3.0 and pr < 5.0)
+    )
+    if is_collapsed:
         regime = "collapsed"
         recommendation = (
             "Representation is collapsed onto the frozen decision axis m0 "
-            "(high R^2(m0->phi), low PR). Tap an upstream pre-pooler hidden layer "
-            "or concatenate orthogonal raw/structured input features."
+            "(low adjusted orthogonal variance or low orthogonal PR). Tap an upstream "
+            "pre-pooler hidden layer or concatenate orthogonal raw/structured input features."
         )
     elif metric == "cosine" and mean_cos >= 0.90 and std_cos < 0.05:
         regime = "prompt_dominated"
@@ -220,23 +270,93 @@ def diagnose_representation(
     else:
         regime = "uncollapsed"
         recommendation = (
-            "Representation preserves orthogonal variance beyond m0; suitable for full "
-            "3-scale linear + localized Pseudo-Huber IRLS residual adaptation."
+            "Representation preserves high-rank orthogonal variance beyond m0; suitable for "
+            "full 3-scale linear + localized Pseudo-Huber IRLS residual adaptation."
         )
 
     return {
         "n_samples": int(n),
         "dim": int(d),
         "n_outputs": int(c_dim),
+        "m0_rank": int(m_rank),
         "metric": metric,
         "participation_ratio": pr,
+        "orthogonal_pr": orthogonal_pr,
         "r2_phi_from_m0": r2_phi_from_m0,
+        "adj_r2_phi_from_m0": adj_r2_phi_from_m0,
+        "orthogonal_var_frac": orthogonal_var_frac,
+        "adj_orthogonal_var_frac": adj_orthogonal_var_frac,
         "r2_m0_from_phi": r2_m0_from_phi,
         "mean_pairwise_cosine": mean_cos,
         "std_pairwise_cosine": std_cos,
+        "layer_score": layer_score,
         "regime": regime,
         "recommendation": recommendation,
     }
+
+
+def auto_select_layer(
+    layer_phis: dict[str, np.ndarray],
+    m0: np.ndarray,
+    metric: str = "cosine",
+    max_cosine_samples: int = 512,
+) -> dict[str, Any]:
+    """Automatically rank candidate representation layers for U-RMA without drift labels.
+
+    Evaluates each candidate ``phi`` in ``layer_phis`` against the frozen base logits ``m0``
+    using ``diagnose_representation``, prioritizes ``uncollapsed`` layers over
+    ``prompt_dominated`` and ``collapsed`` layers, and ranks within each regime by
+    ``layer_score = adj_orthogonal_var_frac * log(1 + orthogonal_pr) * (0.25 + 0.75 * r2_m0_from_phi) * cone_factor``.
+
+    Parameters
+    ----------
+    layer_phis:
+        Mapping from layer name (e.g. ``{"pooler": ..., "layer_-1": ..., "layer_-4": ...}``)
+        to embedding matrix ``(n_samples, d_layer)``.
+    m0:
+        Frozen base model logits/margins ``(n_samples,)`` or ``(n_samples, C)``.
+    metric:
+        Geometry metric passed to ``diagnose_representation`` (``"cosine"`` or ``"euclidean"``).
+    max_cosine_samples:
+        Subsample cap for pairwise cosine spread estimation.
+
+    Returns
+    -------
+    dict with keys:
+        - ``best_layer``: Name of the top-ranked layer.
+        - ``best_regime``: Regime of the top-ranked layer.
+        - ``ranking``: List of ``(layer_name, layer_score, regime)`` sorted best-first.
+        - ``diagnostics``: Per-layer output dictionary from ``diagnose_representation``.
+    """
+    if not layer_phis:
+        raise ValueError("layer_phis must be a non-empty dict mapping layer names to arrays.")
+
+    regime_priority = {"uncollapsed": 2, "prompt_dominated": 1, "collapsed": 0}
+    diagnostics: dict[str, dict[str, Any]] = {}
+    for name, phi in layer_phis.items():
+        diagnostics[name] = diagnose_representation(
+            phi, m0, metric=metric, max_cosine_samples=max_cosine_samples
+        )
+
+    ranked_names = sorted(
+        diagnostics.keys(),
+        key=lambda k: (
+            regime_priority.get(diagnostics[k]["regime"], 0),
+            diagnostics[k]["layer_score"],
+        ),
+        reverse=True,
+    )
+    best = ranked_names[0]
+    return {
+        "best_layer": best,
+        "best_regime": diagnostics[best]["regime"],
+        "ranking": [
+            (k, round(float(diagnostics[k]["layer_score"]), 5), diagnostics[k]["regime"])
+            for k in ranked_names
+        ],
+        "diagnostics": diagnostics,
+    }
+
 
 
 def _fit_linear_residual_binary(
