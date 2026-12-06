@@ -91,18 +91,20 @@ class BatchForecastTicket:
 
 
 class DelayedSafetyEnvelope:
-    """SafeBayes-tempered Frozen-vs-Adaptive safety wrapper for delayed, batched streams.
+    """Tempered Fixed-Share Frozen-vs-Adaptive wrapper for delayed, batched streams.
 
-    Generalizes `FrozenAdaptiveMixture` to real-world delayed-settlement binary and
-    regression pipelines (e.g. 5-day equity volatility/tail-risk, 24-hour crypto bars,
-    and low-SNR alpha models) where labels arrive in correlated overlapping batches.
+    Heuristic batch/delayed counterpart to ``FrozenAdaptiveMixture`` for binary and
+    regression streams where labels arrive late or in correlated batches. Unlike
+    ``FrozenAdaptiveMixture`` (immediate labels) and ``BinaryLossBudget`` (arbitrary
+    settlement order), this wrapper does not carry a formal worst-case log-loss
+    guarantee when ``eta != 1`` or ``fixed_share_rate > 0``.
 
-    - Preserves `OnlineMNMK` gains on genuine macro/regime shifts (e.g. COVID / Fed rate
-      shocks) via continuous-time Fixed-Share wake-up (`fixed_share_rate > 0`).
-    - Eliminates overlapping-horizon whipsaw and pure-noise overfitting by tempering
-      the outer Frozen-vs-Adaptive evidence update (`eta`, default `0.05`).
-    - Recovers the exact immediate-feedback Bayesian rule when `task='binary'`,
-      `eta=1.0`, `fixed_share_rate=0.0`, and `bs=1` with zero delay.
+    - Uses a fixed inverse-temperature ``eta`` (default ``0.05``) to damp outer
+      evidence updates under overlapping-horizon correlation or low-SNR noise.
+    - Keeps a non-zero Fixed-Share wake-up rate (``fixed_share_rate > 0``) so the
+      adaptive arm can regain weight after a quiet period.
+    - Reduces to the exact immediate-feedback Bayesian rule when ``task='binary'``,
+      ``eta=1.0``, ``fixed_share_rate=0.0``, and ``bs=1`` with zero delay.
     """
 
     def __init__(

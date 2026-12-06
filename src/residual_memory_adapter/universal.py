@@ -1,37 +1,33 @@
 """Universal Residual Memory Adapter (RepresentationAdapter).
 
-Model-agnostic nonparametric + linear-residual drift-repair memory operating on ANY
-frozen pretrained predictor that exposes ``(phi(x), m0(x))``:
-  - Vision-Language Models (CLIP, SigLIP, DINOv2): ``phi`` = normalized image embedding,
-    ``m0`` = zero-shot / linear-probe class logits.
-  - Large Language Models & Encoders (Qwen2.5, FinBERT, ToxicBERT, ModernBERT / Laya):
-    ``phi`` = pre-pooler or last-token hidden state, ``m0`` = frozen head logits.
-  - Tabular Foundation Models (TabPFN-v2, TabICL): ``phi`` = raw standardized features or
-    internal representation, ``m0`` = frozen in-context logits / predictions.
-  - Any frozen GBDT, neural net, or black-box System 1 decision API.
+Experimental nonparametric + linear-residual streaming adapter for frozen
+predictors exposing ``(phi(x), m0(x))`` — an embedding/feature vector ``phi``
+and frozen base logits or predictions ``m0`` (e.g. CLIP/VLM embeddings, frozen
+text encoder/LLM hidden states, tabular foundation model representations, or
+black-box predictors).
 
-Unified v0.6 capabilities (combining Cross-Modality U-RMA + 3-Scale Decision RMA):
-  1. 100% frozen backbone & head (zero backpropagation, instant ``disable()`` rollback).
+Capabilities:
+  1. Frozen backbone & head: zero backpropagation, instant ``disable()`` rollback.
   2. Multi-task support: ``"binary"``, ``"multiclass"``, and ``"regression"``.
-  3. 3-Scale Hierarchical Residual Architecture (``include_linear_residual=True``):
-       Scale 0: Frozen base anchor ``m0`` (zero-drift safety vertex).
-       Scale 1: Recency-weighted global recalibration (fast active-support temperature +
-                optional class bias for multiclass, Platt for binary, affine ridge for
-                regression).
-       Scale 2: Frozen-anchored recency-weighted Ridge-Logistic / Ridge-Softmax / Ridge
-                linear semantic residual solved via pure-NumPy Jacobi-preconditioned
-                Newton-CG (all 3 tasks).
-       Scale 3: Strictly convex Pseudo-Huber exact vectorized multi-step local IRLS
-                (BLAS-accelerated for multiclass) stacked on top of Scale 2, Scale 1, or
-                Scale 0, plus unanchored ``escape_*`` experts for severe domain inversion.
-  4. MacKay Bayesian predictive lag tempering (``enable_lag_tempering=True``) for
-     delayed-feedback blind windows (exact no-op at zero lag or zero drift).
-  5. SafeBayes-tempered Discounted Fixed-Share aggregation + bit-exact O(W) selective
-     unlearning (``evict(sample_ids, exact_interleaved=True)``) covering memory, global
-     recalibrators, Scale 2 linear residuals, and interleaved post-eviction meta-scores.
-  6. Cross-Modality Decision-Axis Collapse Law diagnostic (``diagnose_representation``)
-     measuring effective rank ``PR(phi)``, decision-axis collapse ``R^2(m0 -> phi)``, and
-     pairwise cosine concentration before deployment.
+  3. Optional 3-scale residual hierarchy (``include_linear_residual=True``):
+       Scale 0: Frozen base anchor ``m0``.
+       Scale 1: Recency-weighted global recalibration (active-support temperature
+                + optional class bias for multiclass, Platt for binary, affine
+                ridge for regression).
+       Scale 2: Frozen-anchored recency-weighted ridge-logistic / ridge-softmax /
+                ridge linear residual solved via NumPy Jacobi-preconditioned
+                Newton-CG.
+       Scale 3: Pseudo-Huber local IRLS (stacked on Scale 2, Scale 1, or Scale 0)
+                plus unanchored ``escape_*`` experts.
+  4. Heuristic lag tempering (``enable_lag_tempering=True``) for delayed-feedback
+     windows (no-op at zero lag or zero drift).
+  5. Tempered Discounted Fixed-Share aggregation with selective buffer eviction
+     (``evict(sample_ids)``). With ``exact_interleaved=True``, replays surviving
+     post-eviction batches to recompute interleaved meta-scores (higher cost than
+     fast buffer-only eviction; see ``docs/standards-and-gaps.md`` for caveats).
+  6. Representation geometry diagnostic (``diagnose_representation``) computing
+     participation ratio ``PR(phi)``, linear predictability ``R^2(phi -> m0)``,
+     and pairwise cosine concentration as an exploratory heuristic.
 """
 
 from __future__ import annotations

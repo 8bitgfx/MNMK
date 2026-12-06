@@ -34,7 +34,7 @@ def test_input_contract():
 
 
 def test_early_label_clock_and_matched_receipts():
-    path = Path(__file__).resolve().parents[1] / "benchmarks/acquisition/replay.py"
+    path = Path(__file__).resolve().parents[1] / "benchmarks/heldout/acquisition/replay.py"
     spec = spec_from_file_location("acquisition_replay", path)
     module = module_from_spec(spec)
     spec.loader.exec_module(module)

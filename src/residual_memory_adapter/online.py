@@ -1,23 +1,23 @@
-"""Zero-Retraining Online Localized Drift-Repair Memory for Frozen GBDTs (ResidualMemoryAdapter).
+"""Online localized residual-memory adapter for frozen GBDTs (ResidualMemoryAdapter).
 
-Turns any frozen, audited GBDT (LightGBM, CatBoost, XGBoost, or scikit-learn tree ensemble)
-into a CPU-native, streaming drift-adaptive predictor with:
-  1. 100% frozen base model (zero tree mutation, instant feature-flag rollback).
-  2. Hierarchical Global-Local decomposition: recency-weighted online global recalibration
-     strips global base-rate / confidence shift before localized kernel repair.
-  3. Strictly convex Pseudo-Huber exact vectorized 5-step local IRLS (binary) / weighted
-     ridge residual mean (regression), eliminating both confident-margin Hessian collapse
-     and L2 ridge-anchor bias on abruptly flipped slices.
-  4. Unanchored isotropic local-empirical escape-hatch experts (`escape_iso_*`): when
-     severe feature-space boundary rotation invalidates frozen GBDT split geometry, SafeBayes
-     smoothly routes mass to unanchored isotropic continuous neighborhoods without unfreezing
-     the base GBDT (and keeps them dormant at ~0 weight on stationary / tree-aligned streams).
-  5. MacKay Bayesian predictive drift-diffusion tempering under delayed feedback: tracks
-     causal drift velocity between fast and medium global recalibrators and marginalizes
-     blind-spot uncertainty when labels lag behind queries (exact no-op at 0 lag or 0 drift).
-  6. Zero-hyperparameter multi-horizon aggregation via SafeBayes-tempered Discounted
-     Fixed-Share BMA (binary) / Hedge (regression), native delayed feedback, O(W) selective
-     sample eviction (unlearning), and case-based neighborhood diagnostics.
+Wraps a frozen GBDT (LightGBM, CatBoost, XGBoost, or scikit-learn tree ensemble)
+with a CPU-native streaming residual adapter:
+  1. Frozen base model: zero tree mutation and instant rollback via ``disable()``.
+  2. Hierarchical global-local decomposition: recency-weighted online global
+     recalibration removes global base-rate / scale shift before localized
+     kernel correction.
+  3. Pseudo-Huber local IRLS (binary) and weighted ridge residual averaging
+     (regression) over tree-leaf and feature-space neighbors, mitigating
+     confident-margin Hessian collapse and L2 anchor bias on flipped slices.
+  4. Unanchored isotropic local experts (``escape_iso_*``) to allow recovery
+     when boundary rotation misaligns frozen GBDT split geometry.
+  5. Heuristic lag tempering under delayed feedback: tracks drift velocity
+     between fast and medium global recalibrators and damps extrapolation when
+     labels lag behind queries (no-op at zero lag or zero drift).
+  6. Multi-horizon expert aggregation via tempered Discounted Fixed-Share
+     (binary) / Hedge or optional error-Gram mixing (regression), delayed
+     feedback support, selective eviction of buffered rows (``evict(ids)``),
+     and neighborhood diagnostics.
 """
 
 from __future__ import annotations

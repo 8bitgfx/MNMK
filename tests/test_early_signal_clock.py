@@ -8,7 +8,7 @@ import pandas as pd
 
 
 def test_outage_features_respect_both_release_clocks():
-    script = Path(__file__).resolve().parents[1] / "benchmarks/early/run.py"
+    script = Path(__file__).resolve().parents[1] / "benchmarks/heldout/early-signals/run.py"
     spec = spec_from_file_location("early_signal_run", script)
     module = module_from_spec(spec)
     spec.loader.exec_module(module)

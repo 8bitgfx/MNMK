@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-STREAMING = Path(__file__).resolve().parent.parent / "benchmarks" / "streaming"
+STREAMING = Path(__file__).resolve().parent.parent / "benchmarks" / "tabular" / "streaming"
 
 
 def _run(script):
