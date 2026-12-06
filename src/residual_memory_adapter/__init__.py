@@ -31,6 +31,7 @@ from .universal import (
     UNIVERSAL_DEFAULT_EXPERTS,
     RepresentationAdapter,
     UniversalExpertSpec,
+    auto_select_layer,
     diagnose_representation,
     exact_multiclass_irls_step,
 )
@@ -47,6 +48,7 @@ __all__ = [
     "UniversalExpertSpec",
     "UNIVERSAL_DEFAULT_EXPERTS",
     "UNIVERSAL_3SCALE_EXPERTS",
+    "auto_select_layer",
     "diagnose_representation",
     "StaticResidualAdapter",
     "FrozenAdaptiveMixture",
