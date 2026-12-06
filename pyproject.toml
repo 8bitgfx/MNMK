@@ -39,3 +39,7 @@ Repository = "https://github.com/aviadr1/residual-memory-adapter"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+

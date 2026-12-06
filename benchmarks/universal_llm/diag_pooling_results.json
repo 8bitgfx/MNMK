@@ -1,0 +1,372 @@
+{
+  "finbert_diag": {
+    "cls": {
+      "cos_within_fintwit": {
+        "mean": 0.3276,
+        "p50_max_nn": 0.8212,
+        "p10_max_nn": 0.7073,
+        "p90_max_nn": 0.9218
+      },
+      "cos_cross_aud_to_fintwit": {
+        "mean": 0.2092,
+        "p50_max_nn": 0.8245,
+        "p10_max_nn": 0.7349,
+        "p90_max_nn": 0.8755
+      },
+      "cos_cross_centered": {
+        "mean": -0.0674,
+        "p50_max_nn": 0.6759,
+        "p10_max_nn": 0.5015,
+        "p90_max_nn": 0.8535
+      },
+      "base_fintwit": {
+        "acc": 0.72375,
+        "macro_f1": 0.669865106227244,
+        "nll": 0.6929318865734683
+      },
+      "global_only_fintwit": {
+        "acc": 0.76525,
+        "macro_f1": 0.6922389424242065,
+        "nll": 0.5867300654956905,
+        "weights": {
+          "frozen_base": 0.0089,
+          "global_fast": 0.4711,
+          "global_med": 0.5199
+        }
+      },
+      "global_only_aud_retention": {
+        "acc": 0.9112487100103199,
+        "macro_f1": 0.9053680068619719,
+        "nll": 0.2988413399709327
+      },
+      "rma_fintwit": {
+        "acc": 0.7985,
+        "macro_f1": 0.7291766125907492,
+        "nll": 0.5209823614462854,
+        "weights": {
+          "frozen_base": 0.0014,
+          "global_fast": 0.0156,
+          "global_med": 0.017,
+          "local_raw_sharp_fast": 0.0261,
+          "local_raw_broad_med": 0.1444,
+          "local_hier_sharp_fast": 0.0762,
+          "local_hier_mid_med": 0.2161,
+          "local_hier_broad_slow": 0.2822,
+          "escape_fast": 0.0511,
+          "escape_med": 0.1698
+        }
+      },
+      "rma_aud_retention": {
+        "acc": 0.8823529411764706,
+        "macro_f1": 0.8721430912953457,
+        "nll": 0.31093806063659246
+      },
+      "rma_src_centered_fintwit": {
+        "acc": 0.79425,
+        "macro_f1": 0.7255653826690577,
+        "nll": 0.5258613381240104,
+        "weights": {
+          "frozen_base": 0.0014,
+          "global_fast": 0.0175,
+          "global_med": 0.0192,
+          "local_raw_sharp_fast": 0.0425,
+          "local_raw_broad_med": 0.205,
+          "local_hier_sharp_fast": 0.1006,
+          "local_hier_mid_med": 0.241,
+          "local_hier_broad_slow": 0.2826,
+          "escape_fast": 0.0205,
+          "escape_med": 0.0695
+        }
+      },
+      "rma_src_centered_aud_retention": {
+        "acc": 0.8854489164086687,
+        "macro_f1": 0.8747620208196608,
+        "nll": 0.2901286926172527
+      }
+    },
+    "mean": {
+      "cos_within_fintwit": {
+        "mean": 0.6065,
+        "p50_max_nn": 0.8575,
+        "p10_max_nn": 0.7326,
+        "p90_max_nn": 0.9326
+      },
+      "cos_cross_aud_to_fintwit": {
+        "mean": 0.5335,
+        "p50_max_nn": 0.7921,
+        "p10_max_nn": 0.7315,
+        "p90_max_nn": 0.8419
+      },
+      "cos_cross_centered": {
+        "mean": -0.0245,
+        "p50_max_nn": 0.4367,
+        "p10_max_nn": 0.2821,
+        "p90_max_nn": 0.5995
+      },
+      "base_fintwit": {
+        "acc": 0.72375,
+        "macro_f1": 0.669865106227244,
+        "nll": 0.6929318865734683
+      },
+      "global_only_fintwit": {
+        "acc": 0.76525,
+        "macro_f1": 0.6922389424242065,
+        "nll": 0.5867300654956905,
+        "weights": {
+          "frozen_base": 0.0089,
+          "global_fast": 0.4711,
+          "global_med": 0.5199
+        }
+      },
+      "global_only_aud_retention": {
+        "acc": 0.9112487100103199,
+        "macro_f1": 0.9053680068619719,
+        "nll": 0.2988413399709327
+      },
+      "rma_fintwit": {
+        "acc": 0.79225,
+        "macro_f1": 0.7264876437139257,
+        "nll": 0.5244846159962196,
+        "weights": {
+          "frozen_base": 0.0016,
+          "global_fast": 0.0207,
+          "global_med": 0.0227,
+          "local_raw_sharp_fast": 0.0318,
+          "local_raw_broad_med": 0.1224,
+          "local_hier_sharp_fast": 0.1061,
+          "local_hier_mid_med": 0.2583,
+          "local_hier_broad_slow": 0.3361,
+          "escape_fast": 0.0242,
+          "escape_med": 0.0761
+        }
+      },
+      "rma_aud_retention": {
+        "acc": 0.8720330237358102,
+        "macro_f1": 0.8613863103669003,
+        "nll": 0.3265109828889816
+      },
+      "rma_src_centered_fintwit": {
+        "acc": 0.7855,
+        "macro_f1": 0.7212381373472364,
+        "nll": 0.5291122797646313,
+        "weights": {
+          "frozen_base": 0.0016,
+          "global_fast": 0.0255,
+          "global_med": 0.0279,
+          "local_raw_sharp_fast": 0.0316,
+          "local_raw_broad_med": 0.1387,
+          "local_hier_sharp_fast": 0.1217,
+          "local_hier_mid_med": 0.2881,
+          "local_hier_broad_slow": 0.3385,
+          "escape_fast": 0.0055,
+          "escape_med": 0.0209
+        }
+      },
+      "rma_src_centered_aud_retention": {
+        "acc": 0.8833849329205367,
+        "macro_f1": 0.8773048542672126,
+        "nll": 0.30212088297759027
+      }
+    },
+    "pooler": {
+      "cos_within_fintwit": {
+        "mean": 0.1943,
+        "p50_max_nn": 0.9772,
+        "p10_max_nn": 0.9291,
+        "p90_max_nn": 0.9912
+      },
+      "cos_cross_aud_to_fintwit": {
+        "mean": 0.0324,
+        "p50_max_nn": 0.982,
+        "p10_max_nn": 0.9583,
+        "p90_max_nn": 0.9928
+      },
+      "cos_cross_centered": {
+        "mean": -0.0967,
+        "p50_max_nn": 0.9734,
+        "p10_max_nn": 0.9252,
+        "p90_max_nn": 0.9932
+      },
+      "base_fintwit": {
+        "acc": 0.72375,
+        "macro_f1": 0.669865106227244,
+        "nll": 0.6929318865734683
+      },
+      "global_only_fintwit": {
+        "acc": 0.76525,
+        "macro_f1": 0.6922389424242065,
+        "nll": 0.5867300654956905,
+        "weights": {
+          "frozen_base": 0.0089,
+          "global_fast": 0.4711,
+          "global_med": 0.5199
+        }
+      },
+      "global_only_aud_retention": {
+        "acc": 0.9112487100103199,
+        "macro_f1": 0.9053680068619719,
+        "nll": 0.2988413399709327
+      },
+      "rma_fintwit": {
+        "acc": 0.77425,
+        "macro_f1": 0.6915033954429554,
+        "nll": 0.5704586815497144,
+        "weights": {
+          "frozen_base": 0.0018,
+          "global_fast": 0.0652,
+          "global_med": 0.0719,
+          "local_raw_sharp_fast": 0.0491,
+          "local_raw_broad_med": 0.0348,
+          "local_hier_sharp_fast": 0.1341,
+          "local_hier_mid_med": 0.1801,
+          "local_hier_broad_slow": 0.2052,
+          "escape_fast": 0.0868,
+          "escape_med": 0.1709
+        }
+      },
+      "rma_aud_retention": {
+        "acc": 0.891640866873065,
+        "macro_f1": 0.8837189273658336,
+        "nll": 0.30658089833321966
+      },
+      "rma_src_centered_fintwit": {
+        "acc": 0.77575,
+        "macro_f1": 0.6954139825097477,
+        "nll": 0.5692790376093713,
+        "weights": {
+          "frozen_base": 0.0017,
+          "global_fast": 0.0568,
+          "global_med": 0.0626,
+          "local_raw_sharp_fast": 0.0492,
+          "local_raw_broad_med": 0.0328,
+          "local_hier_sharp_fast": 0.15,
+          "local_hier_mid_med": 0.2142,
+          "local_hier_broad_slow": 0.2226,
+          "escape_fast": 0.0711,
+          "escape_med": 0.1391
+        }
+      },
+      "rma_src_centered_aud_retention": {
+        "acc": 0.8926728586171311,
+        "macro_f1": 0.8849045539743873,
+        "nll": 0.30088061942123306
+      }
+    }
+  },
+  "toxicbert_diag": {
+    "strict_global": {
+      "base": {
+        "pos_rate": 0.2185,
+        "acc": 0.818,
+        "f1": 0.3357664233576642,
+        "auroc": 0.8274922734107237,
+        "nll": 0.725578146244707
+      },
+      "global_only": {
+        "acc": 0.82875,
+        "f1": 0.4952100221075903,
+        "auroc": 0.8182913733051648,
+        "nll": 0.40363984402267034,
+        "weights": {
+          "frozen_base": 0.0029,
+          "global_fast": 0.4711,
+          "global_med": 0.526
+        }
+      },
+      "rma": {
+        "acc": 0.832,
+        "f1": 0.5130434782608696,
+        "auroc": 0.8291677098111213,
+        "nll": 0.3916295397721029,
+        "weights": {
+          "frozen_base": 0.0009,
+          "global_fast": 0.1085,
+          "global_med": 0.1211,
+          "local_raw_sharp_fast": 0.0055,
+          "local_raw_broad_med": 0.03,
+          "local_hier_sharp_fast": 0.1172,
+          "local_hier_mid_med": 0.1835,
+          "local_hier_broad_slow": 0.1915,
+          "escape_fast": 0.0821,
+          "escape_med": 0.1599
+        }
+      }
+    },
+    "localized_targeted_harm": {
+      "base": {
+        "pos_rate": 0.12075,
+        "acc": 0.89375,
+        "f1": 0.3971631205673759,
+        "auroc": 0.8312346832392326,
+        "nll": 0.38195562389058096
+      },
+      "global_only": {
+        "acc": 0.89275,
+        "f1": 0.38626609442060084,
+        "auroc": 0.8201088943322319,
+        "nll": 0.28530518592697196,
+        "weights": {
+          "frozen_base": 0.0193,
+          "global_fast": 0.4608,
+          "global_med": 0.5199
+        }
+      },
+      "rma": {
+        "acc": 0.898,
+        "f1": 0.4188034188034188,
+        "auroc": 0.8395053661276108,
+        "nll": 0.27365608454299273,
+        "weights": {
+          "frozen_base": 0.0055,
+          "global_fast": 0.0972,
+          "global_med": 0.1096,
+          "local_raw_sharp_fast": 0.0108,
+          "local_raw_broad_med": 0.0295,
+          "local_hier_sharp_fast": 0.1018,
+          "local_hier_mid_med": 0.1697,
+          "local_hier_broad_slow": 0.2103,
+          "escape_fast": 0.0764,
+          "escape_med": 0.189
+        }
+      }
+    },
+    "identity_or_threat_only": {
+      "base": {
+        "pos_rate": 0.0895,
+        "acc": 0.878,
+        "f1": 0.15862068965517243,
+        "auroc": 0.6998782822379502,
+        "nll": 0.4514106161848925
+      },
+      "global_only": {
+        "acc": 0.9085,
+        "f1": 0.0,
+        "auroc": 0.6831073846710782,
+        "nll": 0.2870232292474983,
+        "weights": {
+          "frozen_base": 0.0068,
+          "global_fast": 0.4794,
+          "global_med": 0.5138
+        }
+      },
+      "rma": {
+        "acc": 0.9125,
+        "f1": 0.08854166666666667,
+        "auroc": 0.760494418009627,
+        "nll": 0.25618449354721057,
+        "weights": {
+          "frozen_base": 0.0019,
+          "global_fast": 0.0536,
+          "global_med": 0.0574,
+          "local_raw_sharp_fast": 0.0043,
+          "local_raw_broad_med": 0.0123,
+          "local_hier_sharp_fast": 0.1106,
+          "local_hier_mid_med": 0.1735,
+          "local_hier_broad_slow": 0.2185,
+          "escape_fast": 0.1285,
+          "escape_med": 0.2394
+        }
+      }
+    }
+  }
+}

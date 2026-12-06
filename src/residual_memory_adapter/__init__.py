@@ -26,6 +26,12 @@ from .core import (
 from .mixture import BatchForecastTicket, DelayedSafetyEnvelope, FrozenAdaptiveMixture
 from .multiscale import TKRClassifier
 from .online import DEFAULT_EXPERTS, ResidualMemoryAdapter, exact_local_irls_step
+from .universal import (
+    UNIVERSAL_DEFAULT_EXPERTS,
+    RepresentationAdapter,
+    UniversalExpertSpec,
+    exact_multiclass_irls_step,
+)
 
 # Names from before the rename (MNMK), kept so existing code keeps working.
 OnlineMNMK = ResidualMemoryAdapter
@@ -35,6 +41,9 @@ TreeKernelNewton = StaticResidualAdapter
 __all__ = [
     "SettledEvidenceMixer",
     "ResidualMemoryAdapter",
+    "RepresentationAdapter",
+    "UniversalExpertSpec",
+    "UNIVERSAL_DEFAULT_EXPERTS",
     "StaticResidualAdapter",
     "FrozenAdaptiveMixture",
     "DelayedSafetyEnvelope",
@@ -46,6 +55,7 @@ __all__ = [
     "binary_logloss",
     "block_dm_pval",
     "exact_local_irls_step",
+    "exact_multiclass_irls_step",
     "sigmoid",
     # previous names
     "OnlineMNMK",
