@@ -212,38 +212,43 @@ U-RMA is **not** a universal replacement for full backpropagation when pixel/att
 1. **Regulated Finance, Credit Risk, Insurance, and Healthcare Diagnostics:**
    - *Why competitors fail:* Model Risk Management (SR 11-7 / EU AI Act) forbids silent online weight mutation (`Online LoRA`, `LGBM.refit`, `CapyMOA`), and periodic full retraining re-triggers weeks-long validation cycles while chasing short-term market noise (`+5%` to `+39%` worse RMSE in our finance suite).
    - *Why U-RMA wins:* Base model weights stay cryptographically identical; every adjustment is bounded, auditable (top-$k$ historical cases + effective neighborhood size $N_{\text{eff}}$), reversible in $O(1)$ (`disable()`), and provably stable under multi-day settlement delays.
-2. **Closed-Weight, Quantized, and Multi-Tenant LLM Serving (Routers, Verifiers, Reward Models, Safety Classifiers):**
-   - *Why competitors fail:* Serving `Online LoRA` per tenant/customer on a 7B–70B LLM multiplies activation/optimizer VRAM ($2.3\times$ already at 1.5B), breaks quantized `vLLM`/`TensorRT-LLM` inference pipelines, cannot run at all over API models exposing embeddings + logprobs, and suffers catastrophic forgetting (`-10.9` pp on FinBERT).
-   - *Why U-RMA wins:* A single frozen LLM backbone serves **thousands of isolated tenant memories in CPU RAM** with zero GPU training overhead, zero LR cliff, and instant per-tenant reset.
+2. **Small "System 1" Decision Models, Gateways & Guardrails (`22M–2B` Encoders and Prefill-Only Deciders):**
+   - *The 2026 production reality:* Real-world LLM routers, prompt-injection detectors, RAG faithfulness verifiers, and safety guardrails no longer run on 70B LLMs—they run on **15–40 ms frozen small models**: sub-400M encoders (`ModernBERT`, `DeBERTa-v3`, Meta `Llama Prompt Guard 2` `22M/86M`, `LettuceDetect` / `TinyLettuce` `17M–68M`), non-autoregressive System 1 deciders (`Laya` `322M–421M`, hosted `Jev`, `vLLM Semantic Router` `d3-lite` `0.85B` / `Vela`, Cloudflare `Clef-flash`), and sub-2B streaming guardrails (`Qwen3Guard-Stream 0.6B`, `Llama-Guard-3-1B`, `ShieldGemma 2B`).
+   - *Why competitors still fail despite small model size:* The bottleneck is **not** 70B GPU VRAM—it is serving architecture, localization, and safety. These models execute inside **frozen Rust/ONNX gateways** (`vLLM Semantic Router`, `LiteLLM`, `AgentGateway`), **edge workers**, or **hosted APIs** (`Jev` cannot be fine-tuned at all; `Laya` omits continuous learning). Static routers degrade sharply on unseen repositories/tenants (`CodeRouterBench` 2026), standalone prompt-injection classifiers drop steeply on novel indirect agentic attacks (`7%–37%` in LODO evaluations), and **non-autoregressive encoders cannot be few-shot prompted** without breaking their `15–35 ms` latency budget. Maintaining thousands of per-repo or per-tenant fine-tuned/LoRA checkpoints is operationally infeasible and risks catastrophic forgetting (`-10.9` pp on FinBERT).
+   - *Why U-RMA wins ("System 1.5 Episodic Memory"):* One shared frozen `Laya` / `ModernBERT` / `Prompt Guard 2` / `d3-lite` container serves **thousands of isolated `~5 MB` per-tenant or per-repo CPU memories** at `<0.5–2 ms` overhead, enabling sub-second hot-patching of zero-day jailbreaks, false positives, or silent upstream LLM regressions—with zero-harm guarantees on intact traffic and instant rollback.
 3. **Adversarial, Crowdsourced, and Legally Revocable Streams (Fraud, Content Moderation, GDPR/CCPA):**
    - *Why competitors fail:* Parametric models (`Online LoRA`, online linear heads, streaming trees) permanently entangle poisoned labels or revoked user data into weights; gradient-ascent unlearning catastrophically degrades accuracy (`2.0%` on Office-Home).
    - *Why U-RMA wins:* `evict(sample_ids)` deletes offending records in milliseconds with mathematically verified bit-exactness (`< 1e-10`).
 4. **High-Uptime Stationary-Majority Production Systems:**
    - *Why competitors fail:* Streaming ensembles (`River ARF/SRP`, `Sliding TabPFN-v2`) and uncalibrated `kNN-LM` pay a constant variance tax on calm days (`+1.9%` to `+13.9%` on `house_16H`, `+136%` on `elevators`).
    - *Why U-RMA wins:* The explicit frozen base vertex and Pseudo-Huber near-zero L2 regime guarantee **zero harm across every stationary control tested** (`house_16H`, `nomao`, `elevators`, `FinBERT P1`, `CLIP P1`).
-5. **Delayed-Feedback Decision Systems (Ad-Tech Conversions, Logistics, Macro Risk):**
-   - *Why competitors fail:* Online SGD (`Online LoRA`, `Head-Only`) applies stale gradients to already-shifted parameters, causing oscillation and miscalibrated log-loss.
-   - *Why U-RMA wins:* Nonparametric time-decayed memory updates are order-invariant to arrival lag, and MacKay lag tempering explicitly widens uncertainty during blind windows.
+5. **Delayed & Partial (Bandit) Feedback Decision Systems (Coding-Agent Harnesses, Ad-Tech, Macro Risk):**
+   - *Why competitors fail:* In coding-agent routing or early-stopping (e.g., *"did the agent already produce a passing patch?"*), CI verification arrives minutes late, and direct routing only reveals the outcome of the *chosen* model (bandit feedback). Online SGD (`Online LoRA`, `Head-Only`) destabilizes under stale or selective labels.
+   - *Why U-RMA wins:* Nonparametric time-decayed memory updates are order-invariant to arrival lag, and MacKay lag tempering explicitly widens uncertainty during blind windows (already lifting `OpenSWETraces` Solve@40%Cost from `57.8% → 67.3%` under localized slice regression and `57.8% → 66.3%` under bandit+lag feedback in preliminary Phase 1 tests; `docs/DECISION_MODEL_RMA_PROGRAM.md`).
 
 ---
 
-## 6. Where Should We Test Next? Highest-Leverage Opportunities
+## 6. Where Should We Test Next? Highest-Leverage Opportunities (2026-Accurate Roadmap)
 
-Our falsification audits sharpen the roadmap into **five concrete next bets**, ranked by scientific impact and practical leverage:
+Our falsification audits—grounded in the real 2026 production ecosystem of small System 1 decision models and frozen enterprise backbones—sharpen the roadmap into **five concrete next bets**, ranked by real-world utility and scientific uniqueness:
 
-1. **Scale Flagship LLM Track to 7B–70B Models & Generative Agentic Tasks (Highest Near-Term Impact):**
-   - *Test next:* `Qwen2.5-7B-Instruct` / `Llama-3.1-8B-Instruct` on **LLM routing** (RouterBench / MixInstruct), **process/outcome reward models (PRMs/ORMs)** under verifier drift, and **tool-selection / RAG reranking**—where LoRA training VRAM explodes (`>24–40 GB`) while U-RMA stays at **0 MB extra GPU VRAM** and `<20 ms` CPU update latency.
-   - *Hypothesis:* As backbone size scales from `1.5B → 7B → 70B`, frozen representations become *stronger* (higher $\text{PR}(\phi)$, lower feature-extractor bottleneck) while Online LoRA's VRAM/latency penalty grows linearly—widening U-RMA's Pareto dominance dramatically.
-2. **True Black-Box API Adaptation (Zero Weight Access):**
-   - *Test next:* Attach U-RMA to commercial embedding + logprob APIs (e.g., OpenAI/Gemini/Vertex endpoints) where backpropagation is **physically impossible**, testing multi-tenant customer-support classification, financial filings extraction, and medical triage drift.
-3. **Hybrid Fast-Loop / Slow-Loop Architecture (`U-RMA` + Periodic `LoRA` / Retraining):**
-   - *Insight from Track 1 (CLIP) & `insects_gradual`:* U-RMA excels at **fast, safe, reversible local repair**, while white-box `LoRA` / retraining excels at **slow representation repair** under severe input corruption or permanent boundary rotation.
-   - *Opportunity:* Build a unified two-timescale system where U-RMA absorbs immediate shifts, delays, and poison risks in real time, and triggers an offline validated LoRA/GBDT refresh only when U-RMA's `escape` expert weight stays persistently high—resetting the memory buffer upon promotion (`Wt-Retrain + RMA` already hit `9/9` wins on streaming tabular).
-4. **Sub-Millisecond High-QPS Retrieval & Automated Collapse-Aware Layer Selection:**
-   - *Engineering opportunity:* Replace brute-force $O(W \cdot d)$ matrix multiply with quantized HNSW / FAISS inner-product indices (targeting `< 0.05 ms/row` at $W = 50{,}000$) and add an automatic `auto_select_layer()` utility using the Decision-Axis Collapse Law ($\text{PR}(\phi)$, $R^2(m_0 \to \phi)$) plus causal source-mean centering for anisotropic cosine spaces.
-5. **Formal Theory & Ranking/Structured-Output Extensions:**
-   - *Theory:* Extend our mechanized Lean 4 `FrozenAdaptiveMixture` $\ln 2$ regret theorem (`theory/`) to batched, $D$-delayed `DelayedSafetyEnvelope` streams and prove finite-sample flip-recovery bounds for Pseudo-Huber local IRLS.
-   - *New tasks:* Extend `RepresentationAdapter` from classification/regression to **cross-sectional learning-to-rank** (quant portfolio sorting, search/ads NDCG) and **multi-label / token-level steering** (next-token logit residual adapters for structured JSON/tool-call reliability).
+1. **"System 1.5" Episodic Memory for Small Decision Models & Guardrails (Highest Near-Term Impact):**
+   - *Test next:* Benchmark U-RMA on frozen **`convaiinnovations/laya`** (`322M–421M`), **`vLLM-SR d3-lite` (`0.85B`)**, **`ModernBERT`** / **`Llama Prompt Guard 2` (`86M`)**, and **`Qwen3Guard-Stream` (`0.6B`)** across:
+     1. **Coding-agent early-stopping** (`musacim/termination-lag-trajectories`, `2,400` runs across 3 LLMs & 2 harnesses with delayed CI test verification—measuring turns/tokens saved vs. solved tasks sacrificed);
+     2. **Indirect prompt-injection & novel jailbreak shift** (LODO evaluation testing sub-second hot-patching + adversarial feedback `evict()`).
+   - *Key algorithmic upgrade:* Preliminary Phase 1 tests on `768–1024D` encoder spaces (`RouterBench` organic shift) showed that 2-parameter Platt recalibration is too coarse for broad linear semantic drift. Adding a **frozen-anchored Ridge-Logistic Linear Residual Expert** ($m_0(x) + w_t^\top \phi(x) + b_t$) into U-RMA's SafeBayes bank—alongside **bandit-safe UCB / propensity residual weighting** for partial-feedback routing—captures both broad linear domain shifts and sharp local cluster exceptions while preserving zero-harm abstention.
+2. **Decoupled Black-Box Hosted Decision APIs (e.g., `Jev` + Tiny Local CPU Embedder):**
+   - *Test next:* Evaluate **decoupled $(\phi, m_0)$**, where $\phi(x)$ comes from a cheap local `22M–33M` CPU embedder (e.g., `bge-small` / `ModernBERT-embed`) and $m_0(x)$ comes from a completely closed hosted System 1 or LLM API (`Jev`, commercial guardrails, or closed logprob endpoints) where hidden states and gradients are physically inaccessible.
+   - *Real-world utility:* Proving decoupled $(\phi, m_0)$ works turns U-RMA into a drop-in adaptation sidecar for *any* SaaS AI endpoint without vendor lock-in or hidden-state access.
+3. **Hybrid Fast-Loop / Slow-Loop Continual Architecture (`U-RMA` + Triggered Offline `LoRA` / Retraining):**
+   - *Insight from Track 1 (CLIP) & `insects_gradual`:* U-RMA dominates **fast, safe, reversible local repair**, while white-box `LoRA` / retraining dominates **slow representation repair** when input features themselves break (e.g., camera optics corruption or permanent boundary rotation).
+   - *Opportunity:* Deploy U-RMA as the real-time shock absorber inside an inference gateway (`vLLM Semantic Router` / ONNX) and use persistent weight on U-RMA's `escape` expert as a principled trigger for offline, audited LoRA/GBDT retraining—resetting the memory upon validated promotion (`Wt-Retrain + RMA` already achieved `9/9` wins on streaming tabular).
+4. **Sub-Millisecond Gateway Serving (`HNSW`/`FAISS`) & Automated Layer Selection (`auto_select_layer()`):**
+   - *Engineering opportunity:* Wrap our **Decision-Axis Collapse Law** ($\text{PR}(\phi)$, $R^2(m_0 \to \phi)$) into an automatic `auto_select_layer(model, X_calib)` diagnostic (plus causal source-mean centering for anisotropic cosine spaces) so engineers never accidentally tap a collapsed pooler layer, and add optional `HNSW`/`FAISS` indexing so U-RMA adds `< 0.5 ms` CPU latency next to `15–35 ms` small decision models and `< 0.05 ms` for high-QPS tabular/ad-tech serving.
+5. **Formal Theory & Cross-Sectional Ranking / Structured-Action Extensions:**
+   - *Theory:* Extend our mechanized Lean 4 `FrozenAdaptiveMixture` / `BinaryLossBudget` ($\le \ln 2$ regret) proofs (`theory/`) to batched, $D$-delayed `DelayedSafetyEnvelope` streams and asymmetric decision-utility regret bounds for `Choice`/`Noul` routing.
+   - *New tasks:* Extend `RepresentationAdapter` from classification/regression to **cross-sectional learning-to-rank** (quant portfolio sorting, RAG document rerankers like `bge-reranker` / `ModernBERT-reranker`) and **agentic tool-selection logits** (reversible procedural memory for tool-calling harnesses without prompt bloat).
+
 
 ---
 
