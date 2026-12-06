@@ -1,0 +1,29 @@
+# review/scripts/evict_universal_check.py ABCD, run against src/ at ae08271 (PR #23 merge), 6 Dec 2026
+[A] task=multiclass C=4 D=32 W=5000 batches=30 poison_at=20 3scale=False | stored A/ref=1856/1856 removed=64
+    max|p - ref| before evict : 2.096e-01
+    max|p - ref| after evict  : 0.000e+00
+    max|expert_preds diff|    : 0.000e+00
+    max|mixer weight diff|    : 0.000e+00
+    drift_var_ema A / ref     : 0.00283927 / 0.00283927
+    evict time 564 ms | median predict+update per batch 27 ms | ratio 20.7x
+[B] task=multiclass C=4 D=32 W=5000 batches=30 poison_at=20 3scale=True | stored A/ref=1856/1856 removed=64
+    max|p - ref| before evict : 2.515e-01
+    max|p - ref| after evict  : 0.000e+00
+    max|expert_preds diff|    : 0.000e+00
+    max|mixer weight diff|    : 0.000e+00
+    drift_var_ema A / ref     : 0.00283927 / 0.00283927
+    evict time 513 ms | median predict+update per batch 24 ms | ratio 21.0x
+[C] task=binary C=2 D=32 W=5000 batches=30 poison_at=20 3scale=False | stored A/ref=1856/1856 removed=64
+    max|p - ref| before evict : 1.646e-01
+    max|p - ref| after evict  : 0.000e+00
+    max|expert_preds diff|    : 0.000e+00
+    max|mixer weight diff|    : 0.000e+00
+    drift_var_ema A / ref     : 0.0075288 / 0.0075288
+    evict time 45 ms | median predict+update per batch 3 ms | ratio 15.1x
+[D] task=multiclass C=4 D=32 W=1000 batches=40 poison_at=30 3scale=False | stored A/ref=936/1000 removed=64
+    max|p - ref| before evict : 2.988e-01
+    max|p - ref| after evict  : 3.240e-02
+    max|expert_preds diff|    : 1.264e-01
+    max|mixer weight diff|    : 3.495e-02
+    drift_var_ema A / ref     : 0.000814629 / 0.00200242
+    evict time 313 ms | median predict+update per batch 31 ms | ratio 10.0x

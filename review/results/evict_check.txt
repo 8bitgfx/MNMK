@@ -1,0 +1,9 @@
+rows evicted: 250 | stored A/B: 2000 2000
+max |p_A - p_B| after evict:        0.403449
+mean |p_A - p_B| after evict:       0.122897
+max |expert weight diff|:           0.665560
+drift_var_ema A / B:                0.00385913 / 0.00196434
+max |per-expert pred diff| (memory): 2.47023e-11
+weights A: {'escape_iso_fast': 0.2725, 'escape_iso_med': 0.7068}
+weights B: {'frozen_base': 0.08, 'global_fast': 0.0671, 'global_med': 0.086, 'local_raw_tree_fast': 0.0885, 'local_raw_hyb_med': 0.1038, 'local_fast_tree': 0.0793, 'local_fast_hyb': 0.0925, 'local_med_tree': 0.107, 'local_med_hyb': 0.1127, 'local_slow_hyb': 0.1084, 'escape_iso_fast': 0.0334, 'escape_iso_med': 0.0412}
+disable() max diff vs frozen model: 0

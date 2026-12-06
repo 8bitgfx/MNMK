@@ -1,0 +1,7 @@
+[E] task=multiclass C=65 D=512 W=5000 batches=76 poison_at=1 3scale=False | stored A/ref=4800/4800 removed=64
+    max|p - ref| before evict : 4.168e-02
+    max|p - ref| after evict  : 0.000e+00
+    max|expert_preds diff|    : 0.000e+00
+    max|mixer weight diff|    : 0.000e+00
+    drift_var_ema A / ref     : 0.00150935 / 0.00150935
+    evict time 12098 ms | median predict+update per batch 160 ms | ratio 75.6x

@@ -1,0 +1,82 @@
+[
+  {
+    "dataset": "electricity",
+    "lgbm_frozen": 0.8602,
+    "lgbm_recal_frozen": 0.5021,
+    "rma_frozen": 0.4624,
+    "lgbm_all": 0.593,
+    "lgbm_recal_all": 0.5142,
+    "rma_all": 0.4678,
+    "seconds": 27.1
+  },
+  {
+    "dataset": "covertype",
+    "lgbm_frozen": 0.5293,
+    "lgbm_recal_frozen": 0.4254,
+    "rma_frozen": 0.2215,
+    "lgbm_all": 0.4506,
+    "lgbm_recal_all": 0.3974,
+    "rma_all": 0.222,
+    "seconds": 30.1
+  },
+  {
+    "dataset": "bank_marketing",
+    "lgbm_frozen": 0.5474,
+    "lgbm_recal_frozen": 0.2792,
+    "rma_frozen": 0.2566,
+    "lgbm_all": 0.3963,
+    "lgbm_recal_all": 0.2825,
+    "rma_all": 0.2588,
+    "seconds": 23.2
+  },
+  {
+    "dataset": "airlines",
+    "lgbm_frozen": 0.6267,
+    "lgbm_recal_frozen": 0.5761,
+    "rma_frozen": 0.5692,
+    "lgbm_all": 0.5762,
+    "lgbm_recal_all": 0.5629,
+    "rma_all": 0.5595,
+    "seconds": 22.8
+  },
+  {
+    "dataset": "house_16H_stationary",
+    "lgbm_frozen": 0.2544,
+    "lgbm_recal_frozen": 0.2545,
+    "rma_frozen": 0.2527,
+    "lgbm_all": 0.2465,
+    "lgbm_recal_all": 0.2469,
+    "rma_all": 0.2464,
+    "seconds": 12.0
+  },
+  {
+    "dataset": "nomao_stationary",
+    "lgbm_frozen": 0.0914,
+    "lgbm_recal_frozen": 0.089,
+    "rma_frozen": 0.0881,
+    "lgbm_all": 0.077,
+    "lgbm_recal_all": 0.077,
+    "rma_all": 0.0768,
+    "seconds": 40.0
+  },
+  {
+    "dataset": "insects_abrupt",
+    "lgbm_frozen": 0.6368,
+    "lgbm_recal_frozen": 0.4881,
+    "rma_frozen": 0.3848,
+    "lgbm_all": 0.6138,
+    "lgbm_recal_all": 0.5111,
+    "rma_all": 0.3835,
+    "seconds": 31.1
+  },
+  {
+    "dataset": "insects_gradual",
+    "lgbm_frozen": 0.9305,
+    "lgbm_recal_frozen": 0.5696,
+    "rma_frozen": 0.3932,
+    "lgbm_all": 0.6907,
+    "lgbm_recal_all": 0.5601,
+    "rma_all": 0.3996,
+    "seconds": 11.2
+  }
+]

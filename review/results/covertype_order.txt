@@ -1,0 +1,8 @@
+0 8000 share class 2 = 0.149 class counts [ 823 1191 1160 1620 1348 1245  613]
+8000 11340 share class 2 = 0.128 class counts [ 797  429  460    0  272  375 1007]
+11340 15120 share class 2 = 0.143 class counts [540 540 540 540 540 540 540]
+15120 20000 share class 2 = 0.791 class counts [ 782 3862    0    0  236    0    0]
+20000 30000 share class 2 = 0.817 class counts [1830 8170    0    0    0    0    0]
+30000 40000 share class 2 = 0.745 class counts [2534 7446    0    0   20    0    0]
+8000 15120 same label as previous row = 0.822 | same label as 125 rows earlier = 0.790 | majority share = 0.864
+15120 40000 same label as previous row = 0.972 | same label as 125 rows earlier = 0.634 | majority share = 0.783

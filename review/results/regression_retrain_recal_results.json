@@ -1,0 +1,107 @@
+{
+ "bike_sharing_demand": {
+  "frozen": {
+   "bare": 115.7239,
+   "recal_fast": 64.169,
+   "recal_med": 68.6856,
+   "adapter": 58.3056
+  },
+  "retrained": {
+   "bare": 83.9864,
+   "recal_fast": 58.7907,
+   "recal_med": 62.2488,
+   "adapter": 54.4036
+  },
+  "seconds": 8.0
+ },
+ "uk_air_quality_pm10": {
+  "frozen": {
+   "bare": 7.5324,
+   "recal_fast": 7.3201,
+   "recal_med": 7.4582,
+   "adapter": 6.1652
+  },
+  "retrained": {
+   "bare": 7.4139,
+   "recal_fast": 7.2891,
+   "recal_med": 7.3894,
+   "adapter": 6.3883
+  },
+  "seconds": 12.8
+ },
+ "king_county_house_sales": {
+  "frozen": {
+   "bare": 135.7206,
+   "recal_fast": 135.7959,
+   "recal_med": 133.4852,
+   "adapter": 130.9625
+  },
+  "retrained": {
+   "bare": 128.189,
+   "recal_fast": 129.1902,
+   "recal_med": 126.8704,
+   "adapter": 125.1121
+  },
+  "seconds": 10.6
+ },
+ "online_news_popularity": {
+  "frozen": {
+   "bare": 0.9211,
+   "recal_fast": 0.8942,
+   "recal_med": 0.8943,
+   "adapter": 0.8846
+  },
+  "retrained": {
+   "bare": 0.8956,
+   "recal_fast": 0.8828,
+   "recal_med": 0.8828,
+   "adapter": 0.8778
+  },
+  "seconds": 11.3
+ },
+ "elevators_stationary": {
+  "frozen": {
+   "bare": 2.5633,
+   "recal_fast": 2.5553,
+   "recal_med": 2.5493,
+   "adapter": 2.4542
+  },
+  "retrained": {
+   "bare": 2.2902,
+   "recal_fast": 2.2913,
+   "recal_med": 2.2863,
+   "adapter": 2.2525
+  },
+  "seconds": 11.7
+ },
+ "toulouse_bikes_live": {
+  "frozen": {
+   "bare": 6.2435,
+   "recal_fast": 5.9267,
+   "recal_med": 6.0437,
+   "adapter": 5.3781
+  },
+  "retrained": {
+   "bare": 6.9048,
+   "recal_fast": 6.4791,
+   "recal_med": 6.6101,
+   "adapter": 5.4634
+  },
+  "seconds": 6.3
+ },
+ "nyc_yellow_taxis": {
+  "frozen": {
+   "bare": 5.4071,
+   "recal_fast": 4.6266,
+   "recal_med": 5.0006,
+   "adapter": 4.4008
+  },
+  "retrained": {
+   "bare": 5.1024,
+   "recal_fast": 4.4517,
+   "recal_med": 4.669,
+   "adapter": 4.2863
+  },
+  "seconds": 10.5
+ }
+}
