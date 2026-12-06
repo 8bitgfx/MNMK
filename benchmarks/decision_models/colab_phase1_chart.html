@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif); color: var(--foreground); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; width: 100%; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius, 8px); padding: 14px 16px;
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 3px; }
+  .card h3 { font-size: 13px; font-weight: 600; color: var(--foreground); }
+  .badge {
+    font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+    background: var(--secondary); color: var(--success, #2ea043); border: 1px solid var(--border);
+  }
+  .meta { font-size: 11px; color: var(--muted-foreground); margin-bottom: 10px; line-height: 1.35; }
+  .bar-row { display: grid; grid-template-columns: 88px 1fr 52px; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 11.5px; }
+  .bar-label { text-align: right; color: var(--muted-foreground); font-weight: 500; }
+  .bar-track { background: var(--secondary); height: 15px; border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; }
+  .bar-val { font-family: var(--font-mono, monospace); font-size: 11px; color: var(--foreground); text-align: right; }
+  .best .bar-label, .best .bar-val { color: var(--foreground); font-weight: 700; }
+  .footnote { font-size: 11px; color: var(--muted-foreground); margin-top: 10px; }
+</style>
+</head>
+<body>
+  <div class="grid" id="charts"></div>
+  <div class="footnote">Metric: Binary LogLoss ↓ (shorter bar = better). All 6 panels strictly prequential on Colab T4 GPU ($0 LLM/harness re-runs).</div>
+<script>
+const COLORS = {
+  Frozen: 'var(--muted-foreground, #8b949e)',
+  GlobalRecal: 'var(--warning, #d29922)',
+  LinearProbe: 'var(--chart-4, #a371f7)',
+  PlainKNN: 'var(--destructive, #f85149)',
+  RMA: 'var(--success, #3fb950)',
+  RMA_Budget: 'var(--primary, #58a6ff)'
+};
+
+const PANELS = [
+  {
+    title: 'RouterBench Organic Domain Shift',
+    badge: 'RMA −9.2% LL',
+    meta: 'N=8,000 · 3 train domains → 67 unseen domains (0 synthetic drift)',
+    min: 0.54, max: 0.645,
+    rows: [
+      ['Frozen', 0.6312], ['GlobalRecal', 0.6043], ['PlainKNN', 0.5887],
+      ['LinearProbe', 0.5782], ['RMA_Budget', 0.5763], ['RMA', 0.5728, true]
+    ]
+  },
+  {
+    title: 'RouterBench Shift (Bandit + Delay)',
+    badge: 'Best LL & Pareto',
+    meta: 'N=8,000 · 2-batch delay · Only observes cheap-routed + 5% audit',
+    min: 0.58, max: 0.64,
+    rows: [
+      ['Frozen', 0.6312], ['PlainKNN', 0.6298], ['RMA_Budget', 0.6291],
+      ['GlobalRecal', 0.6176], ['LinearProbe', 0.6168], ['RMA', 0.6033, true]
+    ]
+  },
+  {
+    title: 'OpenSWETraces Slice Regression',
+    badge: 'Solve@40%C +9.6pts',
+    meta: 'N=5,333 SWE tasks · 1 of 4 clusters degrades after t=1000 · 1-batch lag',
+    min: 0.62, max: 0.785,
+    rows: [
+      ['Frozen', 0.7747], ['GlobalRecal', 0.7205], ['PlainKNN', 0.6723],
+      ['LinearProbe', 0.6682], ['RMA_Budget', 0.6621], ['RMA', 0.6593, true]
+    ]
+  },
+  {
+    title: 'OpenSWETraces Regression (Bandit)',
+    badge: 'Solve@40%C +8.6pts',
+    meta: 'N=5,333 SWE tasks · Selective bandit feedback + 1-batch delay',
+    min: 0.65, max: 0.785,
+    rows: [
+      ['Frozen', 0.7747], ['LinearProbe', 0.7255], ['GlobalRecal', 0.7238],
+      ['PlainKNN', 0.6970], ['RMA_Budget', 0.6843], ['RMA', 0.6824, true]
+    ]
+  },
+  {
+    title: 'RouterBench Zero-Drift Control',
+    badge: 'Zero Harm',
+    meta: 'N=7,000 shuffled stationary stream (PlainKNN degrades +7.0%)',
+    min: 0.57, max: 0.63,
+    rows: [
+      ['PlainKNN', 0.6207], ['LinearProbe', 0.5826], ['GlobalRecal', 0.5809],
+      ['Frozen', 0.5799], ['RMA', 0.5792], ['RMA_Budget', 0.5785, true]
+    ]
+  },
+  {
+    title: 'REAL Frozen Laya → SWE Cross-Repo',
+    badge: '421M System 1',
+    meta: 'N=170 paired tasks (42 repos → multilingual) · Laya phi(x)+m0(x) in 6.4s',
+    min: 0.67, max: 0.745,
+    rows: [
+      ['LinearProbe', 0.7374], ['Frozen', 0.7304], ['GlobalRecal', 0.7195],
+      ['RMA_Budget', 0.7011], ['PlainKNN', 0.6998], ['RMA', 0.6949, true]
+    ]
+  }
+];
+
+const container = document.getElementById('charts');
+for (const p of PANELS) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `<div class="card-head"><h3>${p.title}</h3><span class="badge">${p.badge}</span></div><div class="meta">${p.meta}</div>`;
+  for (const [name, val, isBest] of p.rows) {
+    const pct = Math.max(8, Math.min(100, ((val - p.min) / (p.max - p.min)) * 100));
+    const row = document.createElement('div');
+    row.className = 'bar-row' + (isBest ? ' best' : '');
+    row.innerHTML = `
+      <div class="bar-label">${name}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${COLORS[name]}"></div></div>
+      <div class="bar-val">${val.toFixed(4)}</div>
+    `;
+    card.appendChild(row);
+  }
+  container.appendChild(card);
+}
+</script>
+</body>
+</html>

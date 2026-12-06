@@ -1,0 +1,85 @@
+{
+  "metadata": {
+    "hardware": "Google Colab Tesla T4 GPU (zero local GPU, zero LLM/harness re-runs)",
+    "colab_url": "https://colab.research.google.com/drive/1rXKwdK1vW57QV4gnt-ASfvMW1WiH28im",
+    "system1_encoder": "convaiinnovations/laya (421M ModernBERT-large RLCD)",
+    "protocol": "Strictly causal prequential evaluation"
+  },
+  "results": {
+    "routerbench_organic_domain_shift": {
+      "n": 8000,
+      "Frozen": {"logloss": 0.63119, "brier": 0.22049, "ece": 0.08569, "pareto_auc": 0.77100, "solve_at_40pct_cheap": 0.7883},
+      "GlobalRecal": {"logloss": 0.60425, "brier": 0.20773, "ece": 0.02025, "pareto_auc": 0.77269, "solve_at_40pct_cheap": 0.7907},
+      "LinearProbe": {"logloss": 0.57821, "brier": 0.19616, "ece": 0.01710, "pareto_auc": 0.77754, "solve_at_40pct_cheap": 0.7954},
+      "PlainKNN": {"logloss": 0.58869, "brier": 0.20151, "ece": 0.04901, "pareto_auc": 0.77472, "solve_at_40pct_cheap": 0.7936},
+      "RMA": {"logloss": 0.57284, "brier": 0.19421, "ece": 0.02139, "pareto_auc": 0.77633, "solve_at_40pct_cheap": 0.7944},
+      "RMA_Budget": {"logloss": 0.57630, "brier": 0.19565, "ece": 0.02743, "pareto_auc": 0.77601, "solve_at_40pct_cheap": 0.7923, "final_credit_nats": 439.747}
+    },
+    "routerbench_organic_bandit_delayed": {
+      "n": 8000,
+      "delay_batches": 2,
+      "Frozen": {"logloss": 0.63119, "brier": 0.22049, "ece": 0.08569, "pareto_auc": 0.77100, "solve_at_40pct_cheap": 0.7883},
+      "GlobalRecal": {"logloss": 0.61758, "brier": 0.21354, "ece": 0.03800, "pareto_auc": 0.77100, "solve_at_40pct_cheap": 0.7900},
+      "LinearProbe": {"logloss": 0.61684, "brier": 0.21362, "ece": 0.06099, "pareto_auc": 0.77194, "solve_at_40pct_cheap": 0.7931},
+      "PlainKNN": {"logloss": 0.62978, "brier": 0.21908, "ece": 0.08623, "pareto_auc": 0.77150, "solve_at_40pct_cheap": 0.7886},
+      "RMA": {"logloss": 0.60329, "brier": 0.20741, "ece": 0.03187, "pareto_auc": 0.77467, "solve_at_40pct_cheap": 0.7930},
+      "RMA_Budget": {"logloss": 0.62914, "brier": 0.21955, "ece": 0.08503, "pareto_auc": 0.77168, "solve_at_40pct_cheap": 0.7887, "final_credit_nats": 2.186}
+    },
+    "routerbench_zero_drift_control": {
+      "n": 7000,
+      "Frozen": {"logloss": 0.57989, "brier": 0.19692, "ece": 0.01296, "pareto_auc": 0.79540, "solve_at_40pct_cheap": 0.8256},
+      "GlobalRecal": {"logloss": 0.58085, "brier": 0.19743, "ece": 0.01594, "pareto_auc": 0.79478, "solve_at_40pct_cheap": 0.8246},
+      "LinearProbe": {"logloss": 0.58262, "brier": 0.19826, "ece": 0.00885, "pareto_auc": 0.79422, "solve_at_40pct_cheap": 0.8224},
+      "PlainKNN": {"logloss": 0.62074, "brier": 0.21426, "ece": 0.06654, "pareto_auc": 0.78076, "solve_at_40pct_cheap": 0.8001},
+      "RMA": {"logloss": 0.57915, "brier": 0.19682, "ece": 0.01055, "pareto_auc": 0.79270, "solve_at_40pct_cheap": 0.8171},
+      "RMA_Budget": {"logloss": 0.57845, "brier": 0.19647, "ece": 0.00712, "pareto_auc": 0.79371, "solve_at_40pct_cheap": 0.8211, "final_credit_nats": 10.812}
+    },
+    "openswe_natural": {
+      "n": 5333,
+      "Frozen": {"logloss": 0.60466, "brier": 0.20776, "ece": 0.01495, "pareto_auc": 0.69052, "solve_at_40pct_cheap": 0.6897},
+      "GlobalRecal": {"logloss": 0.60612, "brier": 0.20833, "ece": 0.01805, "pareto_auc": 0.69011, "solve_at_40pct_cheap": 0.6884},
+      "LinearProbe": {"logloss": 0.60470, "brier": 0.20780, "ece": 0.02045, "pareto_auc": 0.68994, "solve_at_40pct_cheap": 0.6885},
+      "PlainKNN": {"logloss": 0.63339, "brier": 0.22026, "ece": 0.07372, "pareto_auc": 0.69094, "solve_at_40pct_cheap": 0.6915},
+      "RMA": {"logloss": 0.60320, "brier": 0.20712, "ece": 0.01624, "pareto_auc": 0.69021, "solve_at_40pct_cheap": 0.6899},
+      "RMA_Budget": {"logloss": 0.60372, "brier": 0.20734, "ece": 0.01457, "pareto_auc": 0.69025, "solve_at_40pct_cheap": 0.6906, "final_credit_nats": 5.672}
+    },
+    "openswe_slice_regression": {
+      "n": 5333,
+      "delay_batches": 1,
+      "Frozen": {"logloss": 0.77469, "brier": 0.28338, "ece": 0.15001, "pareto_auc": 0.57727, "solve_at_40pct_cheap": 0.5775},
+      "GlobalRecal": {"logloss": 0.72054, "brier": 0.26202, "ece": 0.11032, "pareto_auc": 0.61208, "solve_at_40pct_cheap": 0.6239},
+      "LinearProbe": {"logloss": 0.66822, "brier": 0.23762, "ece": 0.03335, "pareto_auc": 0.64752, "solve_at_40pct_cheap": 0.6683},
+      "PlainKNN": {"logloss": 0.67232, "brier": 0.23878, "ece": 0.05844, "pareto_auc": 0.65533, "solve_at_40pct_cheap": 0.6756},
+      "RMA": {"logloss": 0.65932, "brier": 0.23327, "ece": 0.03999, "pareto_auc": 0.65575, "solve_at_40pct_cheap": 0.6730},
+      "RMA_Budget": {"logloss": 0.66213, "brier": 0.23441, "ece": 0.04214, "pareto_auc": 0.65387, "solve_at_40pct_cheap": 0.6715, "final_credit_nats": 597.444}
+    },
+    "openswe_slice_regression_bandit": {
+      "n": 5333,
+      "delay_batches": 1,
+      "Frozen": {"logloss": 0.77469, "brier": 0.28338, "ece": 0.15001, "pareto_auc": 0.57727, "solve_at_40pct_cheap": 0.5775},
+      "GlobalRecal": {"logloss": 0.72383, "brier": 0.26344, "ece": 0.11797, "pareto_auc": 0.61354, "solve_at_40pct_cheap": 0.6291},
+      "LinearProbe": {"logloss": 0.72551, "brier": 0.26478, "ece": 0.10295, "pareto_auc": 0.60477, "solve_at_40pct_cheap": 0.6195},
+      "PlainKNN": {"logloss": 0.69695, "brier": 0.24980, "ece": 0.08068, "pareto_auc": 0.64352, "solve_at_40pct_cheap": 0.6623},
+      "RMA": {"logloss": 0.68242, "brier": 0.24446, "ece": 0.07803, "pareto_auc": 0.64344, "solve_at_40pct_cheap": 0.6632},
+      "RMA_Budget": {"logloss": 0.68430, "brier": 0.24518, "ece": 0.08815, "pareto_auc": 0.64233, "solve_at_40pct_cheap": 0.6608, "final_credit_nats": 102.882}
+    },
+    "laya_swebench_cross_repo": {
+      "n": 170,
+      "Frozen": {"logloss": 0.73037, "brier": 0.26136, "ece": 0.14408, "pareto_auc": 0.68431, "solve_at_40pct_cheap": 0.7118, "utility": 0.58516},
+      "GlobalRecal": {"logloss": 0.71951, "brier": 0.25891, "ece": 0.12483, "pareto_auc": 0.68693, "solve_at_40pct_cheap": 0.7059, "utility": 0.57398},
+      "LinearProbe": {"logloss": 0.73743, "brier": 0.26507, "ece": 0.12883, "pareto_auc": 0.69216, "solve_at_40pct_cheap": 0.7059, "utility": 0.58936},
+      "PlainKNN": {"logloss": 0.69982, "brier": 0.25160, "ece": 0.07700, "pareto_auc": 0.67320, "solve_at_40pct_cheap": 0.6882, "utility": 0.60831},
+      "RMA": {"logloss": 0.69495, "brier": 0.24934, "ece": 0.10220, "pareto_auc": 0.68301, "solve_at_40pct_cheap": 0.6941, "utility": 0.60932},
+      "RMA_Budget": {"logloss": 0.70112, "brier": 0.25202, "ece": 0.10936, "pareto_auc": 0.68039, "solve_at_40pct_cheap": 0.6941, "utility": 0.60325, "final_credit_nats": 5.665}
+    },
+    "laya_swebench_shuffled": {
+      "n": 170,
+      "Frozen": {"logloss": 0.73037, "brier": 0.26136, "ece": 0.14408, "pareto_auc": 0.68431, "solve_at_40pct_cheap": 0.7118, "utility": 0.58516},
+      "GlobalRecal": {"logloss": 0.70188, "brier": 0.25201, "ece": 0.05058, "pareto_auc": 0.70588, "solve_at_40pct_cheap": 0.7294, "utility": 0.60402},
+      "LinearProbe": {"logloss": 0.73733, "brier": 0.26668, "ece": 0.13228, "pareto_auc": 0.69020, "solve_at_40pct_cheap": 0.7118, "utility": 0.58516},
+      "PlainKNN": {"logloss": 0.71388, "brier": 0.25831, "ece": 0.12442, "pareto_auc": 0.69477, "solve_at_40pct_cheap": 0.7176, "utility": 0.62440},
+      "RMA": {"logloss": 0.70690, "brier": 0.25530, "ece": 0.13497, "pareto_auc": 0.68627, "solve_at_40pct_cheap": 0.7000, "utility": 0.61176},
+      "RMA_Budget": {"logloss": 0.70715, "brier": 0.25437, "ece": 0.11930, "pareto_auc": 0.68170, "solve_at_40pct_cheap": 0.6882, "utility": 0.60524, "final_credit_nats": 4.640}
+    }
+  }
+}
