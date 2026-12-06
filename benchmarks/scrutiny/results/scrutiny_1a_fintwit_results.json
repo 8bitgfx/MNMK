@@ -1,0 +1,199 @@
+{
+  "dataset": "FinBERT -> FinTwit (n=4000) + Auditor formal news (n=969)",
+  "frozen_base": {
+    "ft_acc": 0.7185,
+    "ft_nll": 0.7111,
+    "au_acc": 0.8927,
+    "au_nll": 0.2867
+  },
+  "online_lora_ref": {
+    "ft_acc": 0.7975,
+    "ft_nll": 0.5388,
+    "au_acc": 0.7833,
+    "au_nll": 0.5302
+  },
+  "bleed": {
+    "internal_finbert_cls": {
+      "top64_cos_self": 0.7636,
+      "top64_cos_cross": 0.7644,
+      "cos_gap": -0.0008,
+      "bleed_ratio": 0.719,
+      "PR": 8.0,
+      "R2": 0.4745
+    },
+    "decoupled_BGE_33M": {
+      "top64_cos_self": 0.678,
+      "top64_cos_cross": 0.5649,
+      "cos_gap": 0.1131,
+      "bleed_ratio": 0.1293,
+      "PR": 83.45,
+      "R2": 0.0331
+    },
+    "decoupled_MiniLM_22M": {
+      "top64_cos_self": 0.3936,
+      "top64_cos_cross": 0.3126,
+      "cos_gap": 0.081,
+      "bleed_ratio": 0.066,
+      "PR": 106.34,
+      "R2": 0.0235
+    },
+    "hybrid_int_plus_BGE": {
+      "top64_cos_self": 0.6949,
+      "top64_cos_cross": 0.6363,
+      "cos_gap": 0.0586,
+      "bleed_ratio": 0.285,
+      "PR": 19.92,
+      "R2": 0.2914
+    }
+  },
+  "pareto": {
+    "internal_finbert_cls": [
+      {
+        "lam_scale": 0.25,
+        "ft_acc": 0.8025,
+        "ft_nll": 0.5086,
+        "au_acc": 0.8679,
+        "au_nll": 0.3423
+      },
+      {
+        "lam_scale": 0.5,
+        "ft_acc": 0.8033,
+        "ft_nll": 0.5127,
+        "au_acc": 0.8731,
+        "au_nll": 0.3357
+      },
+      {
+        "lam_scale": 1.0,
+        "ft_acc": 0.7977,
+        "ft_nll": 0.5231,
+        "au_acc": 0.872,
+        "au_nll": 0.3309
+      },
+      {
+        "lam_scale": 2.5,
+        "ft_acc": 0.7817,
+        "ft_nll": 0.5451,
+        "au_acc": 0.902,
+        "au_nll": 0.3099
+      },
+      {
+        "lam_scale": 6.0,
+        "ft_acc": 0.772,
+        "ft_nll": 0.5666,
+        "au_acc": 0.9071,
+        "au_nll": 0.2978
+      }
+    ],
+    "decoupled_BGE_33M": [
+      {
+        "lam_scale": 0.25,
+        "ft_acc": 0.7865,
+        "ft_nll": 0.5255,
+        "au_acc": 0.8854,
+        "au_nll": 0.3242
+      },
+      {
+        "lam_scale": 0.5,
+        "ft_acc": 0.785,
+        "ft_nll": 0.5274,
+        "au_acc": 0.8958,
+        "au_nll": 0.3063
+      },
+      {
+        "lam_scale": 1.0,
+        "ft_acc": 0.7825,
+        "ft_nll": 0.5341,
+        "au_acc": 0.8978,
+        "au_nll": 0.2997
+      },
+      {
+        "lam_scale": 2.5,
+        "ft_acc": 0.7715,
+        "ft_nll": 0.5492,
+        "au_acc": 0.9051,
+        "au_nll": 0.2956
+      },
+      {
+        "lam_scale": 6.0,
+        "ft_acc": 0.7635,
+        "ft_nll": 0.5664,
+        "au_acc": 0.9061,
+        "au_nll": 0.2958
+      }
+    ],
+    "decoupled_MiniLM_22M": [
+      {
+        "lam_scale": 0.25,
+        "ft_acc": 0.7897,
+        "ft_nll": 0.5174,
+        "au_acc": 0.8937,
+        "au_nll": 0.3128
+      },
+      {
+        "lam_scale": 0.5,
+        "ft_acc": 0.7865,
+        "ft_nll": 0.5245,
+        "au_acc": 0.8989,
+        "au_nll": 0.3046
+      },
+      {
+        "lam_scale": 1.0,
+        "ft_acc": 0.7792,
+        "ft_nll": 0.5372,
+        "au_acc": 0.9061,
+        "au_nll": 0.2995
+      },
+      {
+        "lam_scale": 2.5,
+        "ft_acc": 0.7698,
+        "ft_nll": 0.5577,
+        "au_acc": 0.904,
+        "au_nll": 0.2964
+      },
+      {
+        "lam_scale": 6.0,
+        "ft_acc": 0.763,
+        "ft_nll": 0.5749,
+        "au_acc": 0.9102,
+        "au_nll": 0.2971
+      }
+    ],
+    "hybrid_int_plus_BGE": [
+      {
+        "lam_scale": 0.25,
+        "ft_acc": 0.8033,
+        "ft_nll": 0.4998,
+        "au_acc": 0.872,
+        "au_nll": 0.3453
+      },
+      {
+        "lam_scale": 0.5,
+        "ft_acc": 0.8015,
+        "ft_nll": 0.5042,
+        "au_acc": 0.8669,
+        "au_nll": 0.3481
+      },
+      {
+        "lam_scale": 1.0,
+        "ft_acc": 0.799,
+        "ft_nll": 0.5141,
+        "au_acc": 0.8648,
+        "au_nll": 0.3325
+      },
+      {
+        "lam_scale": 2.5,
+        "ft_acc": 0.783,
+        "ft_nll": 0.5394,
+        "au_acc": 0.903,
+        "au_nll": 0.3047
+      },
+      {
+        "lam_scale": 6.0,
+        "ft_acc": 0.773,
+        "ft_nll": 0.5623,
+        "au_acc": 0.9112,
+        "au_nll": 0.2954
+      }
+    ]
+  }
+}
