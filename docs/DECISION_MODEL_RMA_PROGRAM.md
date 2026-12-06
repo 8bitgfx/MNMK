@@ -1,5 +1,13 @@
 # Research Program: Residual Memory Adapters for Online System 1 Decision Models
 
+> [!WARNING]
+> **Historical Document (`PR #20` Decision-Model Track) — Unreproducible Results & Known Gaps:**  
+> Preserved below as the original System 1.5 research program and Phase 1/2 notes. Before relying on any number below, see [`docs/STANDARDS_AND_GAPS.md`](STANDARDS_AND_GAPS.md):
+> - No committed runner script reproduces the Phase 2 `Laya` trajectory replay (`benchmarks/decision_models/colab_phase2_results.json`), and `notebooks/decision_model_rma_colab.ipynb` has no saved outputs.
+> - Four "frozen" streams used scikit-learn logistic regressions on precomputed embeddings; OpenSWE "localized slice regression" used a synthetic 85% label flip.
+> - `NoEarlyStop` (`44.68%` resolve rate) beats every adaptive early-stopping policy reported in Phase 2.
+> - Adapter settings (`meta_eta`, `meta_forgetting`) shifted between Phase 1 and Phase 2; external Hugging Face model/dataset details require primary verification.
+
 > **Core Thesis ("System 1.5 Episodic Residual Memory"):** Modern System 1 decision models — non-autoregressive transformer encoders such as **Laya** (`convaiinnovations/laya`), **Jev** (TypeSafe AI), and **J33-Jev** — deliver calibrated zero-shot typed decisions (`Noul`, `Choice`, `Score`) in 15–33 ms by running a single frozen checkpoint across many harnesses, repositories, policies, and tenants. Neither hosted Jev (*"cannot be taught, only prompted"*) nor open-source Apache-2.0 Laya (*"Continuous learning is not part of this package"*) ships an open, zero-gradient, bounded-risk online adaptation layer.
 >
 > **Residual Memory Adapter (RMA)** fills that exact gap: keeping the System 1 encoder 100% frozen, caching its own penultimate representation $\phi(x)$ and calibrated logits $m_0(x)$ in a bounded, time-decayed, evictable residual memory, applying decoupled **online global recalibration + exact damped local Pseudo-Huber IRLS**, and wrapping the adapter inside a **frozen-anchored SafeBayes mixture / Lean-proven `BinaryLossBudget` ($\le \ln 2$ excess log-loss)** so stationary or already-calibrated slices suffer zero harm.

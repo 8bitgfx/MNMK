@@ -1,7 +1,16 @@
 # System 1.5 Episodic Residual Memory: Zero-Backprop, Loss-Budgeted Online Adaptation for Frozen Neural Decision Models
 
+> [!WARNING]
+> **Draft Status: Do Not Submit — Unreproducible / Needs Full Reconstruction.**  
+> Preserved below as the original PR #22 working draft. An independent technical audit identified critical reproducibility and reporting gaps (full standards in [`docs/STANDARDS_AND_GAPS.md`](../../docs/STANDARDS_AND_GAPS.md)):
+> - **Missing flagship runner code:** No committed script in the repository loads the trajectory data or reproduces the flagship `Laya` early-stopping benchmark (`benchmarks/decision_models/colab_phase2_results.json`); `notebooks/decision_model_rma_colab.ipynb` has no saved outputs.
+> - **Omitted trivial baseline:** Claiming RMA "rescues" early-stopping resolve rate (`10.45% -> 42.67%`) omits that **`NoEarlyStop` achieves `44.68%`**, higher than every adaptive early-stopping policy reported.
+> - **Undisclosed proxies & synthetic shifts:** Four "frozen" streams are scikit-learn logistic regressions fit on precomputed embeddings rather than the named models; the OpenSWE "localized regression" is a synthetic 85% label flip on one cluster.
+> - **Abstract–table mismatches & setting drift:** Abstract numbers for "RMA v2" pick the better of v1 and v2 per metric; tables bold plain kNN on stationary control and recalibration on early-stop precision while the abstract claims consistent outperformance; adapter hyperparameters (`meta_eta`, `meta_forgetting`) changed between runs.
+> - **Terminology & unverified attributions:** Fixed $\eta$ is tempered Fixed-Share (not SafeBayes); interleaved `evict()` prefix replay is $O(B_{\text{post}} \cdot W)$ worst-case; cited external Hugging Face model/dataset details require primary verification before reuse.
+
 **Draft Research Paper — `residual-memory-adapter` (Decision-Model Track)**  
-*Status: Working Draft (Phase 1 + Phase 2 Empirical Results)*  
+*Status: Historical Working Draft — Needs Reconstruction per [`docs/STANDARDS_AND_GAPS.md`](../../docs/STANDARDS_AND_GAPS.md)*  
 *Repository:* `aviadr1/residual-memory-adapter`  
 *Primary Implementation:* [`src/residual_memory_adapter/universal.py`](../../src/residual_memory_adapter/universal.py) · *Formal Proofs:* [`theory/RMA.lean`](../../theory/RMA.lean), [`theory/RMA/DelayedBudget.lean`](../../theory/RMA/DelayedBudget.lean)
 

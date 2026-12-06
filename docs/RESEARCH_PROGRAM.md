@@ -1,5 +1,12 @@
 # RMA Research Program, Technical Audit & Falsification Roadmap
 
+> [!NOTE]
+> **Historical Development Log (`v0.1–v0.5`) — Epistemic Audit & Known Gaps:**  
+> Preserved below as the chronological research log from `v0.1.0` through `v0.5.0`. Note that later sections contain overstated hype language ("UNDEFEATED CLEAN SWEEP", "10× Bet", "crushing", "replacing Online LoRA") and unverified claims superseded by [`docs/STANDARDS_AND_GAPS.md`](STANDARDS_AND_GAPS.md). Key corrections:
+> - **Prior work & citations:** `"DyGB"` could not be located in primary literature; ModernNCA and KDD 2026 stream citations need correction; **MoDeVa 2.0 (`residual_gnw`)**, **Online Platt Scaling (Gupta & Ramdas 2023)**, **SAM-kNN (2016)**, **TDA (CVPR 2024)**, and **Wang et al. (arXiv:2609.12136)** were listed or missed and must be cited/benchmarked.
+> - **Program 4 go/no-go gates:** Several pre-stated gates in §9.2 (e.g., matching/beating Online LoRA on CLIP, 0% source-domain forgetting) were not met in the executed kill-tests.
+> - For current standards and repository navigation, see [`docs/STANDARDS_AND_GAPS.md`](STANDARDS_AND_GAPS.md) and [`docs/INDEX.md`](INDEX.md).
+
 **Date:** December 2026  
 **Baseline Codebase:** `rma v0.1.0` (`src/residual_memory_adapter/core.py`, `src/residual_memory_adapter/multiscale.py`)  
 **Compute Envelope Constraint:** All primary development, ablation, and benchmark experiments must run comfortably on a single CPU workstation or a single Google Colab / Gemini AI Pro instance (zero multi-node pretraining).

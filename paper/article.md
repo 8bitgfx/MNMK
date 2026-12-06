@@ -1,8 +1,12 @@
 # RMA (Residual Memory Adapter): Supervised Tree-Kernel Local-Newton Post-Processing for GBDTs
 
+> [!NOTE]
+> **Historical Draft (`v0.1` Static Post-Processor) — Context & Gaps:**  
+> Preserved below as the original offline post-processing draft (mirror of [`paper/main.tex`](./main.tex)). Note three key audit findings (see [`docs/STANDARDS_AND_GAPS.md`](../docs/STANDARDS_AND_GAPS.md)): (1) the protocol, code, and results arrived in the initial commit so "pre-registered" cannot be independently verified from git history; (2) standalone `StaticResidualAdapter` activates on 3/8 datasets (`Wilcoxon p = 0.125`) against untuned default base models, while `TKR-GBDT` gains on the 5 dormant datasets come entirely from MLP stacking; and (3) **MoDeVa 2.0's GBDT Leaf Kernel (`residual_gnw`, July 2026)** is nearly identical to this static head and must be cited and benchmarked before any submission.
+
 **Authors:** 8bitgfx, aviadr1  
 **Created with:** [MnM (`8bitgfx/mnm`)](https://github.com/8bitgfx/mnm)  
-**Status:** Working draft for arXiv submission (mirror of [`paper/main.tex`](./main.tex))  
+**Status:** Historical `v0.1` working draft (mirror of [`paper/main.tex`](./main.tex))  
 **Repository:** https://github.com/aviadr1/residual-memory-adapter
 
 ---

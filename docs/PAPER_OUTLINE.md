@@ -1,5 +1,13 @@
 # Paper Draft & Submission Blueprint: RMA
 
+> [!NOTE]
+> **Historical Document (`v0.3–v0.4` Blueprint) — Epistemic Audit & Known Gaps:**  
+> Preserved below as the original GBDT streaming submission outline. Before reusing any claim or table from this file, review [`docs/STANDARDS_AND_GAPS.md`](STANDARDS_AND_GAPS.md) and [`docs/INDEX.md`](INDEX.md):
+> - The "5 first-principles mathematical contributions" framing is contradicted by the repo's own ablations (exact IRLS changes tabular LogLoss by $\le 0.0003$; removing all 7 residual experts moves 8-stream classification mean LogLoss by only +1.5%, `0.3283 -> 0.3332`).
+> - Fixed $\eta=0.15$ is tempered Fixed-Share (not SafeBayes); the MacKay lag-tempering variance heuristic caused a 17× LogLoss regression on European card fraud; `online.py`'s `evict()` does not undo prior mixer-weight updates.
+> - Classification headlines compare against a frozen baseline worse than recent label frequency, include file-order `covertype` and synthetic `churn_burst`, and compare calibrated adapter LogLoss against uncalibrated `1e-6`-clipped River/CapyMOA outputs. Missing baselines include SAM-kNN, online Platt scaling (Gupta & Ramdas 2023), recalibrated periodic retraining, and HAR/EWMA for finance.
+> - The regression residual gain (`1%–16%`, median ~5% over recalibration) is real, though hourly streams lack lagged forecasting baselines.
+
 **Working Title:** *RMA: Zero-Retraining Localized Drift-Repair Memory for Frozen Gradient Boosted Decision Trees*
 
 **Target Venues (2026–2027):** KDD 2027 (Research / Applied Data Science Track), NeurIPS 2026–2027 Datasets & Benchmarks / Main Track, or ICML 2027.
